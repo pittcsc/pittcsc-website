@@ -7,9 +7,8 @@ signed-in page at `/dashboard`, with a private profile editor at
 `/dashboard/account`. See [authentication](AUTH.md) and [profiles](PROFILES.md) for
 behavior and local testing. Staff access, member search, and role editing are
 implemented; see [staff setup](STAFF.md) for roles, provisioning, and checks.
-The member home shows the next three CRM events, including Foundry event
-eligibility; see
-[events](EVENTS.md#member-dashboard). Incomplete accounts are sent to
+Upcoming Events shows up to three CRM events and Foundry event eligibility.
+See [events](EVENTS.md#member-dashboard). Incomplete accounts are sent to
 My Account until they save first and last name, graduation year, and a major.
 The Members directory at `/dashboard/members` searches active, completed
 profiles by name, current company, and alumni status; member names in CRM

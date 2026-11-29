@@ -5,60 +5,8 @@
 }
 
 .csc-member-home {
-  .csc-member-heading {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    gap: 1.5rem;
-    margin-bottom: 1.5rem;
-  }
-
-  .csc-member-eyebrow {
-    margin: 0;
-    color: $acc-muted;
-    font-size: 0.8rem;
-    font-weight: 700;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-  }
-
   h1 {
-    margin: 0.3rem 0 0;
-  }
-
-  .csc-member-profile-prompt {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    margin-left: auto;
-    padding: 0.65rem 0.85rem;
-    border: 1px solid #c83737;
-    border-radius: 0.65rem;
-    background: #fff0f0;
-    color: #a12323;
-    font-weight: 700;
-    text-decoration: none;
-    white-space: nowrap;
-
-    &:hover {
-      background: #ffe4e4;
-      text-decoration: underline;
-    }
-  }
-
-  .csc-member-profile-error {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    margin-left: auto;
-    font-size: 0.85rem;
-  }
-
-  .csc-member-profile-error button {
-    width: auto;
-    margin: 0;
-    padding: 0.35rem 0.65rem;
-    min-height: 44px;
+    margin: 0 0 1.5rem;
   }
 
   .csc-member-events {
@@ -170,15 +118,6 @@
   }
 
   @media (max-width: 640px) {
-    .csc-member-heading {
-      flex-direction: column;
-    }
-
-    .csc-member-profile-prompt,
-    .csc-member-profile-error {
-      margin-left: auto;
-    }
-
     .csc-member-events {
       grid-template-columns: 1fr;
     }

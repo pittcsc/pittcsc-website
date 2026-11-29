@@ -118,51 +118,6 @@ $events-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 
   // Page frame ------------------------------------------------------------
 
-  .csc-events-breadcrumb ol {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.25rem 0.75rem;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    color: $acc-ink;
-    font-size: 0.875rem;
-    font-weight: 600;
-  }
-  .csc-events-breadcrumb li {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-  }
-  .csc-events-breadcrumb li + li::before {
-    content: "";
-    width: 0.35rem;
-    height: 0.35rem;
-    border-top: 1.5px solid $acc-muted;
-    border-right: 1.5px solid $acc-muted;
-    transform: rotate(45deg);
-  }
-  .csc-events-breadcrumb a,
-  .csc-events-breadcrumb button {
-    min-height: 0;
-    padding: 0;
-    border-radius: 0.2rem;
-    background: none;
-    color: $acc-muted;
-    font-size: inherit;
-    font-weight: inherit;
-    text-decoration: none;
-
-    &:hover:not(:disabled) {
-      background: none;
-      color: $acc-navy;
-      text-decoration: underline;
-    }
-    &:disabled {
-      background: none;
-    }
-  }
   .csc-events-heading {
     display: flex;
     align-items: center;

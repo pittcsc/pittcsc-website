@@ -1,13 +1,12 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Link } from "gatsby";
 import {
   academicYearLabel,
   attendanceCSV,
   attendanceMemberRow,
   loadAttendanceReport,
 } from "../../../lib/staff/attendance.mjs";
-import { STAFF_BASE } from "../../../lib/staff/tools.mjs";
 import "../../../styles/staff/attendance.scss";
+import StaffBreadcrumb from "../StaffBreadcrumb";
 
 export default function Attendance({ identity, request, revalidate }) {
   const [query, setQuery] = useState("");
@@ -139,9 +138,7 @@ export default function Attendance({ identity, request, revalidate }) {
 
   return (
     <section className="csc-staff csc-staff-attendance">
-      <Link to={STAFF_BASE} className="csc-staff-back">
-        ← Staff Dashboard
-      </Link>
+      <StaffBreadcrumb current="Attendance" />
       <h1>Attendance</h1>
       <div className="csc-attendance-filters">
         <div role="search" aria-label="Member attendance">
@@ -171,7 +168,7 @@ export default function Attendance({ identity, request, revalidate }) {
           </select>
         </div>
         <details
-          className="csc-attendance-filter-menu"
+          className="csc-staff-disclosure"
           ref={filterMenu}
           onToggle={(event) => {
             if (event.currentTarget.open) setMinimumDraft(String(filters.minEvents || ""));
@@ -185,7 +182,7 @@ export default function Attendance({ identity, request, revalidate }) {
         >
           <summary ref={filterButton} className="csc-auth-secondary">Filters</summary>
           <form
-            className="csc-attendance-filter-panel"
+            className="csc-staff-disclosure-panel"
             onSubmit={(event) => {
               event.preventDefault();
               applyMinimum(Number(minimumDraft));

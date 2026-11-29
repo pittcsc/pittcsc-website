@@ -1,11 +1,9 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Link } from "gatsby";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faArrowUpRightFromSquare,
   faCircleInfo,
 } from "@fortawesome/free-solid-svg-icons";
-import { STAFF_BASE } from "../../../lib/staff/tools.mjs";
 import {
   auditLabels,
   calendarLink,
@@ -20,6 +18,7 @@ import "../../../styles/staff/events.scss";
 import EventAttendance from "./EventAttendance";
 import EventExpenses from "./EventExpenses";
 import MemberLink from "../../member/MemberLink";
+import StaffBreadcrumb from "../StaffBreadcrumb";
 
 export default function Events({ identity, request, revalidate }) {
   const [filter, setFilter] = useState("upcoming");
@@ -70,7 +69,7 @@ export default function Events({ identity, request, revalidate }) {
         />
       ) : (
         <>
-          <Breadcrumb current="All events" />
+          <StaffBreadcrumb current="All events" />
           <div className="csc-events-heading">
             <div>
               <h1>Events</h1>
@@ -190,28 +189,6 @@ export default function Events({ identity, request, revalidate }) {
         </>
       )}
     </section>
-  );
-}
-
-function Breadcrumb({ current, onLeave, onAllEvents, disabled }) {
-  return (
-    <nav className="csc-events-breadcrumb" aria-label="Breadcrumb">
-      <ol>
-        <li>
-          <Link to={STAFF_BASE} onClick={onLeave}>
-            Staff Dashboard
-          </Link>
-        </li>
-        {onAllEvents && (
-          <li>
-            <button type="button" disabled={disabled} onClick={onAllEvents}>
-              All events
-            </button>
-          </li>
-        )}
-        <li aria-current="page">{current}</li>
-      </ol>
-    </nav>
   );
 }
 
@@ -410,14 +387,16 @@ function EventEditor({ selected, identity, request, denied, onBack }) {
 
   return (
     <>
-      <Breadcrumb
+      <StaffBreadcrumb
         current={heading}
-        disabled={Boolean(pending)}
-        onAllEvents={back}
         onLeave={(event) => {
           if (dirty && !window.confirm(discardMessage)) event.preventDefault();
         }}
-      />
+      >
+        <button type="button" disabled={Boolean(pending)} onClick={back}>
+          All events
+        </button>
+      </StaffBreadcrumb>
       <div className="csc-events-heading">
         <div>
           <h1>{heading}</h1>

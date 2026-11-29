@@ -156,6 +156,33 @@ $foundry-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
     }
   }
 
+  .csc-foundry-benefits {
+    grid-column: 1 / -1;
+    padding: clamp(1rem, 3vw, 1.75rem);
+    border: 1px solid #ffffff3d;
+    border-radius: 0.85rem;
+
+    ul {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+      gap: 1rem 2rem;
+      margin: 1rem 0 0;
+      padding: 0;
+      list-style: none;
+      color: $foundry-muted;
+      line-height: 1.5;
+    }
+
+    strong {
+      color: $foundry-text;
+    }
+
+    a {
+      color: $foundry-gold;
+      text-decoration: underline;
+    }
+  }
+
   .csc-foundry-error {
     display: flex;
     flex-direction: column;

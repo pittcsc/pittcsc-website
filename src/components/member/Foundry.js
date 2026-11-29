@@ -92,6 +92,26 @@ export default function Foundry({ identity }) {
           <p role="status">Loading your Foundry status…</p>
         )}
       </div>
+      <section
+        className="csc-foundry-benefits"
+        aria-labelledby="foundry-benefits-title"
+      >
+        <h2 id="foundry-benefits-title">Foundry benefits</h2>
+        <ul>
+          <li>
+            <strong>First dibs</strong> on select initiatives, including site
+            visits and <Link to="/initiatives/dev-lab">Dev Lab</Link>.
+          </li>
+          <li>
+            <strong>Foundry-exclusive events</strong> to learn and spend time
+            with other Foundry members.
+          </li>
+          <li>
+            <strong>A community of peers</strong> who want to build projects,
+            practice technical skills, and learn together.
+          </li>
+        </ul>
+      </section>
     </div>
   );
 }

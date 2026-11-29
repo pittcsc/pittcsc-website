@@ -282,103 +282,118 @@ export default function PointsProfile({
       {categories && data && (
         <>
           {showForm && (
-            <form onSubmit={submit}>
-              <div className="csc-points-form-row">
-                <div>
-                  <label htmlFor="point-category">Activity</label>
-                  <select
-                    id="point-category"
-                    value={category}
-                    onChange={(event) => setCategory(event.target.value)}
-                    required
-                  >
-                    {categories.map((item) => (
-                      <option key={item.code} value={item.code}>
-                        {item.label} · {item.points} points
-                      </option>
-                    ))}
-                  </select>
+            <section aria-labelledby="point-form-title">
+              <h2 id="point-form-title">Submit an activity</h2>
+              <form className="csc-points-form" onSubmit={submit}>
+                <div className="csc-points-form-row">
+                  <div>
+                    <label htmlFor="point-category">Activity</label>
+                    <select
+                      id="point-category"
+                      value={category}
+                      onChange={(event) => setCategory(event.target.value)}
+                      required
+                    >
+                      {categories.map((item) => (
+                        <option key={item.code} value={item.code}>
+                          {item.label} · {item.points} points
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label htmlFor="point-url">
+                      {isLeetCode
+                        ? "LeetCode submission link"
+                        : "Link to your work or paper"}
+                    </label>
+                    <input
+                      id="point-url"
+                      type="url"
+                      inputMode="url"
+                      placeholder="https://…"
+                      maxLength={2048}
+                      value={url}
+                      aria-invalid={hasURL && !validURL}
+                      aria-describedby={urlDescription}
+                      onChange={(event) => {
+                        setURL(event.target.value);
+                        setAffirmed(false);
+                      }}
+                      required
+                    />
+                    {isLeetCode && (
+                      <p
+                        id="point-url-leetcode-help"
+                        className="csc-points-field-help"
+                      >
+                        Open the Submissions tab in LeetCode, select your
+                        submission, and copy the URL. Look for a number after
+                        /submissions/.
+                      </p>
+                    )}
+                    {hasURL && !validURL && (
+                      <p
+                        id="point-url-error"
+                        className="csc-points-field-error"
+                      >
+                        Enter a public HTTPS link without a username, password,
+                        or custom port.
+                      </p>
+                    )}
+                  </div>
                 </div>
-                <div>
-                  <label htmlFor="point-url">Link to your work or paper</label>
-                  <input
-                    id="point-url"
-                    type="url"
-                    inputMode="url"
-                    placeholder="https://…"
-                    maxLength={2048}
-                    value={url}
-                    aria-invalid={hasURL && !validURL}
-                    aria-describedby={urlDescription}
-                    onChange={(event) => {
-                      setURL(event.target.value);
-                      setAffirmed(false);
-                    }}
+                <div className="csc-points-summary">
+                  <label htmlFor="point-summary">Submission summary</label>
+                  <textarea
+                    id="point-summary"
+                    rows={5}
+                    value={summary}
+                    onChange={(event) => setSummary(event.target.value)}
+                    aria-describedby="point-summary-help point-summary-count"
+                    aria-invalid={summaryLength > 250}
                     required
                   />
-                  {isLeetCode && (
+                  <div className="csc-points-summary-details">
+                    <p id="point-summary-help">
+                      Describe what you’re submitting in 1–2 sentences (100–250
+                      characters).
+                    </p>
                     <p
-                      id="point-url-leetcode-help"
-                      className="csc-points-field-help"
+                      id="point-summary-count"
+                      className={
+                        summaryLength > 250
+                          ? "csc-points-field-error"
+                          : undefined
+                      }
                     >
-                      Open the Submissions tab in LeetCode, select your
-                      submission, and copy the URL. Look for a number after
-                      /submissions/.
+                      {summaryLength}/250 characters
                     </p>
-                  )}
-                  {hasURL && !validURL && (
-                    <p id="point-url-error" className="csc-points-field-error">
-                      Enter a public HTTPS link without a username, password, or
-                      custom port.
-                    </p>
-                  )}
+                  </div>
                 </div>
-              </div>
-              <div className="csc-points-summary">
-                <label htmlFor="point-summary">Submission summary</label>
-                <p id="point-summary-help">
-                  Describe what you’re submitting in 1–2 sentences (100–250
-                  characters).
-                </p>
-                <textarea
-                  id="point-summary"
-                  rows={3}
-                  value={summary}
-                  onChange={(event) => setSummary(event.target.value)}
-                  aria-describedby="point-summary-help point-summary-count"
-                  aria-invalid={summaryLength > 250}
-                  required
-                />
-                <p
-                  id="point-summary-count"
-                  className={
-                    summaryLength > 250 ? "csc-points-field-error" : undefined
+                {hasURL && (
+                  <label className="csc-points-affirm">
+                    <input
+                      type="checkbox"
+                      checked={affirmed}
+                      onChange={(event) => setAffirmed(event.target.checked)}
+                      required
+                    />
+                    I completed this activity. The linked submission or
+                    contribution is mine, and the link is public where required.
+                  </label>
+                )}
+                <button
+                  type="submit"
+                  className="csc-points-submit"
+                  disabled={
+                    busy || !category || !validURL || !validSummary || !affirmed
                   }
                 >
-                  {summaryLength}/250 characters
-                </p>
-              </div>
-              {hasURL && (
-                <label className="csc-points-affirm">
-                  <input
-                    type="checkbox"
-                    checked={affirmed}
-                    onChange={(event) => setAffirmed(event.target.checked)}
-                    required
-                  />
-                  I completed this activity. The linked submission or
-                  contribution is mine, and the link is public where required.
-                </label>
-              )}
-              <button
-                type="submit"
-                disabled={
-                  busy || !category || !validURL || !validSummary || !affirmed
-                }
-              >
-                {busy ? "Saving…" : "Submit link"}
-              </button>
-            </form>
+                  {busy ? "Saving…" : "Submit link"}
+                </button>
+              </form>
+            </section>
           )}
           {!showForm && (
             <div className="csc-points-history">

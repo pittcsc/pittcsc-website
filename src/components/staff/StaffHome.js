@@ -7,7 +7,6 @@ import { toolViews } from "./tools";
 export default function StaffHome() {
   return (
     <section className="csc-staff csc-staff-home">
-      <p className="csc-staff-eyebrow">Staff tools</p>
       <h1>Staff Dashboard</h1>
       <ul className="csc-staff-tools">
         {staffTools

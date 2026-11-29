@@ -12,14 +12,22 @@ import {
   searchPath,
 } from "../../src/lib/staff/user-management.mjs";
 
-test("search paths include only set filters and encode input", () => {
+test("unfiltered browsing starts on page one and can request later pages", () => {
   assert.equal(searchPath(), "/staff/users");
   assert.equal(searchPath({ query: "   " }), "/staff/users");
+  assert.equal(searchPath({ page: 2 }), "/staff/users?page=2");
+});
+
+test("name and role filters work separately or together and encode input", () => {
+  assert.equal(searchPath({ query: "Ada" }), "/staff/users?q=Ada");
+  assert.equal(
+    searchPath({ role: "staff", page: 2 }),
+    "/staff/users?role=staff&page=2",
+  );
   assert.equal(
     searchPath({ query: " Ada & co ", role: "staff", page: 3 }),
     "/staff/users?q=Ada+%26+co&role=staff&page=3",
   );
-  assert.equal(searchPath({ page: 1 }), "/staff/users");
 });
 
 test("role paths cannot escape their segment", () => {
@@ -63,7 +71,7 @@ test("page summaries and counts", () => {
   assert.equal(pageCount({ total: 51, pageSize: 25 }), 3);
 });
 
-test("toggles lock read-only roles and your own protected role only", () => {
+test("role actions lock read-only roles and your own protected role only", () => {
   const staff = { name: "staff", editable: true, confirm: true };
   const foundry = { name: "foundry", editable: true, confirm: false };
   const member = { name: "member", editable: false, confirm: false };

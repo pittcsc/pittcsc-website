@@ -1,13 +1,12 @@
 // Presentation helpers for staff member search. Go authorizes every request.
 
 export function searchPath({ query = "", role = "", page = 1 } = {}) {
-  const params = new URLSearchParams();
   const q = query.trim();
+  const params = new URLSearchParams();
   if (q) params.set("q", q);
   if (role) params.set("role", role);
   if (page > 1) params.set("page", String(page));
-  const search = params.toString();
-  return search ? `/staff/users?${search}` : "/staff/users";
+  return params.size ? `/staff/users?${params}` : "/staff/users";
 }
 
 export function rolePath(userID, role) {
@@ -46,7 +45,7 @@ export function pageCount({ total, pageSize }) {
   return Math.max(1, Math.ceil(total / pageSize));
 }
 
-// Why a role toggle is locked for this row, or "" when it can be changed.
+// Why a role action is locked for this member, or "" when it can be changed.
 export function lockReason(role, member, actorID) {
   if (!role.editable) return "This role can't be changed from the dashboard.";
   if (role.confirm && member.id === actorID && member.roles.includes(role.name))

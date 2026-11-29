@@ -12,6 +12,9 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/pittcsc/pittcsc-website/backend/internal/points"
+	"github.com/pittcsc/pittcsc-website/backend/internal/profile"
 )
 
 var (
@@ -60,6 +63,7 @@ type Member struct {
 	GraduationYear        *int       `json:"graduationYear"`
 	Roles                 []string   `json:"roles"`
 	FoundryGrantExpiresAt *time.Time `json:"foundryGrantExpiresAt"`
+	FoundryActive         bool       `json:"foundryActive"`
 }
 
 type Search struct {
@@ -120,15 +124,20 @@ func (s Store) Catalog(ctx context.Context, actorRoles []string) ([]Role, error)
 	return catalog, err
 }
 
-const memberColumns = `p.auth_user_id::text, coalesce(u.email, ''), p.first_name, p.last_name,
+var memberColumns = `p.auth_user_id::text, coalesce(u.email, ''), p.first_name, p.last_name,
 	p.preferred_name, p.graduation_year,
 	array(select r.role from csc.user_roles r where r.auth_user_id = p.auth_user_id order by r.role),
 	(select g.expires_at from csc.foundry_grants g where g.auth_user_id = p.auth_user_id
-	 and g.revoked_at is null and g.expires_at > now())`
+	 and g.revoked_at is null and g.expires_at > now()),
+	coalesce((select sum(c.points_awarded) from csc.point_claims c
+	  where c.auth_user_id = p.auth_user_id and c.status = 'awarded'
+	    and c.awarded_at >= now() - make_interval(hours => ` + strconv.Itoa(points.FoundryWindowDays*24) + `)), 0) >= ` + strconv.Itoa(points.FoundryThreshold)
 
 func scanMember(row pgx.Row, extra ...any) (Member, error) {
 	var m Member
-	err := row.Scan(append([]any{&m.ID, &m.Email, &m.FirstName, &m.LastName, &m.PreferredName, &m.GraduationYear, &m.Roles, &m.FoundryGrantExpiresAt}, extra...)...)
+	var hasEnoughPoints bool
+	err := row.Scan(append([]any{&m.ID, &m.Email, &m.FirstName, &m.LastName, &m.PreferredName, &m.GraduationYear, &m.Roles, &m.FoundryGrantExpiresAt, &hasEnoughPoints}, extra...)...)
+	m.FoundryActive = hasEnoughPoints || m.FoundryGrantExpiresAt != nil
 	return m, err
 }
 
@@ -150,7 +159,7 @@ func (s Store) Search(ctx context.Context, search Search) (Page, error) {
 		  and ($1::text is null or u.email ilike $1 or `+nameMatches+`)
 		  and ($2 = '' or exists (select 1 from csc.user_roles r
 		    where r.auth_user_id = p.auth_user_id and r.role = $2))
-		order by lower(p.last_name) nulls last, lower(u.email), p.auth_user_id
+		order by lower(nullif(`+profile.DisplayNameSQL+`, '')) nulls last, p.auth_user_id
 		limit $3 offset $4
 	`, searchPattern(search.Query), search.Role, PageSize, (search.Page-1)*PageSize)
 	if err != nil {

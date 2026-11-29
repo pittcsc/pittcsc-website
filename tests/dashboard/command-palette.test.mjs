@@ -13,7 +13,7 @@ import {
 
 const labels = (identity) => pageCommands(identity).map((page) => page.label);
 const memberPages = [
-  "Dashboard",
+  "Upcoming Events",
   "Points",
   "Members",
   "Foundry",
@@ -53,6 +53,7 @@ test("staff additionally see the staff home and every staff tool", () => {
     pages.map((page) => page.label).sort(),
     [...memberPages, ...staffPages].sort(),
   );
+  assert.equal(byLabel["Upcoming Events"].to, "/dashboard");
   assert.equal(byLabel.Staff.to, "/dashboard/staff");
   assert.equal(
     byLabel["User Management"].to,
