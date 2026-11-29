@@ -25,7 +25,9 @@ const activeMemberSQL = `p.account_status = 'active' and u.email_confirmed_at is
 	and (u.banned_until is null or u.banned_until <= now())`
 const completeMemberSQL = `p.first_name is not null and p.last_name is not null
 	and p.graduation_year is not null and cardinality(p.majors) > 0`
-const displayNameSQL = `concat_ws(' ', coalesce(p.preferred_name, p.first_name), p.last_name)`
+
+// DisplayNameSQL is the displayed member name for queries using the profile alias p.
+const DisplayNameSQL = `concat_ws(' ', coalesce(p.preferred_name, p.first_name), p.last_name)`
 
 type DirectoryMember struct {
 	ID             string   `json:"id"`
@@ -108,14 +110,14 @@ func (s Store) Directory(ctx context.Context, search DirectorySearch) (Directory
 		on u.id = p.auth_user_id where `+where, search.Name, search.Company, search.Alumni).Scan(&result.Total); err != nil {
 		return DirectoryPage{}, err
 	}
-	rows, err := s.DB.Query(ctx, `select p.auth_user_id::text, `+displayNameSQL+`,
+	rows, err := s.DB.Query(ctx, `select p.auth_user_id::text, `+DisplayNameSQL+`,
 		p.graduation_year, p.majors, p.details_shared and p.avatar_asset_id is not null,
 		exists(select 1 from csc.user_roles r where r.auth_user_id = p.auth_user_id and r.role = 'alumni')
 		and p.graduation_year <= extract(year from statement_timestamp() at time zone 'America/New_York')::integer,
 		case when p.details_shared then p.current_company end,
 		case when p.details_shared then p.job_title end
 		from csc.profiles p join auth.users u on u.id = p.auth_user_id
-		where `+where+` order by lower(`+displayNameSQL+`), p.auth_user_id
+		where `+where+` order by lower(`+DisplayNameSQL+`), p.auth_user_id
 		limit $4 offset $5`, search.Name, search.Company, search.Alumni, DirectoryPageSize, (search.Page-1)*DirectoryPageSize)
 	if err != nil {
 		return DirectoryPage{}, err
@@ -135,7 +137,7 @@ func (s Store) Directory(ctx context.Context, search DirectorySearch) (Directory
 // Staff may inspect an active but incomplete account from User Management.
 func (s Store) PublicMember(ctx context.Context, memberID string, staff bool) (PublicMember, error) {
 	var result PublicMember
-	err := s.DB.QueryRow(ctx, `select p.auth_user_id::text, `+displayNameSQL+`,
+	err := s.DB.QueryRow(ctx, `select p.auth_user_id::text, `+DisplayNameSQL+`,
 		p.graduation_year, p.majors, p.details_shared and p.avatar_asset_id is not null,
 		exists(select 1 from csc.user_roles r where r.auth_user_id = p.auth_user_id and r.role = 'alumni')
 		and p.graduation_year <= extract(year from statement_timestamp() at time zone 'America/New_York')::integer,

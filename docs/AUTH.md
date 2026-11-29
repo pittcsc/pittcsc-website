@@ -104,7 +104,7 @@ editor at `/dashboard/account` accepts partial saves without a completion gate.
 `/dashboard/*` has a Gatsby client-only
 match and a scoped Netlify fallback, preserving existing public/API routes.
 
-The public auth link reads **Sign in / Create account** or **Dashboard**. Public
+The public auth link reads **Sign in / Create account** or **Upcoming Events**. Public
 content, `/join`, meeting tools, and Notion integrations remain available.
 
 The `returnTo` query parameter accepts only relative paths in `/dashboard` or

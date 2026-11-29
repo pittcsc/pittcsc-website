@@ -6,7 +6,7 @@ import { hasStaffRole } from "./roles.mjs";
 export function dashboardLinks(identity, dashboard) {
   if (!dashboard || !identity?.complete) return [];
   return [
-    { to: "/dashboard", label: "Dashboard" },
+    { to: "/dashboard", label: "Upcoming Events" },
     { to: "/dashboard/points", label: "Points", partiallyActive: true },
     { to: "/dashboard/members", label: "Members", partiallyActive: true },
     { to: "/dashboard/foundry", label: "Foundry", partiallyActive: true },

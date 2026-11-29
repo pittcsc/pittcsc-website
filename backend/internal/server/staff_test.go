@@ -119,7 +119,7 @@ func (s *roleStoreStub) Catalog(ctx context.Context, actorRoles []string) ([]rol
 func (s *roleStoreStub) Search(ctx context.Context, search roles.Search) (roles.Page, error) {
 	s.calls++
 	s.search = search
-	return roles.Page{Users: []roles.Member{{ID: "target", Roles: []string{"member"}}}, Total: 1, Page: search.Page, PageSize: roles.PageSize}, s.err
+	return roles.Page{Users: []roles.Member{{ID: "target", Roles: []string{"member"}, FoundryActive: true}}, Total: 1, Page: search.Page, PageSize: roles.PageSize}, s.err
 }
 func (s *roleStoreStub) AttendanceReport(_ context.Context, search roles.AttendanceSearch) (roles.AttendanceReport, error) {
 	s.calls++
@@ -275,6 +275,9 @@ func TestMemberSearchValidation(t *testing.T) {
 	var page roles.Page
 	if err := json.Unmarshal(w.Body.Bytes(), &page); err != nil || page.Total != 1 || page.PageSize != 25 || len(page.Users) != 1 {
 		t.Fatal("unexpected search response")
+	}
+	if !page.Users[0].FoundryActive {
+		t.Fatal("member search did not include active Foundry status")
 	}
 	store.calls = 0
 	for _, query := range []string{"q=" + strings.Repeat("x", 101), "role=Staff", "page=0", "page=x", "q=%00"} {

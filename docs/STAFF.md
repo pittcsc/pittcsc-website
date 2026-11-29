@@ -6,7 +6,9 @@ tool; it lets staff search members and edit their roles (see
 [Manage roles](#manage-roles)). **Events** at `/dashboard/staff/events` creates,
 edits, and cancels events, with Google Calendar sync and staff-visible history;
 see [events](EVENTS.md). **Attendance** at `/dashboard/staff/attendance`
-shows member check-ins by academic year. Unknown staff paths show a not-found message.
+shows member check-ins by academic year. Each tool has a breadcrumb back to the
+Staff Dashboard. The event editor also has an **All events** breadcrumb.
+Unknown staff paths show a not-found message.
 The dashboard navbar shows **Staff** only to active users with the staff role; the
 original public website navbar is unchanged. Signed-out direct visits go through
 login and return to the staff route. Signed-in non-staff users see **Access
@@ -58,8 +60,9 @@ Tools receive the verified `identity`, an authenticated `request` client, and
 
 Attendance lists active, verified members, including those with zero recorded
 check-ins and those with additional roles. Search by name or select the
-**Events attended** heading to reverse the sort. Each row shows the count and the
-title and scheduled date of the member's latest attended event in the selected year.
+**Events attended** heading to reverse the sort. Column positions stay fixed
+while the report loads. Each row shows the count and the title and scheduled
+date of the member's latest attended event in the selected year.
 Open **Filters**, set **Minimum events attended**, and select **Apply filters**
 to show members at or above that count. The active minimum appears above the
 table. **Clear** removes it.
@@ -81,9 +84,14 @@ endpoint checks current staff access and sends uncached responses.
 ## Manage roles
 
 Staff search active accounts by email or by first, last, preferred, or full
-name (case-insensitive, partial). An empty search lists everyone. Results are
-25 per page, sorted by last name then email, and can be filtered by role. Each
-row shows name, email, graduation year, and role toggles. Suspended,
+name (case-insensitive, partial). The list opens with 25 results per page,
+ordered A–Z by displayed name, including preferred names. Accounts without a
+name appear last. Search updates as staff type. Apply a role in **Filters** by
+itself or with a name or email. Each row shows the member's name, email,
+graduation year, and current roles. The **Foundry** badge indicates
+[active Foundry status](../GLOSSARY.md#foundry) from points or a current grant.
+Use **Actions** to
+manage their roles and give, renew, or revoke a Foundry grant. Suspended,
 unverified, and deleted accounts, and people who have never opened the
 dashboard (no profile), are not listed and cannot be changed.
 

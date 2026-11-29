@@ -132,9 +132,13 @@ export default function Dashboard({ location }) {
   );
 }
 
-export const Head = () => (
+export const Head = ({ location }) => (
   <>
-    <title>Your account | PittCSC</title>
+    <title>
+      {/^\/dashboard\/?$/.test(location.pathname)
+        ? "Upcoming Events | PittCSC"
+        : "Your account | PittCSC"}
+    </title>
     <meta name="robots" content="noindex" />
   </>
 );

@@ -39,9 +39,9 @@ and [#164](https://github.com/pittcsc/pittcsc-website/issues/164):
 
 ## Member dashboard
 
-`/dashboard` is the common home for active signed-in accounts, including staff.
-Its first navigation link returns here from My Account or Staff. The home fetches
-`GET /events/upcoming` at runtime from Go. The endpoint verifies the Supabase
+**Upcoming Events** (`/dashboard`) is the landing page for active signed-in
+accounts, including staff. Its navigation link returns here from My Account or
+Staff. The page fetches `GET /events/upcoming` at runtime from Go. The endpoint verifies the Supabase
 session and current active profile, then returns at most three active CRM events
 whose end is in the future. Events already in progress come first, followed by
 future events in start-time order. Calendar sync status does not affect inclusion:

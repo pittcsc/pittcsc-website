@@ -93,10 +93,21 @@
     color: $acc-muted;
     font-weight: 600;
   }
-  form {
+  .csc-points-form {
     display: flex;
     flex-direction: column;
     gap: 1.25rem;
+    margin-top: 1rem;
+    padding: clamp(1rem, 3vw, 1.5rem);
+    border: 1px solid $acc-hairline;
+    border-radius: 0.75rem;
+  }
+  .csc-points-form select {
+    appearance: auto;
+  }
+  .csc-points-form .csc-points-submit {
+    align-self: flex-end;
+    width: auto;
   }
   .csc-points-form-row {
     display: grid;
@@ -105,11 +116,26 @@
   }
   .csc-points-summary textarea {
     @include acc-field;
+    display: block;
+    height: auto;
+    min-height: 7rem;
     margin-top: 0.5rem;
+    padding: 0.75rem 1rem;
     resize: vertical;
   }
-  .csc-points-summary p {
+  .csc-points-summary-details {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.25rem 1rem;
+    margin-top: 0.4rem;
+  }
+  .csc-points-form .csc-points-summary-details p {
     font-size: 0.875rem;
+  }
+  #point-summary-count {
+    margin: 0 0 0 auto;
+    white-space: nowrap;
   }
   .csc-points-history .csc-points-submission-summary {
     white-space: pre-line;

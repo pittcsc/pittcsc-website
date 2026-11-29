@@ -18,3 +18,15 @@ The number of distinct events in the selected reporting year for which a member 
 
 **Last event attended**:
 The checked-in event with the latest scheduled start in the selected reporting year.
+
+## Foundry
+
+**Active Foundry status**:
+Membership status held while a member has at least 50 points in the last 30
+days or a current staff grant. Benefits include priority access to select
+initiatives such as site visits and Dev Lab, and access to Foundry-exclusive events.
+
+**Foundry grant**:
+A 30-day activation of Foundry membership given by staff. Staff can renew or
+revoke a grant, and earned points can keep Foundry membership active after a
+grant ends.

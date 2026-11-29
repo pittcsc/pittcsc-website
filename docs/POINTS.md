@@ -36,10 +36,13 @@ Foundry event eligibility, while the legacy `foundry` role remains separate.
 
 ## Foundry status
 
-**Foundry** (`/dashboard/foundry`) explains the rules and shows the owner's
-status card. A member is active while their awarded points in the same rolling
-30-day window as the owner's 30-day score reach 50, or while a staff grant is
-active; there is no monthly reset.
+**Foundry** (`/dashboard/foundry`) explains the rules, shows the owner's
+status card, and lists member benefits. Active Foundry members get first dibs
+on select initiatives such as site visits and Dev Lab, access to
+Foundry-exclusive events, and a community of peers to build and learn with.
+A member is active while their awarded points in the same rolling 30-day window
+as the owner's 30-day score reach 50, or while a staff grant is active. There is
+no monthly reset.
 Claims count from their original award time, including restored claims, and
 withdrawn or revoked claims count zero. An active status reports `activeUntil`:
 when it lapses if no new points are awarded or grant renewed. The response

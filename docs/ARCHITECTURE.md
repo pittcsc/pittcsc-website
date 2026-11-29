@@ -35,10 +35,11 @@ Keep the frontend and backend in this repository. Add the Go service under `back
 The public website remains accessible to everyone, including signed-in users. Signing in takes the user to `/dashboard`; it does not replace the public homepage.
 
 - Signed out: the public navbar shows **Sign in / Create account**.
-- Signed in: that button becomes **Dashboard**.
+- Signed in: that button becomes **Upcoming Events**.
 - The dashboard has its own layout, navigation, account menu, and logout action.
-- **Dashboard** is the first link in its navbar. The home shows three upcoming
-  or in-progress CRM events. Incomplete accounts are directed to profile setup.
+- **Upcoming Events** is the first link in its navbar. The page shows up to three
+  upcoming or in-progress CRM events. Incomplete accounts are directed to
+  profile setup.
 - Only its navbar displays **Staff**, and only for active users with the staff role.
   The staff page has an API-verified access check, member search, and role editing.
 - On My Account, a **Back to Website** link returns to the public site without

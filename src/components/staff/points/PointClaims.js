@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { staffToolPath } from "../../../lib/staff/tools.mjs";
 import MemberLink from "../../member/MemberLink";
+import StaffBreadcrumb from "../StaffBreadcrumb";
 import "../../../styles/staff/points.scss";
 
 const dateLabel = (value) =>
@@ -121,6 +122,7 @@ export default function PointClaims({ identity, request }) {
 
   return (
     <section className="csc-staff csc-staff-points">
+      <StaffBreadcrumb current="Point claims" />
       <h1>Point claims</h1>
       <p>
         Review submitted links, correct mistakes, or reverse invalid awards.

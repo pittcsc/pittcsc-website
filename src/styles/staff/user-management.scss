@@ -1,136 +1,163 @@
 @import "../helpers/account-tokens";
 
-.csc-staff-users {
+.csc-auth .csc-staff-users {
   .csc-staff-search {
     display: grid;
-    grid-template-columns: 1fr 12rem;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
     gap: 1rem;
+    margin: 1.25rem 0;
   }
-  .csc-staff-search label {
-    margin-top: 1rem;
+
+  .csc-staff-filter-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
   }
-  select {
-    display: block;
-    width: 100%;
-    margin-top: 0.5rem;
-    padding: 0.75rem;
-    border: 1px solid $acc-border;
-    border-radius: 0.5rem;
-    background: white;
-    font-size: 1rem;
+
+  .csc-staff-filter-actions button,
+  .csc-staff-confirm button,
+  nav button {
+    width: auto;
   }
-  .csc-staff-summary {
+
+  .csc-staff-summary,
+  .csc-staff-active-filter {
     font-size: 0.9rem;
     color: $acc-muted;
   }
-  .csc-staff-members {
-    list-style: none;
-    margin: 0;
-    padding: 0;
+
+  .csc-staff-active-filter {
+    margin-bottom: 0.5rem;
   }
+
+  .csc-staff-members {
+    margin: 0.75rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
   .csc-staff-member {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.5rem;
     padding: 1rem 0;
     border-top: 1px solid $acc-hairline;
   }
+
+  .csc-staff-member-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.75rem 1rem;
+  }
+
   .csc-staff-member-info {
     display: flex;
     flex-direction: column;
     min-width: 0;
     overflow-wrap: anywhere;
+
+    span {
+      font-size: 0.875rem;
+      color: $acc-muted;
+    }
   }
-  .csc-staff-member-info span {
-    font-size: 0.875rem;
-    color: $acc-muted;
-  }
-  .csc-staff-roles {
+
+  .csc-staff-role-badges {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.25rem 1rem;
-    min-width: 0;
+    gap: 0.375rem;
     margin: 0;
     padding: 0;
-    border: 0;
+    list-style: none;
+
+    li {
+      padding: 0.2rem 0.6rem;
+      border-radius: 999px;
+      background: $acc-navy-soft;
+      color: $acc-navy;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+
+    .csc-staff-foundry-badge {
+      background: $acc-cream;
+      color: $acc-ink;
+    }
   }
-  .csc-staff-roles legend,
-  .csc-staff-sr-only {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
+
+  .csc-staff-member-actions {
+    justify-self: end;
+
+    summary {
+      min-height: 44px;
+      padding-inline: 0.85rem;
+      font-size: 0.875rem;
+    }
+
+    .csc-staff-disclosure-panel {
+      padding: 0.75rem;
+    }
+
+    [role="group"] + [role="group"] {
+      margin-top: 0.5rem;
+      padding-top: 0.5rem;
+      border-top: 1px solid $acc-hairline;
+    }
+
+    strong,
+    small {
+      display: block;
+      padding: 0.25rem 0.5rem;
+    }
+
+    small {
+      color: $acc-muted;
+      font-size: 0.8rem;
+    }
+
+    button {
+      min-height: 44px;
+      padding: 0.25rem 0.5rem;
+      border-radius: 0.4rem;
+      background: transparent;
+      color: $acc-ink;
+      font-size: 0.9rem;
+      font-weight: 600;
+      text-align: left;
+
+      &:hover:not(:disabled) {
+        background: $acc-navy-soft;
+      }
+
+      &:disabled {
+        color: $acc-muted;
+      }
+    }
   }
-  label.csc-staff-role {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-    min-height: 44px;
-    margin: 0;
-    font-weight: 600;
-    cursor: pointer;
-  }
-  .csc-staff-role input {
-    display: inline-block;
-    width: 1.1rem;
-    height: 1.1rem;
-    margin: 0;
-    accent-color: $acc-navy;
-  }
-  .csc-staff-role:has(input:disabled) {
-    color: $acc-border;
-    cursor: not-allowed;
-  }
-  .csc-staff-foundry-grant {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem 1rem;
-    width: 100%;
-    font-size: 0.9rem;
-  }
-  .csc-staff-foundry-grant > span {
-    color: $acc-muted;
-  }
-  .csc-staff-foundry-grant .csc-auth-actions {
-    margin: 0;
-  }
-  .csc-staff-foundry-grant button {
-    width: auto;
-    min-height: 44px;
-    padding: 0 0.85rem;
-    font-size: 0.875rem;
-  }
+
   .csc-staff-confirm,
-  .csc-staff-member > [role="alert"] {
-    align-self: stretch;
-    margin: 0;
+  .csc-staff-member > p {
+    margin-top: 0.75rem;
   }
+
   .csc-staff-confirm {
     padding: 0.75rem 1rem;
     border-radius: 0.5rem;
     background: $acc-navy-soft;
   }
-  .csc-staff-confirm p {
-    margin: 0;
-  }
-  .csc-staff-confirm button,
-  nav button {
-    width: auto;
-  }
+
   nav {
     align-items: center;
   }
-  .csc-staff-page {
-    margin-top: 1rem;
-  }
-  @media (max-width: 480px) {
-    .csc-staff-search {
-      grid-template-columns: 1fr;
-      gap: 0;
+
+  @media (max-width: 540px) {
+    .csc-staff-member-row {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .csc-staff-role-badges {
+      grid-row: 2;
+      grid-column: 1 / -1;
     }
   }
 }
