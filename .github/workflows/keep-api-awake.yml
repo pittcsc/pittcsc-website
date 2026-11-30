@@ -1,0 +1,28 @@
+name: Keep API awake
+
+# The API host stops after 15 minutes with no traffic, and the next request
+# then waits about 20 seconds. A 5-minute interval leaves margin because
+# GitHub can start scheduled runs late.
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: keep-api-awake
+  cancel-in-progress: true
+
+jobs:
+  ping:
+    # Forks must not send traffic to the club's API.
+    if: github.repository == 'pittcsc/pittcsc-website'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Request the health endpoint
+        run: >
+          curl --fail --silent --show-error --output /dev/null
+          --retry 2 --retry-delay 10 --max-time 60
+          https://pittcsc-api-test.onrender.com/health
