@@ -68,8 +68,6 @@ export function createAuthStore({
       if (attempt === generation && !stopped)
         publish("authenticated", identity);
     } catch (error) {
-      // The limit applies to the session check only, not to the token refresh below.
-      clearTimeout(timer);
       if (attempt !== generation || stopped) return;
       if (timedOut) {
         publish(
