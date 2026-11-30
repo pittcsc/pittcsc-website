@@ -3,6 +3,7 @@ import { Link, navigate } from "gatsby";
 import { motion, useReducedMotion } from "framer-motion";
 import SessionStatus from "../components/auth/SessionStatus";
 import { useAuth } from "../components/auth/AuthProvider";
+import { warmApi } from "../lib/auth/client";
 import { RESEND_SECONDS, safeReturnTo } from "../lib/auth/policy.mjs";
 import logo from "../images/hero_image.png";
 import "../styles/login.scss";
@@ -142,6 +143,9 @@ export default function Login({ location }) {
     if (auth.status === "authenticated")
       void navigate(destination, { replace: true });
   }, [auth.status, destination]);
+  useEffect(() => {
+    if (auth.status === "signedOut") warmApi();
+  }, [auth.status]);
   useEffect(() => {
     setNow(Date.now());
     if (!retryAt) return undefined;

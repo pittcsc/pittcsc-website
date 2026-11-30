@@ -194,6 +194,30 @@
   }
 }
 
+// The sign-in card does not load auth.scss, so the session error state needs
+// the shared alert and button styles here.
+.csc-login-card .csc-session-status {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+
+  [role="alert"] {
+    padding: 0.875rem 1rem;
+    border-radius: $acc-radius-control;
+    background: $acc-error-bg;
+    color: $acc-error-ink;
+    font-size: 0.875rem;
+    font-weight: 500;
+  }
+  button {
+    @include acc-button-primary;
+    width: 100%;
+  }
+  .csc-auth-secondary {
+    @include acc-button-secondary;
+  }
+}
+
 .csc-login-steps {
   display: flex;
   flex-direction: column;

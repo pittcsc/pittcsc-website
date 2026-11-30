@@ -1,4 +1,8 @@
 export const RESEND_SECONDS = 60;
+// The API host can need about 20 seconds to start after an idle period.
+// The limit must be longer than that, or a normal cold start becomes an error.
+export const VERIFY_TIMEOUT_MS = 30000;
+export const SLOW_NOTICE_MS = 4000;
 
 export function normalizePittEmail(value) {
   const email = String(value ?? "")
