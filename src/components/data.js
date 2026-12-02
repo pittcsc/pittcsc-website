@@ -36,7 +36,7 @@ export const officerList = [
     linkedIn: "https://www.linkedin.com/in/jbdang/",
     email: "JBD58@pitt.edu",
     image: "../images/officers_2026/jayson.jpeg",
-    bio: "Hi everyone! Im Jayson Dang! Im a sophomore studying CS + Psychology. I like lifting, climbing, cycling, and reading manga. Please feel free to reach out!\n\nSet your heart ablaze ❤️‍🔥",
+    bio: "Hi everyone! I'm Jayson Dang! I'm a sophomore studying CS + Psychology. I like lifting, climbing, cycling, and reading manga. Please feel free to reach out!\n\nSet your heart ablaze ❤️‍🔥",
   },
   {
     name: "Gabriella Flynn",
@@ -52,7 +52,7 @@ export const officerList = [
     linkedIn: "https://www.linkedin.com/in/aarashzakeri/",
     email: "AAZ48@pitt.edu",
     image: "../images/officers_2026/aarash.jpg",
-    bio: "Hello, I'm Aarash and I'm excited to be the Director of Technology for this year! I'm a senior majoring in Computer Science and Computational Biology, and I like everything to do with math, computer systems, food, and cool posters. I've interned at UTSW Bioinformatics, own a discord bot with 112k+ users, and I'll be working at Triple this summer.\n\nI'm excited for my last year at Pitt to be my best! Feel free to reach out to my for anything tech related or to just say hi.",
+    bio: "Hello, I'm Aarash and I'm excited to be the Director of Technology for this year! I'm a senior majoring in Computer Science and Computational Biology, and I like everything to do with math, computer systems, food, and cool posters. I've interned at UTSW Bioinformatics, own a discord bot with 112k+ users, and I'll be working at Triple this summer.\n\nI'm excited for my last year at Pitt to be my best! Feel free to reach out to me for anything tech related or just to say hi.",
   },
   {
     name: "Raima Saha",
@@ -68,7 +68,7 @@ export const officerList = [
     linkedIn: "https://www.linkedin.com/in/avaluu/",
     email: "aml470@pitt.edu",
     image: "../images/officers_2026/ava.jpeg",
-    bio: "Hi! I'm Ava, the current Creative Media Officer. I'm a junior majoring in CS and minoring in business. I like to doomscroll, eat good food, bake, cook, listen to music, eat, and travel.\n\nFeel free to reach out! :)",
+    bio: "Hi! I'm Ava, the current Creative Media Officer. I'm a junior majoring in CS and minoring in business. I like to doomscroll, eat good food, bake, cook, listen to music, and travel.\n\nFeel free to reach out! :)",
   },
 ];
 
