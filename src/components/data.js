@@ -11,6 +11,7 @@ export const officerList = [
     name: "Jayden Kelly",
     title: "Vice President",
     linkedIn: "https://www.linkedin.com/in/jaydenkelly/",
+    email: "jak678@pitt.edu",
     image: "../images/officers_2025/jayden.jpeg",
   },
   {
@@ -96,6 +97,7 @@ export const initiativeLeadList = [
     name: "Sean Milliken",
     title: "G-Board",
     linkedIn: "https://www.linkedin.com/in/sean-milliken/",
+    email: "sem402@pitt.edu",
     image: "../images/officers_2026/sean.jpeg",
   },
 ];
