@@ -183,17 +183,26 @@ const AboutPage = () => {
             </h2>
             <div className="grid gap-24 2xl:gap-32 grid-cols-1 my-8 md:grid-cols-2 lg:grid-cols-3">
               {initiativeLeadList.map(
-                ({ name, title, linkedIn, email, image, bio }) => (
-                  <TeamCard
-                    image={image}
-                    name={name}
-                    title={title}
-                    linkedIn={linkedIn}
-                    email={email}
-                    bio={bio}
-                    key={name}
-                  />
-                )
+                ({ name, title, linkedIn, email, image, bio }, index) => {
+                  const centerOrphan =
+                    initiativeLeadList.length % 3 === 1 &&
+                    index === initiativeLeadList.length - 1;
+                  return (
+                    <div
+                      key={name}
+                      className={centerOrphan ? "lg:col-start-2" : undefined}
+                    >
+                      <TeamCard
+                        image={image}
+                        name={name}
+                        title={title}
+                        linkedIn={linkedIn}
+                        email={email}
+                        bio={bio}
+                      />
+                    </div>
+                  );
+                }
               )}
             </div>
             <p className="mt-8 text-center text-xs text-slate-500">
