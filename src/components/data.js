@@ -96,6 +96,7 @@ export const initiativeLeadList = [
     name: "Sean Milliken",
     title: "G-Board",
     linkedIn: "https://www.linkedin.com/in/sean-milliken/",
+    image: "../images/officers_2026/sean.jpeg",
   },
 ];
 
