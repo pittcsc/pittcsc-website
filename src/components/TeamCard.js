@@ -5,7 +5,36 @@ import { faPaperPlane } from "@fortawesome/free-regular-svg-icons";
 import { faLinkedin } from "@fortawesome/free-brands-svg-icons";
 import { motion, AnimatePresence } from "framer-motion";
 
-function TeamCard({ bio, image, name, title, linkedIn, email }) {
+function getInitials(name = "") {
+  return name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() || "")
+    .join("");
+}
+
+function TeamAvatar({ image, name, className }) {
+  if (image) {
+    return (
+      <img
+        className={`${className} object-cover object-center`}
+        src={image}
+        alt={`Portrait of ${name}`}
+      />
+    );
+  }
+  return (
+    <div
+      className={`${className} flex items-center justify-center bg-primary text-white text-4xl font-bold select-none`}
+      aria-label={`Portrait of ${name}`}
+    >
+      {getInitials(name)}
+    </div>
+  );
+}
+
+function TeamCard({ bio, image, name, title, linkedIn, email, compact = false }) {
   const [modalOpen, setModalOpen] = useState(false);
 
   return (
@@ -14,10 +43,10 @@ function TeamCard({ bio, image, name, title, linkedIn, email }) {
         {modalOpen && (
           <Modal open={modalOpen} onClose={() => setModalOpen(false)}>
             <div className="flex flex-col items-center justify-center px-4 py-8 max-w-5xl bg-gray-100 rounded-2xl space-x-8 md:flex-row md:p-8">
-              <img
-                className="mx-auto w-48 h-48 rounded-full shadow-md object-cover object-center"
-                src={image}
-                alt={`Portrait of ${name}`}
+              <TeamAvatar
+                image={image}
+                name={name}
+                className="mx-auto w-48 h-48 rounded-full shadow-md"
               />
               <figcaption className="max-w-lg text-left">
                 <div className="pt-4 text-xl font-medium md:text-xl lg:text-2xl">
@@ -40,15 +69,17 @@ function TeamCard({ bio, image, name, title, linkedIn, email }) {
                       <FontAwesomeIcon icon={faLinkedin} />
                     </motion.a>
                   )}
-                  <motion.a
-                    whileHover={{ scale: 1.1 }}
-                    whileTap={{ scale: 0.9 }}
-                    href={`mailto:${email}`}
-                    rel="noopener noreferrer"
-                    className="flex items-center justify-center text-3xl"
-                  >
-                    <FontAwesomeIcon icon={faPaperPlane} />
-                  </motion.a>
+                  {email && (
+                    <motion.a
+                      whileHover={{ scale: 1.1 }}
+                      whileTap={{ scale: 0.9 }}
+                      href={`mailto:${email}`}
+                      rel="noopener noreferrer"
+                      className="flex items-center justify-center text-3xl"
+                    >
+                      <FontAwesomeIcon icon={faPaperPlane} />
+                    </motion.a>
+                  )}
                 </div>
               </figcaption>
             </div>
@@ -56,20 +87,33 @@ function TeamCard({ bio, image, name, title, linkedIn, email }) {
         )}
       </AnimatePresence>
       <div
-        className={`relative p-8 w-64 bg-gray-100 rounded-2xl focus:outline-none hover:shadow-lg shadow-md ${bio !== undefined ? "cursor-pointer" : "cursor-default"
-          } transform-gpu hover:scale-105 active:scale-95 transition md:w-72`}
+        className={`relative bg-gray-100 rounded-2xl focus:outline-none hover:shadow-lg shadow-md ${bio !== undefined ? "cursor-pointer" : "cursor-default"
+          } transform-gpu hover:scale-105 active:scale-95 transition ${compact ? "p-6 pb-10 w-56" : "p-8 w-64 md:w-72"
+          }`}
         onClick={bio ? () => setModalOpen(true) : undefined}
-        onKeyDown={bio ? () => setModalOpen(true) : undefined}
-        role="button"
-        tabIndex="0"
+        onKeyDown={
+          bio
+            ? (e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  setModalOpen(true);
+                }
+              }
+            : undefined
+        }
+        role={bio ? "button" : undefined}
+        tabIndex={bio ? 0 : undefined}
       >
-        <img
-          className="-mt-16 mx-auto w-48 h-48 rounded-full shadow-md object-cover object-center overflow-hidden"
-          src={image}
-          alt={`Portrait of ${name}`}
+        <TeamAvatar
+          image={image}
+          name={name}
+          className={`mx-auto rounded-full shadow-md overflow-hidden ${compact ? "-mt-14 w-36 h-36" : "-mt-16 w-48 h-48"
+            }`}
         />
         <figcaption className="text-center">
-          <div className="pt-4 text-lg font-medium md:text-xl">{name}</div>
+          <div className={`pt-4 font-medium ${compact ? "text-base md:text-lg" : "text-lg md:text-xl"}`}>
+            {name}
+          </div>
           <div className="px-2 text-xs">{title}</div>
         </figcaption>
         {linkedIn && (
@@ -79,7 +123,9 @@ function TeamCard({ bio, image, name, title, linkedIn, email }) {
             href={linkedIn}
             target="_blank"
             rel="noopener noreferrer"
-            className="absolute bottom-4 left-4 flex items-center justify-center text-2xl"
+            aria-label={`${name} on LinkedIn`}
+            onClick={(e) => e.stopPropagation()}
+            className={`absolute flex items-center justify-center ${compact ? "bottom-3 left-4 text-xl" : "bottom-4 left-4 text-2xl"}`}
           >
             <FontAwesomeIcon icon={faLinkedin} />
           </motion.a>
@@ -90,7 +136,9 @@ function TeamCard({ bio, image, name, title, linkedIn, email }) {
             whileTap={{ scale: 0.9 }}
             href={`mailto:${email}`}
             rel="noopener noreferrer"
-            className="absolute bottom-4 right-4 text-2xl"
+            aria-label={`Email ${name}`}
+            onClick={(e) => e.stopPropagation()}
+            className={`absolute ${compact ? "bottom-3 right-4 text-xl" : "bottom-4 right-4 text-2xl"}`}
           >
             <FontAwesomeIcon icon={faPaperPlane} />
           </motion.a>

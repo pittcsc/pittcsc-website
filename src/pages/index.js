@@ -329,7 +329,10 @@ const IndexPage = ({ data }) => {
               ></motion.div>
             </div>
           </section>
-          <div className="w-screen bg-gradient-to-r from-primary to-blue-800">
+          <div
+            className="w-screen bg-primary bg-gradient-to-r from-primary to-blue-800"
+            style={{ backgroundColor: "#243E8B" }}
+          >
             <section className="container relative z-10 flex flex-col items-center justify-center mx-auto px-4 py-24 w-full md:px-0 lg:flex-row lg:py-32">
               <div className="relative flex flex-col items-center justify-center my-4 w-full h-full text-center lg:w-1/2 xl:my-0">
                 <motion.svg

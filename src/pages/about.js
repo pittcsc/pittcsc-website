@@ -4,7 +4,6 @@ import { initiativeLeadList } from "../components/data";
 import { hotjar } from "react-hotjar";
 import ReactGA from "react-ga";
 import { motion } from "framer-motion";
-import FallReport from "../downloads/gbm-fall-2022.pdf";
 
 import Layout from "../layouts/layout";
 import TeamCard from "../components/TeamCard";
@@ -94,7 +93,10 @@ const AboutPage = () => {
               </div>
             </div>
           </section>
-          <div className="w-screen bg-gradient-to-r from-primary to-blue-800">
+          <div
+            className="w-screen bg-primary bg-gradient-to-r from-primary to-blue-800"
+            style={{ backgroundColor: "#243E8B" }}
+          >
             <section className="container relative flex flex-col items-center justify-center mx-auto py-24 w-full lg:py-32">
               <div className="flex flex-col items-center justify-center w-9/12 lg:flex-row lg:justify-around lg:w-full">
                 <div className="mb-4 lg:mb-0">
@@ -109,8 +111,8 @@ const AboutPage = () => {
                       <path
                         d="M467 9.00001C323.851 9.00006 37.5532 -4.49999 3.00001 8.99995"
                         stroke="#FFB81C"
-                        stroke-width="5"
-                        stroke-linecap="round"
+                        strokeWidth="5"
+                        strokeLinecap="round"
                       />
                     </svg>
                   </h2>
@@ -137,12 +139,12 @@ const AboutPage = () => {
                     <path
                       d="M29 3C71.5 3.5 152.3 10.3 183.5 73.5C214.7 136.7 281.5 155.167 305 151.5"
                       stroke="#FFB81C"
-                      stroke-width="5"
+                      strokeWidth="5"
                     />
                     <path
                       d="M1 48C43.5 48.5 124.3 55.3 155.5 118.5C186.7 181.7 253.5 200.167 277 196.5"
                       stroke="#FFB81C"
-                      stroke-width="5"
+                      strokeWidth="5"
                     />
                   </svg>
                   <div className="w-full lg:w-9/12">
@@ -181,7 +183,7 @@ const AboutPage = () => {
             <h2 className="mb-8 mt-4 max-w-lg text-2xl font-bold lg:text-5xl">
               The Initiative Leads
             </h2>
-            <div className="grid gap-24 2xl:gap-32 grid-cols-1 my-8 md:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-20 lg:gap-8 xl:gap-10 grid-cols-1 mt-16 mb-8 sm:grid-cols-2 lg:grid-cols-4">
               {initiativeLeadList.map(
                 ({ name, title, linkedIn, email, image, bio }) => (
                   <TeamCard
@@ -191,6 +193,7 @@ const AboutPage = () => {
                     linkedIn={linkedIn}
                     email={email}
                     bio={bio}
+                    compact
                     key={name}
                   />
                 )

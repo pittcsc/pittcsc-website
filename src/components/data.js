@@ -8,12 +8,12 @@ export const officerList = [
     bio: "Hi everyone, I’m Liam and CSC’s President! I’m a Junior studying Computer Science & minoring in Econ, and for the past 2 summers, I've interned at Meta. I also TA for a few classes here at Pitt. Outside of school/work, I enjoy playing music (guitar & banjo), playing soccer, going to the gym, and traveling.\n\nSuper excited for this upcoming year and for what CSC has to offer! Feel free to reach out to me anytime.",
   },
   {
-    name: "Insiah Kizilbash",
+    name: "Jayden Kelly",
     title: "Vice President",
-    linkedIn: "https://www.linkedin.com/in/insiah-kizilbash/",
-    email: "ink27@pitt.edu",
-    image: "../images/officers_2026/insiah.jpeg",
-    bio: "Hey everyone! I’m Insiah, a senior majoring in CS, and the Vice President this year! So far, I’ve interned at PNC Bank and was a SWE fellow for Netflix.\n\nIn my free time, I love trying new cafes/restaurants (i’m a big foodie!), hanging out with friends, and watching sports.\n\nSuper excited to meet everyone this year, so please feel free to reach out!",
+    linkedIn: "https://www.linkedin.com/in/jaydenkelly/",
+    email: "jak678@pitt.edu",
+    image: "../images/officers_2025/jayden.jpeg",
+    bio: "Hey everyone, I'm Jayden, a Junior CS + DNID major and the Vice President of CSC!\n\nFor the past two years I've worked as both a SWE Intern and a Campus Ambassador for Roblox, where I've gotten the opportunity to meet a lot of cool engineers and students. I love connecting with people, and I love when people are just as excited as I am to take on a challenge or be a part of a movement.\n\nMore than that, I love CSC and what the club and it's community have done, and what I know we will continue to do. If you can dream it, you can do it.\n\nA rising tide lifts all boats. 🌊",
   },
   {
     name: "Casey Karwatske",
@@ -37,7 +37,7 @@ export const officerList = [
     linkedIn: "https://www.linkedin.com/in/jbdang/",
     email: "JBD58@pitt.edu",
     image: "../images/officers_2026/jayson.jpeg",
-    bio: "Hi everyone! Im Jayson Dang! Im a sophomore studying CS + Psychology. I like lifting, climbing, cycling, and reading manga. Please feel free to reach out!\n\nSet your heart ablaze ❤️‍🔥",
+    bio: "Hi everyone! I'm Jayson Dang! I'm a sophomore studying CS + Psychology. I like lifting, climbing, cycling, and reading manga. Please feel free to reach out!\n\nSet your heart ablaze ❤️‍🔥",
   },
   {
     name: "Gabriella Flynn",
@@ -53,7 +53,7 @@ export const officerList = [
     linkedIn: "https://www.linkedin.com/in/aarashzakeri/",
     email: "AAZ48@pitt.edu",
     image: "../images/officers_2026/aarash.jpg",
-    bio: "Hello, I'm Aarash and I'm excited to be the Director of Technology for this year! I'm a senior majoring in Computer Science and Computational Biology, and I like everything to do with math, computer systems, food, and cool posters. I've interned at UTSW Bioinformatics, own a discord bot with 112k+ users, and I'll be working at Triple this summer.\n\nI'm excited for my last year at Pitt to be my best! Feel free to reach out to my for anything tech related or to just say hi.",
+    bio: "Hello, I'm Aarash and I'm excited to be the Director of Technology for this year! I'm a senior majoring in Computer Science and Computational Biology, and I like everything to do with math, computer systems, food, and cool posters. I've interned at UTSW Bioinformatics, own a discord bot with 112k+ users, and I'll be working at Triple this summer.\n\nI'm excited for my last year at Pitt to be my best! Feel free to reach out to me for anything tech related or just to say hi.",
   },
   {
     name: "Raima Saha",
@@ -69,17 +69,11 @@ export const officerList = [
     linkedIn: "https://www.linkedin.com/in/avaluu/",
     email: "aml470@pitt.edu",
     image: "../images/officers_2026/ava.jpeg",
-    bio: "Hi! I'm Ava, the current Creative Media Officer. I'm a junior majoring in CS and minoring in business. I like to doomscroll, eat good food, bake, cook, listen to music, eat, and travel.\n\nFeel free to reach out! :)",
+    bio: "Hi! I'm Ava, the current Creative Media Officer. I'm a junior majoring in CS and minoring in business. I like to doomscroll, eat good food, bake, cook, listen to music, and travel.\n\nFeel free to reach out! :)",
   },
 ];
 
 export const initiativeLeadList = [
-  {
-    name: "Abigail Huang",
-    title: "SteelHacks Co-Executive Director",
-    email: "ash304@pitt.edu",
-    image: "../images/officers_2025/abigail.jpeg",
-  },
   {
     name: "Denys Tsinyk",
     title: "SteelHacks Co-Executive Director",
@@ -88,11 +82,24 @@ export const initiativeLeadList = [
     image: "../images/officers_2025/denys.jpeg",
   },
   {
+    name: "Abigail Huang",
+    title: "SteelHacks Co-Executive Director",
+    email: "ash304@pitt.edu",
+    image: "../images/officers_2025/abigail.jpeg",
+  },
+  {
     name: "Jon Coulter",
     title: "Mock Interview Lead",
     linkedIn: "https://www.linkedin.com/in/jonathan-coulter-/",
     email: "JAC608@pitt.edu",
     image: "../images/officers_2025/jon.jpeg",
+  },
+  {
+    name: "Sean Milliken",
+    title: "General Board",
+    linkedIn: "https://www.linkedin.com/in/sean-milliken/",
+    email: "sem402@pitt.edu",
+    image: "../images/officers_2026/sean.jpeg",
   },
 ];
 
