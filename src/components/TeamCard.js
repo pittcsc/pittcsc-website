@@ -5,6 +5,35 @@ import { faPaperPlane } from "@fortawesome/free-regular-svg-icons";
 import { faLinkedin } from "@fortawesome/free-brands-svg-icons";
 import { motion, AnimatePresence } from "framer-motion";
 
+function getInitials(name = "") {
+  return name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() || "")
+    .join("");
+}
+
+function TeamAvatar({ image, name, className }) {
+  if (image) {
+    return (
+      <img
+        className={`${className} object-cover object-center`}
+        src={image}
+        alt={`Portrait of ${name}`}
+      />
+    );
+  }
+  return (
+    <div
+      className={`${className} flex items-center justify-center bg-primary text-white text-4xl font-bold select-none`}
+      aria-label={`Portrait of ${name}`}
+    >
+      {getInitials(name)}
+    </div>
+  );
+}
+
 function TeamCard({ bio, image, name, title, linkedIn, email }) {
   const [modalOpen, setModalOpen] = useState(false);
 
@@ -14,10 +43,10 @@ function TeamCard({ bio, image, name, title, linkedIn, email }) {
         {modalOpen && (
           <Modal open={modalOpen} onClose={() => setModalOpen(false)}>
             <div className="flex flex-col items-center justify-center px-4 py-8 max-w-5xl bg-gray-100 rounded-2xl space-x-8 md:flex-row md:p-8">
-              <img
-                className="mx-auto w-48 h-48 rounded-full shadow-md object-cover object-center"
-                src={image}
-                alt={`Portrait of ${name}`}
+              <TeamAvatar
+                image={image}
+                name={name}
+                className="mx-auto w-48 h-48 rounded-full shadow-md"
               />
               <figcaption className="max-w-lg text-left">
                 <div className="pt-4 text-xl font-medium md:text-xl lg:text-2xl">
@@ -40,15 +69,17 @@ function TeamCard({ bio, image, name, title, linkedIn, email }) {
                       <FontAwesomeIcon icon={faLinkedin} />
                     </motion.a>
                   )}
-                  <motion.a
-                    whileHover={{ scale: 1.1 }}
-                    whileTap={{ scale: 0.9 }}
-                    href={`mailto:${email}`}
-                    rel="noopener noreferrer"
-                    className="flex items-center justify-center text-3xl"
-                  >
-                    <FontAwesomeIcon icon={faPaperPlane} />
-                  </motion.a>
+                  {email && (
+                    <motion.a
+                      whileHover={{ scale: 1.1 }}
+                      whileTap={{ scale: 0.9 }}
+                      href={`mailto:${email}`}
+                      rel="noopener noreferrer"
+                      className="flex items-center justify-center text-3xl"
+                    >
+                      <FontAwesomeIcon icon={faPaperPlane} />
+                    </motion.a>
+                  )}
                 </div>
               </figcaption>
             </div>
@@ -63,10 +94,10 @@ function TeamCard({ bio, image, name, title, linkedIn, email }) {
         role="button"
         tabIndex="0"
       >
-        <img
-          className="-mt-16 mx-auto w-48 h-48 rounded-full shadow-md object-cover object-center overflow-hidden"
-          src={image}
-          alt={`Portrait of ${name}`}
+        <TeamAvatar
+          image={image}
+          name={name}
+          className="-mt-16 mx-auto w-48 h-48 rounded-full shadow-md overflow-hidden"
         />
         <figcaption className="text-center">
           <div className="pt-4 text-lg font-medium md:text-xl">{name}</div>

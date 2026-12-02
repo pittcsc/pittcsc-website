@@ -8,12 +8,10 @@ export const officerList = [
     bio: "Hi everyone, I’m Liam and CSC’s President! I’m a Junior studying Computer Science & minoring in Econ, and for the past 2 summers, I've interned at Meta. I also TA for a few classes here at Pitt. Outside of school/work, I enjoy playing music (guitar & banjo), playing soccer, going to the gym, and traveling.\n\nSuper excited for this upcoming year and for what CSC has to offer! Feel free to reach out to me anytime.",
   },
   {
-    name: "Insiah Kizilbash",
+    name: "Jayden Kelly",
     title: "Vice President",
-    linkedIn: "https://www.linkedin.com/in/insiah-kizilbash/",
-    email: "ink27@pitt.edu",
-    image: "../images/officers_2026/insiah.jpeg",
-    bio: "Hey everyone! I’m Insiah, a senior majoring in CS, and the Vice President this year! So far, I’ve interned at PNC Bank and was a SWE fellow for Netflix.\n\nIn my free time, I love trying new cafes/restaurants (i’m a big foodie!), hanging out with friends, and watching sports.\n\nSuper excited to meet everyone this year, so please feel free to reach out!",
+    linkedIn: "https://www.linkedin.com/in/jaydenkelly/",
+    image: "../images/officers_2025/jayden.jpeg",
   },
   {
     name: "Casey Karwatske",
@@ -93,6 +91,11 @@ export const initiativeLeadList = [
     linkedIn: "https://www.linkedin.com/in/jonathan-coulter-/",
     email: "JAC608@pitt.edu",
     image: "../images/officers_2025/jon.jpeg",
+  },
+  {
+    name: "Sean Milliken",
+    title: "G-Board",
+    linkedIn: "https://www.linkedin.com/in/sean-milliken/",
   },
 ];
 
