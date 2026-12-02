@@ -2,6 +2,16 @@
 
 The CRM manages CSC accounts, events, and member participation.
 
+## Events
+
+**Event template**:
+A draft or published event used as the starting point for a new event. It
+provides a title, description, location, and Foundry designation.
+
+**Draft event**:
+An unpublished event that any active staff member can resume. It becomes
+available to members through the usual event channels when published.
+
 ## Attendance
 
 **Academic year**:

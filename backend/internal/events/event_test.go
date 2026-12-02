@@ -81,3 +81,27 @@ func TestFoundryFlagParticipatesInEventEdits(t *testing.T) {
 		t.Fatal("Foundry flag change was ignored")
 	}
 }
+
+func TestDraftValidation(t *testing.T) {
+	for _, tc := range []struct {
+		name, title, start, end string
+		want                    error
+	}{
+		{name: "title only", title: " Workshop "},
+		{name: "start only", title: "Workshop", start: "2027-01-15T18:00"},
+		{name: "end only", title: "Workshop", end: "2027-01-15T19:00"},
+		{name: "no title", title: " ", want: ErrInvalid},
+		{name: "invalid time", title: "Workshop", start: "2027-03-14T02:30", want: ErrTime},
+		{name: "reverse schedule", title: "Workshop", start: "2027-01-15T19:00", end: "2027-01-15T18:00", want: ErrTime},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			in := Input{Draft: true, Title: tc.title, Start: tc.start, End: tc.end}
+			if err := in.Validate(); !errors.Is(err, tc.want) {
+				t.Fatalf("validation returned %v, want %v", err, tc.want)
+			}
+			if tc.want == nil && (in.Title != "Workshop" || in.StartsAt.IsZero() != (tc.start == "") || in.EndsAt.IsZero() != (tc.end == "")) {
+				t.Fatalf("incorrect normalized draft: %+v", in)
+			}
+		})
+	}
+}

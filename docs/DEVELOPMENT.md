@@ -66,8 +66,9 @@ Authentication uses local Supabase and Mailpit; no hosted email credentials are
 needed. My Account supports names, graduation year, majors, and a resume
 PDF. Active staff can open `/dashboard/staff` using the dashboard-only Staff
 link; its User Management tool searches members and edits roles. Its Events tool
-creates, edits, and cancels events with manual calendar recovery; see
-[events](EVENTS.md). Saved events also show a stable attendance QR and a
+creates events from scratch or from existing events, saves drafts, and manages
+published events with manual calendar recovery. See [events](EVENTS.md).
+Published events also show a stable attendance QR and a
 staff-only check-in roster, and a staff-only Spending card where receipt photos
 and their editable amounts add up to the event's total spent, with a PDF budget
 package export. Google delivery defaults to disabled for local development.

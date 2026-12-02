@@ -8,6 +8,7 @@ import (
 	"errors"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -30,13 +31,19 @@ const columns = `id::text, title, location, description, starts_at, ends_at, tim
 
 func scanEvent(row pgx.Row) (Event, error) {
 	var e Event
-	err := row.Scan(&e.ID, &e.Title, &e.Location, &e.Description, &e.StartsAt, &e.EndsAt, &e.Timezone,
+	var startsAt, endsAt *time.Time
+	err := row.Scan(&e.ID, &e.Title, &e.Location, &e.Description, &startsAt, &endsAt, &e.Timezone,
 		&e.Status, &e.Version, &e.CreatedBy, &e.CreatedAt, &e.UpdatedAt, &e.CalendarID,
 		&e.CalendarEventID, &e.CalendarURL, &e.SyncStatus, &e.SyncError, &e.SyncedAt, &e.FoundryEvent)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Event{}, ErrNotFound
 	}
-	e.StartsAt, e.EndsAt = e.StartsAt.UTC(), e.EndsAt.UTC()
+	if startsAt != nil {
+		e.StartsAt = startsAt.UTC()
+	}
+	if endsAt != nil {
+		e.EndsAt = endsAt.UTC()
+	}
 	e.CreatedAt, e.UpdatedAt = e.CreatedAt.UTC(), e.UpdatedAt.UTC()
 	if e.SyncedAt != nil {
 		utc := e.SyncedAt.UTC()
@@ -46,19 +53,46 @@ func scanEvent(row pgx.Row) (Event, error) {
 }
 
 func (s Store) List(ctx context.Context, filter string, page int) (Page, error) {
+	return s.list(ctx, filter, page, "", "")
+}
+
+func (s Store) ListTemplates(ctx context.Context, query, status string, page int) (Page, error) {
+	query = strings.TrimSpace(query)
+	if !utf8.ValidString(query) || utf8.RuneCountInString(query) > 200 || strings.ContainsRune(query, 0) {
+		return Page{}, ErrInvalid
+	}
+	switch status {
+	case "", "draft", "active":
+	default:
+		return Page{}, ErrInvalid
+	}
+	return s.list(ctx, "templates", page, query, status)
+}
+
+func (s Store) list(ctx context.Context, filter string, page int, query, status string) (Page, error) {
 	if filter == "" {
 		filter = "upcoming"
 	}
-	if page < 1 || page > 10000 || (filter != "upcoming" && filter != "past" && filter != "cancelled" && filter != "all") {
+	if page < 1 || page > 10000 {
+		return Page{}, ErrInvalid
+	}
+	switch filter {
+	case "upcoming", "past", "cancelled", "drafts", "all", "templates":
+	default:
 		return Page{}, ErrInvalid
 	}
 	rows, err := s.DB.Query(ctx, `select `+columns+` from csc.events
 		where ($1 = 'all' or ($1 = 'cancelled' and status = 'cancelled')
+		or ($1 = 'drafts' and status = 'draft')
+		or ($1 = 'templates' and status in ('active', 'draft')
+		  and ($5 = '' or status = $5)
+		  and ($4 = '' or strpos(lower(title), lower($4)) > 0 or strpos(lower(location), lower($4)) > 0))
 		or ($1 = 'upcoming' and status = 'active' and ends_at >= now())
 		or ($1 = 'past' and status = 'active' and ends_at < now()))
 		order by case when $1 = 'upcoming' then starts_at end asc,
-		case when $1 <> 'upcoming' then starts_at end desc, id
-		limit $2 offset $3`, filter, PageSize+1, (page-1)*PageSize)
+		case when $1 = 'templates' or status = 'draft' then updated_at
+		  when $1 <> 'upcoming' then starts_at end desc nulls last, id
+		limit $2 offset $3`, filter, PageSize+1, (page-1)*PageSize, query, status)
 	if err != nil {
 		return Page{}, err
 	}
@@ -124,7 +158,7 @@ func (s Store) History(ctx context.Context, id string, before int64) (History, e
 	return h, rows.Err()
 }
 
-// A session advisory lock serializes saves, cancellation, and Google calls for
+// A session advisory lock serializes saves, deletion, cancellation, and Google calls for
 // this event across all API instances, while letting the CRM transaction commit
 // before any external work. A connection is never returned to the pool locked.
 func (s Store) lock(ctx context.Context, id string) (*pgxpool.Conn, func(), error) {
@@ -206,6 +240,17 @@ func (s Store) Save(ctx context.Context, actor, id string, input Input) (Event, 
 	}
 	defer tx.Rollback(context.Background())
 	e, err := scanEvent(tx.QueryRow(ctx, `select `+columns+` from csc.events where id = $1::uuid`, id))
+	status, syncStatus := "active", "pending"
+	if input.Draft {
+		status, syncStatus = "draft", "not_published"
+	}
+	var startsAt, endsAt *time.Time
+	if !input.StartsAt.IsZero() {
+		startsAt = &input.StartsAt
+	}
+	if !input.EndsAt.IsZero() {
+		endsAt = &input.EndsAt
+	}
 	action := ""
 	if errors.Is(err, ErrNotFound) {
 		if input.Version != 0 {
@@ -220,26 +265,38 @@ func (s Store) Save(ctx context.Context, actor, id string, input Input) (Event, 
 			foundryEvent = *input.FoundryEvent
 		}
 		e, err = scanEvent(tx.QueryRow(ctx, `insert into csc.events
-			(id, title, location, description, starts_at, ends_at, created_by, calendar_id, calendar_event_id, foundry_event)
-			values ($1::uuid, $2, $3, $4, $5, $6, $7::uuid, $8, $9, $10) returning `+columns,
-			id, input.Title, input.Location, input.Description, input.StartsAt, input.EndsAt, actor, calendarID, "csc"+strings.ReplaceAll(id, "-", ""), foundryEvent))
+			(id, title, location, description, starts_at, ends_at, created_by, calendar_id, calendar_event_id, foundry_event, status, sync_status)
+			values ($1::uuid, $2, $3, $4, $5, $6, $7::uuid, $8, $9, $10, $11, $12) returning `+columns,
+			id, input.Title, input.Location, input.Description, startsAt, endsAt, actor, calendarID, "csc"+strings.ReplaceAll(id, "-", ""), foundryEvent, status, syncStatus))
 		action = "created"
+		if input.Draft {
+			action = "draft_created"
+		}
 	} else if err == nil {
 		if e.Status == "cancelled" {
 			return Event{}, ErrCancelled
 		}
-		if input.Version != e.Version && !(input.Version == e.Version-1 && e.matches(input)) {
+		if input.Draft && e.Status != "draft" {
+			return Event{}, ErrPublished
+		}
+		unchanged := e.Status == status && e.matches(input)
+		if input.Version != e.Version && !(input.Version == e.Version-1 && unchanged) {
 			return Event{}, ErrConflict
 		}
-		if !e.matches(input) {
+		if !unchanged {
 			foundryEvent := e.FoundryEvent
 			if input.FoundryEvent != nil {
 				foundryEvent = *input.FoundryEvent
 			}
-			e, err = scanEvent(tx.QueryRow(ctx, `update csc.events set title=$2, location=$3, description=$4,
-				starts_at=$5, ends_at=$6, foundry_event=$7, version=version+1, updated_at=now(), sync_status='pending', sync_error=''
-				where id=$1::uuid returning `+columns, id, input.Title, input.Location, input.Description, input.StartsAt, input.EndsAt, foundryEvent))
 			action = "updated"
+			if input.Draft {
+				action = "draft_updated"
+			} else if e.Status == "draft" {
+				action = "published"
+			}
+			e, err = scanEvent(tx.QueryRow(ctx, `update csc.events set title=$2, location=$3, description=$4,
+				starts_at=$5, ends_at=$6, foundry_event=$7, status=$8, sync_status=$9, version=version+1, updated_at=now(), sync_error=''
+				where id=$1::uuid returning `+columns, id, input.Title, input.Location, input.Description, startsAt, endsAt, foundryEvent, status, syncStatus))
 		}
 	}
 	if err != nil {
@@ -253,7 +310,38 @@ func (s Store) Save(ctx context.Context, actor, id string, input Input) (Event, 
 	if err := tx.Commit(ctx); err != nil {
 		return Event{}, err
 	}
+	if input.Draft {
+		return e, nil
+	}
 	return s.sync(ctx, conn, actor, e), nil
+}
+
+func (s Store) DeleteDraft(ctx context.Context, actor, id string, version int) error {
+	conn, release, err := s.lock(ctx, id)
+	if err != nil {
+		return err
+	}
+	defer release()
+	if err := authorize(ctx, conn, actor); err != nil {
+		return err
+	}
+	var status string
+	var currentVersion int
+	err = conn.QueryRow(ctx, `select status, version from csc.events where id=$1::uuid`, id).Scan(&status, &currentVersion)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil // A previously committed deletion can be retried.
+	}
+	if err != nil {
+		return err
+	}
+	if status != "draft" {
+		return ErrPublished
+	}
+	if currentVersion != version {
+		return ErrConflict
+	}
+	_, err = conn.Exec(ctx, `delete from csc.events where id=$1::uuid and status='draft' and version=$2`, id, version)
+	return err
 }
 
 func (s Store) Cancel(ctx context.Context, actor, id string, version int) (Event, error) {
@@ -270,7 +358,7 @@ func (s Store) Cancel(ctx context.Context, actor, id string, version int) (Event
 		return Event{}, err
 	}
 	defer tx.Rollback(context.Background())
-	e, err := scanEvent(tx.QueryRow(ctx, `select `+columns+` from csc.events where id=$1::uuid`, id))
+	e, err := scanEvent(tx.QueryRow(ctx, `select `+columns+` from csc.events where id=$1::uuid and status <> 'draft'`, id))
 	if err != nil {
 		return Event{}, err
 	}
@@ -302,7 +390,7 @@ func (s Store) Sync(ctx context.Context, actor, id string) (Event, error) {
 	if err := authorize(ctx, conn, actor); err != nil {
 		return Event{}, err
 	}
-	e, err := scanEvent(conn.QueryRow(ctx, `select `+columns+` from csc.events where id=$1::uuid`, id))
+	e, err := scanEvent(conn.QueryRow(ctx, `select `+columns+` from csc.events where id=$1::uuid and status <> 'draft'`, id))
 	if err != nil {
 		return Event{}, err
 	}

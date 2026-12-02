@@ -746,6 +746,98 @@ $events-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
       font-size: 1.0625rem;
     }
   }
+  .csc-events-templates {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+
+    li + li {
+      border-top: 1px solid $acc-hairline;
+    }
+
+    button.csc-auth-secondary {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      justify-content: stretch;
+      justify-items: start;
+      gap: 0.15rem;
+      width: 100%;
+      padding: 0.6rem 0.75rem;
+      border: 0;
+      background: transparent;
+      color: $acc-ink;
+      text-align: left;
+      overflow-wrap: anywhere;
+
+      &:hover,
+      &:focus-visible {
+        background: $acc-navy-soft;
+      }
+    }
+  }
+  .csc-events-template-dialog {
+    width: min(37rem, calc(100vw - 2rem));
+    max-height: calc(100dvh - 2rem);
+    margin: auto;
+    padding: 1.25rem;
+    border: 0;
+    border-radius: $acc-radius-control;
+    background: #fff;
+    color: $acc-ink;
+    box-shadow: 0 20px 50px rgba(27, 42, 74, 0.25);
+
+    &::backdrop {
+      background: rgba(27, 42, 74, 0.45);
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin-bottom: 0.75rem;
+    }
+    h2 {
+      margin: 0;
+      font-size: 1.25rem;
+    }
+    .csc-events-filters {
+      margin: 0.75rem 0;
+    }
+    .csc-events-template-results {
+      max-height: min(22rem, 45dvh);
+      overflow-y: auto;
+      border-top: 1px solid $acc-hairline;
+      padding: 0.25rem;
+    }
+    .csc-auth-actions {
+      justify-content: flex-end;
+      margin-top: 0.75rem;
+    }
+  }
+  .csc-events-source-action {
+    margin-top: 0.75rem;
+
+    a {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+  }
+  .csc-events-toast {
+    position: fixed;
+    inset: auto 1rem 1rem auto;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    max-width: min(28rem, calc(100vw - 2rem));
+    padding: 0.75rem 1rem;
+    border: 1px solid $acc-line;
+    border-radius: $acc-radius-control;
+    background: #fff;
+    color: $acc-ink;
+    box-shadow: 0 12px 36px rgba(27, 42, 74, 0.18);
+  }
   button.csc-events-title {
     display: inline;
     min-height: 0;
@@ -816,6 +908,9 @@ $events-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
     .csc-events-save {
       padding: 1rem 1.25rem;
 
+      .csc-auth-actions {
+        width: 100%;
+      }
       button {
         width: 100%;
       }

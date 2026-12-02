@@ -3,6 +3,7 @@ export const EVENT_TIMEZONE = "America/New_York";
 export const eventFilters = [
   ["upcoming", "Upcoming"],
   ["past", "Past"],
+  ["drafts", "Drafts"],
   ["cancelled", "Cancelled"],
   ["all", "All events"],
 ];
@@ -41,6 +42,22 @@ export function eventForm(record) {
   };
 }
 
+export function eventTemplateFields(event) {
+  return {
+    title: event.title,
+    location: event.location,
+    description: event.description,
+    foundryEvent: event.foundryEvent,
+  };
+}
+
+export function templateReplacesEdits(form, template) {
+  const initial = eventForm();
+  return Object.entries(template).some(
+    ([field, value]) => form[field] !== initial[field] && form[field] !== value,
+  );
+}
+
 export function formatEventTime(value) {
   return new Intl.DateTimeFormat("en-US", {
     timeZone: EVENT_TIMEZONE,
@@ -49,7 +66,16 @@ export function formatEventTime(value) {
   }).format(new Date(value));
 }
 
+export function eventSchedule({ startsAt, endsAt }) {
+  if (startsAt && endsAt)
+    return `${formatEventTime(startsAt)} – ${formatEventTime(endsAt)}`;
+  if (startsAt) return `Starts ${formatEventTime(startsAt)}`;
+  if (endsAt) return `Ends ${formatEventTime(endsAt)}`;
+  return "Date and time unset";
+}
+
 export function syncLabel(record) {
+  if (record.syncStatus === "not_published") return "Unpublished";
   if (record.syncStatus === "synced")
     return record.status === "cancelled"
       ? "Removed from calendar"
@@ -92,6 +118,9 @@ export function calendarLink(value) {
 export const auditLabels = {
   created: "Created event",
   updated: "Updated event",
+  draft_created: "Created draft",
+  draft_updated: "Updated draft",
+  published: "Published event",
   cancelled: "Cancelled event",
   sync_succeeded: "Calendar sync completed",
   sync_failed: "Calendar sync failed",

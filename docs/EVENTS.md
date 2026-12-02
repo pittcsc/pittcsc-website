@@ -1,8 +1,8 @@
 # Staff events and Google Calendar
 
 Active staff manage events at `/dashboard/staff/events`, through the **Events**
-card beside User Management. Any active staff member can create, edit, cancel,
-and explicitly sync any event. Go checks the verified Auth session and current
+card beside User Management. Any active staff member can draft, publish, edit,
+cancel, and explicitly sync events. Go checks the verified Auth session and current
 database roles/account status for every request; mutations recheck active staff
 after acquiring the event lock.
 
@@ -11,10 +11,9 @@ after acquiring the event lock.
 These decisions refine issues [#163](https://github.com/pittcsc/pittcsc-website/issues/163)
 and [#164](https://github.com/pittcsc/pittcsc-website/issues/164):
 
-- **Save publishes immediately.** There is no draft or separate publish step.
-- Title (up to 200 characters), location (500), start, and end are required.
-  Description is optional (5,000). The description is public calendar content,
-  not a staff-only notes field.
+- **Save event** publishes immediately. Publication requires a title (up to
+  200 characters), location (500), start, and end. Description is optional
+  (5,000) and appears on the public calendar after publication.
 - Staff may mark an event as a **Foundry event** on creation or edit. The CRM
   keeps this flag in event history. The public calendar description appends
   `Foundry event`; the title is unchanged.
@@ -36,6 +35,28 @@ and [#164](https://github.com/pittcsc/pittcsc-website/issues/164):
   implementation.
 - Recurring/all-day events, invitations, Drive/Slides, and importing existing
   Google events are outside this release. Attendance is described below.
+
+## Templates and drafts
+
+On **Create event**, open **Use an event as a template**. Search the full event
+history by title or location and filter for **All**, **Drafts**, or **Published**.
+The picker shows the most recently updated matches first, with the status, date,
+and location on each result.
+
+The form copies the title, location, description, and Foundry designation. It
+keeps any dates already entered and asks before replacing edited details. Staff
+can also select **Use as template** from an open draft or published event. If the
+source has unsaved edits, the action opens its saved details in a new tab and
+shows a toast in the original editor, where the edits stay open. A new event
+started from the detail action has blank dates and its own identity.
+
+**Save draft** requires a title. Location, description, and either date can
+be left blank. Dates that are entered follow the normal New York time and
+ordering rules. Any active staff member can reopen and update the event from
+**Drafts**, publish it with **Save event**, or confirm **Delete draft**.
+Publication keeps the event ID and history and enables its calendar, attendance,
+and spending tools. Drafts are private to staff. After publication, use
+the existing cancellation workflow to close an event.
 
 ## Member dashboard
 
@@ -63,7 +84,7 @@ when the page regains focus.
 
 ## QR attendance
 
-Every saved CRM event, including one created before attendance was added, has a
+Every published CRM event, including one created before attendance was added, has a
 stable URL at `/attendance/<event-id>`. The staff event detail shows its branded
 QR code and its clickable sign-in/check-in URL. It offers **Copy QR image**,
 PNG/SVG downloads, and a transparent or white background. The URL uses the Go
@@ -200,8 +221,9 @@ and credentials are never returned to the browser.
 
 The migration creates private `csc.events` and `csc.event_audit` tables, with RLS
 enabled and no browser grants. Event identity and history survive cancellation.
-Every mutation records the authenticated staff actor, time, action, and snapshot;
-every completed sync attempt records its result. Staff can browse the history,
+Draft deletion removes the draft and its history. Saves, publication, and
+cancellation record the authenticated staff actor, time, action, and snapshot.
+Every completed sync attempt records its result. Staff can browse the history,
 including older entries. Actor IDs and creator IDs survive account removal.
 
 The create form generates an event UUID once and reuses it after failed requests.
@@ -209,8 +231,8 @@ The create form generates an event UUID once and reuses it after failed requests
 reject stale edits with 409 and a reload action. Repeating an identical save or
 cancellation does not duplicate its mutation audit entry.
 
-A Postgres session advisory lock per event serializes saves, syncs, and
-cancellations across API instances. It spans short database transactions and the
+A Postgres session advisory lock per event serializes saves, draft deletions,
+syncs, and cancellations across API instances. It spans short database transactions and the
 bounded Google request; the connection is explicitly unlocked before returning to
 the pool, or discarded if unlock cannot be confirmed. There is no open database
 transaction during Google network calls. This prevents an older sync from
@@ -231,9 +253,11 @@ account.
 | Request | Purpose |
 | --- | --- |
 | `GET /events/upcoming` | Three upcoming or in-progress CRM events for the member home |
-| `GET /staff/events?filter=upcoming&page=1` | List 25 events; filters: upcoming, past, cancelled, all |
+| `GET /staff/events?filter=upcoming&page=1` | List 25 events with filters for upcoming, past, drafts, cancelled, or all |
+| `GET /staff/events?filter=templates&page=1` | List 25 template candidates. Optional `q` searches title and location and `status` accepts `draft` or `active` |
 | `GET /staff/events/{id}` | Saved event and delivery status |
-| `PUT /staff/events/{id}` | Create or edit, then attempt calendar sync |
+| `PUT /staff/events/{id}` | Save a draft, publish a draft, or save a published event |
+| `DELETE /staff/events/{id}?version=1` | Delete a draft at the version staff last read |
 | `POST /staff/events/{id}/cancel` | Save cancellation, then attempt calendar removal |
 | `POST /staff/events/{id}/sync` | Explicit delivery/removal of the latest saved record |
 | `GET /staff/events/{id}/history?before=` | History, newest first, 25 entries; cursor is the last audit ID |
@@ -244,11 +268,12 @@ account.
 | `GET /staff/events/{id}/budget-package` | PDF of the numbered attendee table followed by every receipt image |
 | `DELETE /staff/events/{id}/receipts/{receiptId}` | Remove a receipt; repeat removals succeed |
 
-Save JSON has only `title`, `location`, `description`, `start`, `end`,
-`foundryEvent`, and `version`. Dates use `YYYY-MM-DDTHH:mm` in New York; use version 0 for creation and
-the returned version for edits. Cancellation JSON contains `version`. Actor,
-calendar IDs, timezone, and status cannot be supplied as editable fields. GETs
-never create events, sync Google, or record attendance.
+Save JSON accepts `title`, `location`, `description`, `start`, `end`,
+`foundryEvent`, `version`, and `draft`. Send `draft: true` to create or edit an
+unpublished draft. Omit it or send `false` for a published save with calendar
+sync. Dates use `YYYY-MM-DDTHH:mm` in New York. Use version 0 for creation and
+the returned version for edits. Cancellation JSON contains `version`. The API
+owns actor, calendar IDs, timezone, and event status. GET requests are read-only.
 
 ## Server configuration and calendar ownership
 

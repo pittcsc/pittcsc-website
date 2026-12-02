@@ -1,0 +1,259 @@
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import test from "node:test";
+import React from "react";
+import { act, create } from "react-test-renderer";
+
+const require = createRequire(import.meta.url);
+const gatsbyRequire = createRequire(require.resolve("gatsby/package.json"));
+const { transformFileSync } = gatsbyRequire("@babel/core");
+
+function loadComponent(name, overrides = {}) {
+  const path = require.resolve(`../../src/components/staff/events/${name}.js`);
+  const { code } = transformFileSync(path, {
+    babelrc: false,
+    configFile: false,
+    presets: [gatsbyRequire.resolve("@babel/preset-react")],
+    plugins: [
+      gatsbyRequire.resolve("@babel/plugin-transform-modules-commonjs"),
+    ],
+  });
+  const module = { exports: {} };
+  const load = createRequire(path);
+  new Function("require", "module", "exports", code)(
+    (name) => (Object.hasOwn(overrides, name) ? overrides[name] : load(name)),
+    module,
+    module.exports,
+  );
+  return module.exports.default;
+}
+
+const Events = loadComponent("Events", {
+  "./EventTemplatePicker": loadComponent("EventTemplatePicker"),
+  "./EventAttendance": () =>
+    React.createElement("h2", null, "Attendance tools"),
+  "./EventExpenses": () => React.createElement("h2", null, "Spending tools"),
+  "../../member/MemberLink": ({ children }) => children,
+  "../StaffBreadcrumb": ({ children }) => children,
+  "../../../styles/staff/events.scss": {},
+});
+
+const button = (view, label) =>
+  view.root.findAllByType("button").find((node) => node.children[0] === label);
+const click = (view, label) =>
+  act(async () => button(view, label).props.onClick());
+const result = (view, title) =>
+  view.root
+    .findAllByType("button")
+    .find((node) =>
+      node.findAllByType("strong").some((label) => label.children[0] === title),
+    );
+const input = (view, field) => view.root.findByProps({ id: `event-${field}` });
+const enter = (view, field, value) =>
+  act(async () => input(view, field).props.onChange({ target: { value } }));
+const submit = (view, label) =>
+  act(async () =>
+    view.root.findByType("form").props.onSubmit({
+      preventDefault() {},
+      nativeEvent: { submitter: button(view, label).props },
+    }),
+  );
+
+test("staff can use a newly published template, save a draft, reopen it, and publish it", async (t) => {
+  const source = {
+    id: "upcoming-event",
+    title: "Upcoming workshop",
+    location: "Room 1",
+    description: "Bring your résumé.",
+    foundryEvent: true,
+    status: "active",
+    startsAt: "2099-01-15T23:00:00Z",
+    endsAt: "2099-01-16T00:00:00Z",
+  };
+  const draftSource = {
+    id: "draft-event",
+    title: "Workshop draft",
+    location: "",
+    description: "",
+    foundryEvent: false,
+    status: "draft",
+  };
+  const confirmations = [];
+  let confirm = false;
+  globalThis.window = {
+    confirm(message) {
+      confirmations.push(message);
+      return confirm;
+    },
+  };
+  t.after(() => delete globalThis.window);
+
+  const writes = [];
+  const searches = [];
+  let saved;
+  async function request(path, options) {
+    if (path.includes("filter=templates")) {
+      const params = new URLSearchParams(path.split("?")[1]);
+      searches.push(Object.fromEntries(params));
+      return { events: params.has("q") ? [source] : [source, draftSource] };
+    }
+    if (path.includes("filter=past")) return { events: [] };
+    if (path.includes("filter=drafts")) return { events: saved ? [saved] : [] };
+    if (path.includes("filter=upcoming")) return { events: [] };
+    if (path.endsWith("/history")) return { entries: [] };
+    if (options.method === "PUT") {
+      const { title, location, description, foundryEvent, start, end, draft } =
+        JSON.parse(options.body);
+      writes.push({ path, start, end, draft });
+      saved = {
+        id: path.split("/").at(-1),
+        title,
+        location,
+        description,
+        foundryEvent,
+        version: writes.length,
+        startsAt: "2027-01-15T23:00:00Z",
+        ...(end && { endsAt: "2027-01-16T00:00:00Z" }),
+        status: draft ? "draft" : "active",
+        syncStatus: draft ? "not_published" : "synced",
+      };
+      return saved;
+    }
+    assert.equal(path, `/staff/events/${saved.id}`);
+    return saved;
+  }
+
+  let view;
+  await act(async () => {
+    view = create(
+      React.createElement(Events, {
+        identity: { id: "staff" },
+        request,
+        revalidate() {},
+      }),
+    );
+  });
+  t.after(() => act(() => view.unmount()));
+
+  await click(view, "Create event");
+  await enter(view, "title", "My workshop");
+  await enter(view, "start", "2027-01-15T18:00");
+  await click(view, "Use an event as a template");
+  assert.equal(view.root.findAllByType("dialog").length, 1);
+  assert.ok(
+    result(view, source.title),
+    "An upcoming published event is available as a template",
+  );
+  assert.ok(
+    result(view, draftSource.title),
+    "A draft is available as a template",
+  );
+  assert.match(JSON.stringify(view.toJSON()), /Workshop draft.*Draft/);
+  await click(view, "Published");
+  await enter(view, "template-search", " Room 1 ");
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 275)));
+  assert.deepEqual(searches.at(-1), {
+    filter: "templates",
+    page: "1",
+    q: "Room 1",
+    status: "active",
+  });
+  assert.equal(result(view, draftSource.title), undefined);
+  await act(async () => result(view, source.title).props.onClick());
+  assert.equal(input(view, "title").props.value, "My workshop");
+  assert.match(confirmations[0], /Replace the edited event details/);
+  confirm = true;
+  await act(async () => result(view, source.title).props.onClick());
+  assert.equal(view.root.findAllByType("dialog").length, 0);
+  assert.equal(input(view, "title").props.value, source.title);
+  assert.equal(input(view, "foundry").props.checked, true);
+  assert.equal(input(view, "start").props.value, "2027-01-15T18:00");
+  assert.equal(input(view, "end").props.value, "");
+  assert.equal(writes.length, 0);
+
+  assert.equal(button(view, "Save draft").props.formNoValidate, true);
+  await submit(view, "Save draft");
+  assert.deepEqual(writes[0], {
+    path: `/staff/events/${saved.id}`,
+    start: "2027-01-15T18:00",
+    end: "",
+    draft: true,
+  });
+  assert.notEqual(saved.id, source.id);
+  assert.doesNotMatch(
+    JSON.stringify(view.toJSON()),
+    /Attendance tools|Spending tools|Sync to Calendar/,
+  );
+  await click(view, "Drafts");
+  await click(view, source.title);
+  assert.equal(input(view, "title").props.value, source.title);
+  await enter(view, "end", "2027-01-15T19:00");
+  await submit(view, "Save event");
+  assert.equal(writes[1].draft, false);
+  assert.equal(writes[1].path, writes[0].path);
+  assert.match(JSON.stringify(view.toJSON()), /Attendance tools/);
+  assert.match(JSON.stringify(view.toJSON()), /Spending tools/);
+  assert.equal(button(view, "Save draft"), undefined);
+});
+
+test("event details reuse saved values and keep unsaved edits in the original tab", async (t) => {
+  const source = {
+    id: "saved-draft",
+    title: "Saved workshop",
+    location: "Room 3",
+    description: "From the saved draft",
+    foundryEvent: true,
+    startsAt: "2027-01-15T23:00:00Z",
+    status: "draft",
+    syncStatus: "not_published",
+    version: 3,
+  };
+  async function request(path, options) {
+    assert.equal(options.method, undefined);
+    if (path.includes("filter=drafts")) return { events: [source] };
+    if (path.includes("filter=upcoming")) return { events: [] };
+    if (path.endsWith("/history")) return { entries: [] };
+    assert.equal(path, "/staff/events/saved-draft");
+    return source;
+  }
+  const props = { identity: { id: "staff" }, request, revalidate() {} };
+  let original, newTab;
+  await act(async () => {
+    original = create(React.createElement(Events, props));
+  });
+  t.after(() =>
+    act(() => {
+      original.unmount();
+      newTab?.unmount();
+    }),
+  );
+  await click(original, "Drafts");
+  await click(original, source.title);
+  assert.ok(button(original, "Use as template"));
+  await enter(original, "title", "Edited but unsaved");
+  const link = original.root.findByType("a");
+  assert.equal(link.props.target, "_blank");
+  assert.equal(link.props.rel, "noopener noreferrer");
+  await act(async () => link.props.onClick());
+  assert.match(
+    JSON.stringify(original.toJSON()),
+    /Your unsaved edits are still here/,
+  );
+  assert.equal(input(original, "title").props.value, "Edited but unsaved");
+
+  const { search } = new URL(link.props.href, "http://localhost");
+  await act(async () => {
+    newTab = create(React.createElement(Events, { ...props, search }));
+  });
+  assert.equal(input(newTab, "title").props.value, source.title);
+  assert.equal(input(newTab, "location").props.value, source.location);
+  assert.equal(input(newTab, "foundry").props.checked, true);
+  assert.equal(input(newTab, "start").props.value, "");
+  assert.equal(input(newTab, "end").props.value, "");
+
+  await enter(original, "title", source.title);
+  await click(original, "Use as template");
+  assert.equal(input(original, "title").props.value, source.title);
+  assert.equal(input(original, "start").props.value, "");
+  assert.equal(button(original, "Use as template"), undefined);
+});
