@@ -94,7 +94,10 @@ const AboutPage = () => {
               </div>
             </div>
           </section>
-          <div className="w-screen bg-gradient-to-r from-primary to-blue-800">
+          <div
+            className="w-screen bg-primary bg-gradient-to-r from-primary to-blue-800"
+            style={{ backgroundColor: "#243E8B" }}
+          >
             <section className="container relative flex flex-col items-center justify-center mx-auto py-24 w-full lg:py-32">
               <div className="flex flex-col items-center justify-center w-9/12 lg:flex-row lg:justify-around lg:w-full">
                 <div className="mb-4 lg:mb-0">
