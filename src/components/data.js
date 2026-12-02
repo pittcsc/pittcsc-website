@@ -74,17 +74,17 @@ export const officerList = [
 
 export const initiativeLeadList = [
   {
-    name: "Abigail Huang",
-    title: "SteelHacks Co-Executive Director",
-    email: "ash304@pitt.edu",
-    image: "../images/officers_2025/abigail.jpeg",
-  },
-  {
     name: "Denys Tsinyk",
     title: "SteelHacks Co-Executive Director",
     linkedIn: "https://www.linkedin.com/in/denystsinyk/",
     email: "det82@pitt.edu",
     image: "../images/officers_2025/denys.jpeg",
+  },
+  {
+    name: "Abigail Huang",
+    title: "SteelHacks Co-Executive Director",
+    email: "ash304@pitt.edu",
+    image: "../images/officers_2025/abigail.jpeg",
   },
   {
     name: "Jon Coulter",

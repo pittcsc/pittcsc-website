@@ -37,8 +37,8 @@ The Computer Science Club at Pitt, shortened as CSC at Pitt, is the largest and 
 
 ## Initiative Leads
 
-- **Abigail Huang** — SteelHacks Co-Executive Director
 - **Denys Tsinyk** — SteelHacks Co-Executive Director
+- **Abigail Huang** — SteelHacks Co-Executive Director
 - **Jon Coulter** — Mock Interview Lead
 - **Sean Milliken** — G-Board
 

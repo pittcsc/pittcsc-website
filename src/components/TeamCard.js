@@ -34,7 +34,7 @@ function TeamAvatar({ image, name, className }) {
   );
 }
 
-function TeamCard({ bio, image, name, title, linkedIn, email }) {
+function TeamCard({ bio, image, name, title, linkedIn, email, compact = false }) {
   const [modalOpen, setModalOpen] = useState(false);
 
   return (
@@ -87,8 +87,9 @@ function TeamCard({ bio, image, name, title, linkedIn, email }) {
         )}
       </AnimatePresence>
       <div
-        className={`relative p-8 w-64 bg-gray-100 rounded-2xl focus:outline-none hover:shadow-lg shadow-md ${bio !== undefined ? "cursor-pointer" : "cursor-default"
-          } transform-gpu hover:scale-105 active:scale-95 transition md:w-72`}
+        className={`relative bg-gray-100 rounded-2xl focus:outline-none hover:shadow-lg shadow-md ${bio !== undefined ? "cursor-pointer" : "cursor-default"
+          } transform-gpu hover:scale-105 active:scale-95 transition ${compact ? "p-6 pb-10 w-56" : "p-8 w-64 md:w-72"
+          }`}
         onClick={bio ? () => setModalOpen(true) : undefined}
         onKeyDown={bio ? () => setModalOpen(true) : undefined}
         role="button"
@@ -97,10 +98,13 @@ function TeamCard({ bio, image, name, title, linkedIn, email }) {
         <TeamAvatar
           image={image}
           name={name}
-          className="-mt-16 mx-auto w-48 h-48 rounded-full shadow-md overflow-hidden"
+          className={`mx-auto rounded-full shadow-md overflow-hidden ${compact ? "-mt-14 w-36 h-36" : "-mt-16 w-48 h-48"
+            }`}
         />
         <figcaption className="text-center">
-          <div className="pt-4 text-lg font-medium md:text-xl">{name}</div>
+          <div className={`pt-4 font-medium ${compact ? "text-base md:text-lg" : "text-lg md:text-xl"}`}>
+            {name}
+          </div>
           <div className="px-2 text-xs">{title}</div>
         </figcaption>
         {linkedIn && (
@@ -110,7 +114,7 @@ function TeamCard({ bio, image, name, title, linkedIn, email }) {
             href={linkedIn}
             target="_blank"
             rel="noopener noreferrer"
-            className="absolute bottom-4 left-4 flex items-center justify-center text-2xl"
+            className={`absolute flex items-center justify-center ${compact ? "bottom-3 left-4 text-xl" : "bottom-4 left-4 text-2xl"}`}
           >
             <FontAwesomeIcon icon={faLinkedin} />
           </motion.a>
@@ -121,7 +125,7 @@ function TeamCard({ bio, image, name, title, linkedIn, email }) {
             whileTap={{ scale: 0.9 }}
             href={`mailto:${email}`}
             rel="noopener noreferrer"
-            className="absolute bottom-4 right-4 text-2xl"
+            className={`absolute ${compact ? "bottom-3 right-4 text-xl" : "bottom-4 right-4 text-2xl"}`}
           >
             <FontAwesomeIcon icon={faPaperPlane} />
           </motion.a>
