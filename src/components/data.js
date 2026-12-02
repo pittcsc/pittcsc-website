@@ -95,7 +95,7 @@ export const initiativeLeadList = [
   },
   {
     name: "Sean Milliken",
-    title: "G-Board",
+    title: "General Board",
     linkedIn: "https://www.linkedin.com/in/sean-milliken/",
     email: "sem402@pitt.edu",
     image: "../images/officers_2026/sean.jpeg",

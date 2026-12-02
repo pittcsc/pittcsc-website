@@ -91,9 +91,18 @@ function TeamCard({ bio, image, name, title, linkedIn, email, compact = false })
           } transform-gpu hover:scale-105 active:scale-95 transition ${compact ? "p-6 pb-10 w-56" : "p-8 w-64 md:w-72"
           }`}
         onClick={bio ? () => setModalOpen(true) : undefined}
-        onKeyDown={bio ? () => setModalOpen(true) : undefined}
-        role="button"
-        tabIndex="0"
+        onKeyDown={
+          bio
+            ? (e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  setModalOpen(true);
+                }
+              }
+            : undefined
+        }
+        role={bio ? "button" : undefined}
+        tabIndex={bio ? 0 : undefined}
       >
         <TeamAvatar
           image={image}
@@ -114,6 +123,8 @@ function TeamCard({ bio, image, name, title, linkedIn, email, compact = false })
             href={linkedIn}
             target="_blank"
             rel="noopener noreferrer"
+            aria-label={`${name} on LinkedIn`}
+            onClick={(e) => e.stopPropagation()}
             className={`absolute flex items-center justify-center ${compact ? "bottom-3 left-4 text-xl" : "bottom-4 left-4 text-2xl"}`}
           >
             <FontAwesomeIcon icon={faLinkedin} />
@@ -125,6 +136,8 @@ function TeamCard({ bio, image, name, title, linkedIn, email, compact = false })
             whileTap={{ scale: 0.9 }}
             href={`mailto:${email}`}
             rel="noopener noreferrer"
+            aria-label={`Email ${name}`}
+            onClick={(e) => e.stopPropagation()}
             className={`absolute ${compact ? "bottom-3 right-4 text-xl" : "bottom-4 right-4 text-2xl"}`}
           >
             <FontAwesomeIcon icon={faPaperPlane} />
