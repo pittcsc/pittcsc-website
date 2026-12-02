@@ -13,6 +13,7 @@ export const officerList = [
     linkedIn: "https://www.linkedin.com/in/jaydenkelly/",
     email: "jak678@pitt.edu",
     image: "../images/officers_2025/jayden.jpeg",
+    bio: "Hey everyone, I'm Jayden, a Junior CS + DNID major and the Vice President of CSC!\n\nFor the past two years I've worked as both a SWE Intern and a Campus Ambassador for Roblox, where I've gotten the opportunity to meet a lot of cool engineers and students. I love connecting with people, and I love when people are just as excited as I am to take on a challenge or be a part of a movement.\n\nMore than that, I love CSC and what the club and it's community have done, and what I know we will continue to do. If you can dream it, you can do it.\n\nA rising tide lifts all boats. 🌊",
   },
   {
     name: "Casey Karwatske",
