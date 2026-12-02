@@ -31,103 +31,129 @@ const AboutPage = () => {
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
       >
-        <div className="mt-24 my-8 min-h-screen space-y-16 lg:space-y-20 xl:my-20">
-          <section className="container mx-auto flex w-full flex-col items-center px-4 sm:px-6">
-            <div className="flex w-full max-w-4xl flex-col items-center space-y-8">
-              <div className="flex flex-col items-center space-y-4">
-                <h1 className="relative z-10 w-full text-center text-4xl font-bold lg:text-6xl">
-                  About the Club
-                  <svg
-                    className="svg-underline relative z-10 mx-auto w-64 lg:w-full"
-                    viewBox="0 0 422 12"
-                    fill="none"
-                    xmlns="http://www.w3.org/2000/svg"
-                  >
-                    <motion.path
-                      initial={{
-                        pathLength: 0,
-                        opacity: 0,
-                      }}
-                      animate={{
-                        pathLength: 1,
-                        opacity: 1,
-                      }}
-                      transition={{
-                        delay: 0.2,
-                        duration: 0.8,
-                      }}
-                      d="M3 9C118.957 4.47226 364.497 -1.86658 419 9"
-                    />
-                  </svg>
-                </h1>
-                <p className="max-w-2xl text-center text-base leading-relaxed text-slate-600">
-                  {CLUB_POSITIONING.summarySentence}
-                </p>
-              </div>
-
-              <div
-                className="w-full overflow-hidden rounded-2xl shadow-lg"
-                style={{ aspectRatio: "16 / 7" }}
-              >
-                <StaticImage
-                  src="../images/csc_auditorium_2024.jpg"
-                  alt="CSC General Body Meeting"
-                  className="h-full w-full"
-                  imgClassName="h-full w-full object-cover object-center"
-                  placeholder="blurred"
-                />
-              </div>
-
-              <div className="grid w-full grid-cols-1 gap-6 sm:grid-cols-2 lg:gap-8">
-                <div className="flex h-36 flex-col items-center justify-center rounded-2xl bg-primary p-6 shadow-md lg:h-44">
-                  <span className="text-white text-6xl font-bold lg:text-7xl">
+        <div className="mt-24 my-8 min-h-screen space-y-24 xl:my-24">
+          <section className="container flex flex-col items-center justify-center mx-auto w-full">
+            <div>
+              <h1 className="relative z-10 mb-8 mt-4 w-full text-center text-4xl font-bold lg:text-6xl">
+                About the Club
+                <svg
+                  className="svg-underline relative z-10 w-64 lg:w-full"
+                  viewBox="0 0 422 12"
+                  fill="none"
+                  xmlns="http://www.w3.org/2000/svg"
+                >
+                  <motion.path
+                    initial={{
+                      pathLength: 0,
+                      opacity: 0,
+                    }}
+                    animate={{
+                      pathLength: 1,
+                      opacity: 1,
+                    }}
+                    transition={{
+                      delay: 0.2,
+                      duration: 0.8,
+                    }}
+                    d="M3 9C118.957 4.47226 364.497 -1.86658 419 9"
+                  />
+                </svg>
+              </h1>
+            </div>
+            <p className="mt-2 max-w-2xl px-4 text-center text-base text-slate-600 leading-relaxed">
+              {CLUB_POSITIONING.summarySentence}
+            </p>
+            <div className="flex flex-col items-center justify-center py-4 w-10/12 text-center lg:py-8 lg:text-left xl:w-3/4">
+              <div className="relative flex flex-col items-center justify-around w-full lg:flex-row">
+                <motion.div
+                  initial={{
+                    opacity: 0,
+                    x: -100,
+                  }}
+                  animate={{
+                    opacity: 1,
+                    x: 0,
+                  }}
+                  transition={{
+                    delay: 0.4,
+                  }}
+                  className="polka-background-subPage absolute -left-10 -top-10"
+                ></motion.div>
+                <div className="relative flex flex-col items-center justify-center my-4 p-8 w-5/6 h-32 bg-primary rounded-2xl shadow-md lg:my-2 lg:w-96 lg:h-48">
+                  <span className="text-white text-6xl font-bold lg:text-8xl">
                     {CLUB_STATS.members.value}
                   </span>
-                  <span className="mt-1 text-white text-lg lg:text-xl">
-                    Members
-                  </span>
+                  <span className="text-white text-lg lg:text-xl">Members</span>
                 </div>
-                <div className="flex h-36 flex-col items-center justify-center rounded-2xl bg-primary p-6 shadow-md lg:h-44">
-                  <span className="text-white text-6xl font-bold lg:text-7xl">
+                <div className="relative flex flex-col items-center justify-center my-4 p-8 w-5/6 h-32 bg-primary rounded-2xl shadow-md lg:my-2 lg:w-96 lg:h-48">
+                  <span className="text-white text-6xl font-bold lg:text-8xl">
                     {CLUB_STATS.eventsPerYear.about}
                   </span>
-                  <span className="mt-1 text-white text-lg lg:text-xl">
-                    Events
-                  </span>
+                  <span className="text-white text-lg lg:text-xl">Events</span>
                 </div>
               </div>
             </div>
           </section>
           <div className="w-screen bg-gradient-to-r from-primary to-blue-800">
-            <section className="container mx-auto flex w-full flex-col items-center justify-center px-6 py-16 lg:py-20">
-              <div className="mx-auto max-w-3xl text-center">
-                <h2 className="mx-auto mb-6 max-w-xl text-white text-2xl font-bold lg:text-4xl xl:text-5xl">
-                  Supporting Tech at Pitt
+            <section className="container relative flex flex-col items-center justify-center mx-auto py-24 w-full lg:py-32">
+              <div className="flex flex-col items-center justify-center w-9/12 lg:flex-row lg:justify-around lg:w-full">
+                <div className="mb-4 lg:mb-0">
+                  <h2 className="my-4 max-w-xl text-white text-2xl font-bold lg:text-4xl xl:text-5xl">
+                    Supporting Tech at Pitt
+                    <svg
+                      className="my-2 w-full"
+                      viewBox="0 0 470 12"
+                      fill="none"
+                      xmlns="http://www.w3.org/2000/svg"
+                    >
+                      <path
+                        d="M467 9.00001C323.851 9.00006 37.5532 -4.49999 3.00001 8.99995"
+                        stroke="#FFB81C"
+                        stroke-width="5"
+                        stroke-linecap="round"
+                      />
+                    </svg>
+                  </h2>
+                  <p className="max-w-lg text-white text-base leading-loose">
+                    The Computer Science Club at Pitt, shortened as CSC at Pitt,
+                    is the largest and premier technology-related student
+                    organization at the University of Pittsburgh.
+                  </p>
+                  <br />
+                  <p className="max-w-lg text-white text-base leading-loose">
+                    Open to all majors, we host a variety of events that help us
+                    build a welcoming and inclusive community of motivated
+                    students interested in fields such as computer science,
+                    information science, digital design, and much more.
+                  </p>
+                </div>
+                <div className="relative flex flex-col items-center justify-center mt-4 w-full lg:mt-0 lg:w-1/2">
                   <svg
-                    className="mx-auto my-2 w-64 sm:w-80"
-                    viewBox="0 0 470 12"
+                    className="absolute z-10 -bottom-10 -left-10 w-32 md:w-48 lg:left-0"
+                    viewBox="0 0 306 200"
                     fill="none"
                     xmlns="http://www.w3.org/2000/svg"
                   >
                     <path
-                      d="M467 9.00001C323.851 9.00006 37.5532 -4.49999 3.00001 8.99995"
+                      d="M29 3C71.5 3.5 152.3 10.3 183.5 73.5C214.7 136.7 281.5 155.167 305 151.5"
                       stroke="#FFB81C"
-                      strokeWidth="5"
-                      strokeLinecap="round"
+                      stroke-width="5"
+                    />
+                    <path
+                      d="M1 48C43.5 48.5 124.3 55.3 155.5 118.5C186.7 181.7 253.5 200.167 277 196.5"
+                      stroke="#FFB81C"
+                      stroke-width="5"
                     />
                   </svg>
-                </h2>
-                <p className="text-white text-base leading-loose">
-                  The Computer Science Club at Pitt, shortened as CSC at Pitt,
-                  is the largest and premier technology-related student
-                  organization at the University of Pittsburgh.
-                </p>
-                <p className="mt-4 text-white text-base leading-loose">
-                  Open to all majors, we host a variety of events that help us
-                  build a welcoming and inclusive community of motivated
-                  students interested in fields such as computer science,
-                  information science, digital design, and much more.
-                </p>
+                  <div className="w-full lg:w-9/12">
+                    <StaticImage
+                      src="../images/csc_auditorium_2024.jpg"
+                      alt="CSC General Body Meeting"
+                      imgClassName="mx-auto w-full rounded-3xl shadow-lg"
+                      placeholder="blurred"
+                    />
+                  </div>
+                </div>
               </div>
             </section>
           </div>
