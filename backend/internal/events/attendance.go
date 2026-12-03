@@ -46,7 +46,7 @@ func (s Store) CheckInStatus(ctx context.Context, userID, eventID string) (Check
 	err := s.DB.QueryRow(ctx, `select e.id::text, e.title, e.status, a.checked_in_at, e.foundry_event
 		from csc.events e left join csc.attendance a
 		on a.event_id = e.id and a.auth_user_id = $2::uuid
-		where e.id = $1::uuid`, eventID, userID).
+		where e.id = $1::uuid and e.status <> 'draft'`, eventID, userID).
 		Scan(&result.ID, &result.Title, &result.Status, &result.CheckedInAt, &result.FoundryEvent)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return CheckInStatus{}, ErrNotFound
@@ -74,7 +74,7 @@ func (s Store) CheckIn(ctx context.Context, userID, eventID string) (CheckInStat
 	defer tx.Rollback(ctx)
 	var result CheckInStatus
 	err = tx.QueryRow(ctx, `select id::text, title, status, foundry_event from csc.events
-		where id = $1::uuid for share`, eventID).
+		where id = $1::uuid and status <> 'draft' for share`, eventID).
 		Scan(&result.ID, &result.Title, &result.Status, &result.FoundryEvent)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return CheckInStatus{}, ErrNotFound
@@ -143,7 +143,7 @@ func (s Store) Attendance(ctx context.Context, eventID string, page int) (Attend
 	}
 	result := AttendancePage{Attendees: []Attendee{}, Page: page}
 	err := s.DB.QueryRow(ctx, `select (select count(*) from csc.attendance where event_id = $1::uuid)
-		from csc.events where id = $1::uuid`, eventID).Scan(&result.Count)
+		from csc.events where id = $1::uuid and status <> 'draft'`, eventID).Scan(&result.Count)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return AttendancePage{}, ErrNotFound
 	}
@@ -185,7 +185,7 @@ func (s Store) AttendanceExport(ctx context.Context, eventID string) ([]Attendan
 		return nil, ErrNotFound
 	}
 	var exists bool
-	if err := s.DB.QueryRow(ctx, `select exists(select 1 from csc.events where id = $1::uuid)`, eventID).Scan(&exists); err != nil {
+	if err := s.DB.QueryRow(ctx, `select exists(select 1 from csc.events where id = $1::uuid and status <> 'draft')`, eventID).Scan(&exists); err != nil {
 		return nil, err
 	}
 	if !exists {

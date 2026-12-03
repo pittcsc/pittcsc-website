@@ -22,6 +22,7 @@ var (
 	ErrNotFound   = errors.New("event not found")
 	ErrConflict   = errors.New("event has changed")
 	ErrCancelled  = errors.New("event is cancelled")
+	ErrPublished  = errors.New("event is already published")
 	ErrForbidden  = errors.New("staff access required")
 	ErrIneligible = errors.New("foundry status required for check-in")
 	ErrDisabled   = errors.New("calendar integration disabled")
@@ -38,6 +39,7 @@ type Input struct {
 	Start        string    `json:"start"`
 	End          string    `json:"end"`
 	Version      int       `json:"version"`
+	Draft        bool      `json:"draft,omitempty"`
 	FoundryEvent *bool     `json:"foundryEvent"`
 	StartsAt     time.Time `json:"-"`
 	EndsAt       time.Time `json:"-"`
@@ -66,7 +68,7 @@ func (input *Input) Validate() error {
 		limit               int
 		required, multiline bool
 	}{
-		{input.Title, 200, true, false}, {input.Location, 500, true, false}, {input.Description, 5000, false, true},
+		{input.Title, 200, true, false}, {input.Location, 500, !input.Draft, false}, {input.Description, 5000, false, true},
 	} {
 		if !utf8.ValidString(field.value) || utf8.RuneCountInString(field.value) > field.limit || (field.required && field.value == "") ||
 			strings.ContainsFunc(field.value, func(r rune) bool { return unicode.IsControl(r) && !(field.multiline && (r == '\n' || r == '\t')) }) {
@@ -77,18 +79,25 @@ func (input *Input) Validate() error {
 		return ErrInvalid
 	}
 	var err error
-	input.StartsAt, err = parseTime(input.Start)
+	input.StartsAt, err = input.parseScheduleTime(input.Start)
 	if err != nil {
 		return err
 	}
-	input.EndsAt, err = parseTime(input.End)
+	input.EndsAt, err = input.parseScheduleTime(input.End)
 	if err != nil {
 		return err
 	}
-	if !input.EndsAt.After(input.StartsAt) {
+	if !input.StartsAt.IsZero() && !input.EndsAt.IsZero() && !input.EndsAt.After(input.StartsAt) {
 		return ErrTime
 	}
 	return nil
+}
+
+func (input Input) parseScheduleTime(value string) (time.Time, error) {
+	if input.Draft && value == "" {
+		return time.Time{}, nil
+	}
+	return parseTime(value)
 }
 
 type Event struct {
@@ -96,8 +105,8 @@ type Event struct {
 	Title           string     `json:"title"`
 	Location        string     `json:"location"`
 	Description     string     `json:"description"`
-	StartsAt        time.Time  `json:"startsAt"`
-	EndsAt          time.Time  `json:"endsAt"`
+	StartsAt        time.Time  `json:"startsAt,omitzero"`
+	EndsAt          time.Time  `json:"endsAt,omitzero"`
 	Timezone        string     `json:"timezone"`
 	Status          string     `json:"status"`
 	Version         int        `json:"version"`

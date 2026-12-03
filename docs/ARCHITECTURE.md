@@ -62,7 +62,7 @@ Initial route structure:
 | `/dashboard/staff/point-claims` | Point claim review and moderation (implemented) | Active staff |
 | `/dashboard/staff/user-management` | Member search and role editing (implemented) | Active staff |
 | `/dashboard/events` | Upcoming published events (planned) | Members and staff |
-| `/dashboard/staff/events` | Create, edit, cancel, and sync events; audit history (implemented) | Active staff |
+| `/dashboard/staff/events` | Draft, publish, edit, cancel, and sync events, with audit history | Active staff |
 | `/dashboard/staff/members` | Member details, status management (planned) | Staff |
 
 Use Gatsby client-only routes for the dashboard and load its data at runtime from the Go API. Configure hosting so direct visits and refreshes on nested dashboard routes work. Private data must not be included in generated public pages or Gatsby build-time data.
@@ -116,7 +116,9 @@ Client-side route guards control navigation and presentation. The Go API indepen
 
 Use a JSON REST API. Implemented operations include the current profile, staff
 member/role management, staff event management, and a restricted member event
-list. Event save publishes immediately; there is no draft/publish workflow.
+list. Staff can save private drafts and use drafts or published events to
+prefill new event details. Published saves update the member list and attempt
+Calendar sync.
 Members receive only display fields for active events. Staff-only delivery,
 creator, and audit fields stay private.
 
@@ -139,7 +141,7 @@ Manage the Postgres schema with versioned SQL migrations.
 | `csc.profile_assets` | Implemented: private file bytes, ownership, type, and update time; unique per user/kind |
 | `csc.roles`, `csc.user_roles` | Implemented: role catalog with display labels; additive assignments, unique per user/role pair |
 | `csc.role_audit` | Implemented: transactional grant/revoke audit with target, role, action, staff actor or operator label, database actor, and time |
-| `csc.events` | Implemented: stable ID, title, description, location, start/end times, Foundry event flag, fixed New York timezone, active/cancelled status, version, creator/timestamps, and calendar identity/delivery status |
+| `csc.events` | Stable ID, title, description, location, start/end times, Foundry event flag, fixed New York timezone, draft/active/cancelled status, version, creator/timestamps, and calendar identity/delivery status |
 | `csc.event_audit` | Implemented: event mutations and sync results with staff actor, snapshot, and time |
 | `csc.point_categories`, `csc.point_claims`, `csc.point_claim_links`, `csc.point_claim_audit` | Implemented: extensible values, historical awards, lifetime link uniqueness, and moderation history; see [POINTS.md](POINTS.md) |
 | `csc.foundry_grants`, `csc.foundry_grant_audit` | Implemented: expiring staff grants and retry-safe audited actions for Foundry check-in; see [STAFF.md](STAFF.md#foundry-grants) |

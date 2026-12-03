@@ -46,7 +46,7 @@ func (s Store) BudgetPackage(ctx context.Context, eventID string) (BudgetPackage
 	}
 	defer tx.Rollback(context.Background())
 	result := BudgetPackage{Attendees: []BudgetAttendee{}, Receipts: []BudgetReceipt{}}
-	result.Event, err = scanEvent(tx.QueryRow(ctx, `select `+columns+` from csc.events where id = $1::uuid`, eventID))
+	result.Event, err = scanEvent(tx.QueryRow(ctx, `select `+columns+` from csc.events where id = $1::uuid and status <> 'draft'`, eventID))
 	if err != nil {
 		return BudgetPackage{}, err
 	}

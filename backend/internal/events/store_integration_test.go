@@ -94,6 +94,13 @@ func TestStoreIntegration(t *testing.T) {
 		t.Fatal("local database unavailable")
 	}
 	defer pool.Close()
+	t.Run("template search", func(t *testing.T) {
+		testTemplateSearch(t, ctx, Store{DB: pool}, actor)
+	})
+	t.Run("draft lifecycle", func(t *testing.T) {
+		calendar := &memoryCalendar{events: map[string]Event{}, deleted: map[string]bool{}}
+		testDraftLifecycle(t, ctx, Store{DB: pool, Calendar: calendar, CalendarID: "local-draft-test"}, calendar, actor, other, member)
+	})
 	m := &memoryCalendar{events: map[string]Event{}, deleted: map[string]bool{}}
 	s := Store{DB: pool, Calendar: m, CalendarID: "local-event-test"}
 	id := fixtureID()
@@ -262,5 +269,178 @@ func TestStoreIntegration(t *testing.T) {
 	roster, err = disabled.Attendance(ctx, e3.ID, 1)
 	if err != nil || roster.Count != 1 {
 		t.Fatal("cancellation lost existing attendance")
+	}
+}
+
+func testTemplateSearch(t *testing.T, ctx context.Context, s Store, actor string) {
+	t.Helper()
+	calendar := "template-search-" + fixtureID()
+	t.Cleanup(func() {
+		if _, err := s.DB.Exec(context.Background(), `delete from csc.events where calendar_id=$1`, calendar); err != nil {
+			t.Errorf("remove template search fixtures: %v", err)
+		}
+	})
+	_, err := s.DB.Exec(ctx, `
+		insert into csc.events
+		(id, title, location, starts_at, ends_at, status, created_by, calendar_id, calendar_event_id, sync_status, updated_at)
+		select gen_random_uuid(), title, location, '2025-01-02T00:00:00Z', '2025-01-02T01:00:00Z', status,
+		  $1::uuid, $2, 'csc' || replace(gen_random_uuid()::text, '-', ''),
+		  case when status = 'draft' then 'not_published' else 'pending' end, updated_at
+		from (
+		  select 'Recent workshop ' || i as title, 'Main room' as location, 'active' as status, now() as updated_at
+		  from generate_series(1, 26) i
+		  union all values
+		    ('Workshop from last year', 'Rare Lab', 'active', now() - interval '30 days'),
+		    ('Rare orientation', 'Library', 'draft', now() - interval '29 days'),
+		    ('Rare cancelled', 'Annex', 'cancelled', now() - interval '28 days')
+		) fixtures`, actor, calendar)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		query, status string
+		want          []string
+	}{
+		{" rARE ", "", []string{"Rare orientation", "Workshop from last year"}},
+		{"rARE", "draft", []string{"Rare orientation"}},
+		{"rARE", "active", []string{"Workshop from last year"}},
+		{"no matching template", "", nil},
+	} {
+		result, err := s.ListTemplates(ctx, tc.query, tc.status, 1)
+		if err != nil || result.HasMore || len(result.Events) != len(tc.want) {
+			t.Fatalf("search %q status %q: got %d results, want %d, error %v", tc.query, tc.status, len(result.Events), len(tc.want), err)
+		}
+		for i, event := range result.Events {
+			if event.Title != tc.want[i] {
+				t.Fatalf("unexpected template %q, want %q", event.Title, tc.want[i])
+			}
+		}
+	}
+	if _, err := s.ListTemplates(ctx, "", "cancelled", 1); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("unexpected error for cancelled template status: %v", err)
+	}
+}
+
+func testDraftLifecycle(t *testing.T, ctx context.Context, s Store, calendar *memoryCalendar, actor, other, member string) {
+	t.Helper()
+	id := fixtureID()
+	input := Input{Title: "Draft workshop", Draft: true}
+	if _, err := s.Save(ctx, member, id, input); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("draft creation by a member: %v", err)
+	}
+	for range 2 {
+		draft, err := s.Save(ctx, actor, id, input)
+		if err != nil || draft.Version != 1 || draft.Status != "draft" || draft.SyncStatus != "not_published" ||
+			!draft.StartsAt.IsZero() || !draft.EndsAt.IsZero() || draft.CalendarURL != "" {
+			t.Fatalf("save or retry title-only draft: %+v, %v", draft, err)
+		}
+	}
+	history, err := s.History(ctx, id, 0)
+	if err != nil || len(history.Entries) != 1 || history.Entries[0].Action != "draft_created" {
+		t.Fatalf("draft creation history: %+v, %v", history, err)
+	}
+	input.Version = 1
+	input.Start, input.End = "2099-01-15T18:00", "2099-01-15T19:00"
+	draft, err := s.Save(ctx, other, id, input)
+	if err != nil || draft.Version != 2 || draft.StartsAt.IsZero() || draft.EndsAt.IsZero() {
+		t.Fatalf("another staff member could not edit the draft: %+v, %v", draft, err)
+	}
+	for _, filter := range []string{"drafts", "upcoming", "past", "cancelled", "templates"} {
+		page, err := s.List(ctx, filter, 1)
+		found := false
+		for _, event := range page.Events {
+			found = found || event.ID == id
+		}
+		if err != nil || found != (filter == "drafts" || filter == "templates") {
+			t.Fatalf("draft visibility for %s: %t, %v", filter, found, err)
+		}
+	}
+	for _, check := range []struct {
+		name string
+		run  func() error
+	}{
+		{"member attendance lookup", func() error { _, err := s.CheckInStatus(ctx, member, id); return err }},
+		{"member check-in", func() error { _, err := s.CheckIn(ctx, member, id); return err }},
+		{"staff roster", func() error { _, err := s.Attendance(ctx, id, 1); return err }},
+		{"staff attendance export", func() error { _, err := s.AttendanceExport(ctx, id); return err }},
+		{"spending", func() error { _, err := s.Expenses(ctx, id); return err }},
+		{"budget export", func() error { _, err := s.BudgetPackage(ctx, id); return err }},
+		{"receipt removal", func() error { return s.DeleteReceipt(ctx, other, id, fixtureID()) }},
+		{"calendar sync", func() error { _, err := s.Sync(ctx, other, id); return err }},
+		{"cancel", func() error { _, err := s.Cancel(ctx, other, id, draft.Version); return err }},
+	} {
+		if err := check.run(); !errors.Is(err, ErrNotFound) {
+			t.Errorf("%s was available on a draft: %v", check.name, err)
+		}
+	}
+	if calendar.inserts != 0 || len(calendar.deleted) != 0 {
+		t.Fatal("draft contacted Calendar")
+	}
+	if err := s.DeleteDraft(ctx, other, id, 1); !errors.Is(err, ErrConflict) {
+		t.Fatalf("stale deletion was accepted: %v", err)
+	}
+	input.Draft, input.Version = false, draft.Version
+	if _, err := s.Save(ctx, other, id, input); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("publication without a location was accepted: %v", err)
+	}
+	input.Location = "Room 101"
+	var wg sync.WaitGroup
+	for range 4 {
+		wg.Go(func() {
+			event, err := s.Save(ctx, other, id, input)
+			if err != nil || event.ID != id || event.Version != 3 || event.Status != "active" || event.SyncStatus != "synced" {
+				t.Errorf("publish or retry: %+v, %v", event, err)
+			}
+		})
+	}
+	wg.Wait()
+	history, err = s.History(ctx, id, 0)
+	published := 0
+	for _, entry := range history.Entries {
+		if entry.Action == "published" {
+			published++
+		}
+	}
+	if err != nil || calendar.inserts != 1 || published != 1 {
+		t.Fatalf("publication retries duplicated the event or audit: %d calendar inserts, %d publication entries, %v", calendar.inserts, published, err)
+	}
+	templates, err := s.List(ctx, "templates", 1)
+	if err != nil || len(templates.Events) == 0 || templates.Events[0].ID != id || templates.Events[0].Status != "active" {
+		t.Fatalf("newly published upcoming event missing from templates: %v", err)
+	}
+	if _, err := s.CheckInStatus(ctx, member, id); err != nil {
+		t.Fatalf("published event unavailable for check-in: %v", err)
+	}
+	if err := s.DeleteDraft(ctx, other, id, 3); !errors.Is(err, ErrPublished) {
+		t.Fatalf("published event deletion: %v", err)
+	}
+	input.Draft, input.Version = true, 3
+	if _, err := s.Save(ctx, other, id, input); !errors.Is(err, ErrPublished) {
+		t.Fatalf("published event returned to draft: %v", err)
+	}
+
+	deletedID := fixtureID()
+	if _, err := s.Save(ctx, actor, deletedID, Input{Title: "Discarded draft", Draft: true}); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if err := s.DeleteDraft(ctx, other, deletedID, 1); err != nil {
+			t.Fatalf("delete draft or retry: %v", err)
+		}
+	}
+	if _, err := s.Get(ctx, deletedID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("deleted draft still exists: %v", err)
+	}
+	if _, err := s.Cancel(ctx, other, id, 3); err != nil {
+		t.Fatal(err)
+	}
+	templates, err = s.List(ctx, "templates", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, event := range templates.Events {
+		if event.Status == "cancelled" {
+			t.Fatal("cancelled event was offered as a template")
+		}
 	}
 }

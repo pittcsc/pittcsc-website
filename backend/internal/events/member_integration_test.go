@@ -65,6 +65,7 @@ func TestMemberUpcomingIntegration(t *testing.T) {
 	insert("Ongoing third", "active", "pending", time.Date(2002, 1, 1, 0, 0, 0, 0, time.UTC), end)
 	insert("Ongoing fourth", "active", "disabled", time.Date(2003, 1, 1, 0, 0, 0, 0, time.UTC), end)
 	insert("Cancelled", "cancelled", "failed", time.Date(1999, 1, 1, 0, 0, 0, 0, time.UTC), end)
+	insert("Draft", "draft", "not_published", time.Date(1999, 1, 1, 0, 0, 0, 0, time.UTC), end)
 	insert("Past", "active", "synced", time.Date(1998, 1, 1, 0, 0, 0, 0, time.UTC), time.Date(1999, 1, 1, 0, 0, 0, 0, time.UTC))
 	s := Store{DB: pool}
 	result, err := s.ListUpcoming(ctx, actor)

@@ -88,7 +88,7 @@ func (s Store) AttendanceReport(ctx context.Context, search AttendanceSearch) (A
 	offset := 0
 	if !search.Unpaged {
 		var firstEvent *time.Time
-		if err := s.DB.QueryRow(ctx, `select min(starts_at) from csc.events`).Scan(&firstEvent); err != nil {
+		if err := s.DB.QueryRow(ctx, `select min(starts_at) from csc.events where status <> 'draft'`).Scan(&firstEvent); err != nil {
 			return AttendanceReport{}, err
 		}
 		if firstEvent != nil {

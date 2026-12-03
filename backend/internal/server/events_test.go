@@ -17,6 +17,10 @@ type eventsStub struct {
 	calls           int
 	actor, id       string
 	input           events.Input
+	deletedVersion  int
+	templateQuery   string
+	templateStatus  string
+	templatePage    int
 	err             error
 	attendanceCalls int
 	exportRows      []events.AttendanceExportRow
@@ -32,6 +36,11 @@ type eventsStub struct {
 func (s *eventsStub) List(context.Context, string, int) (events.Page, error) {
 	s.calls++
 	return events.Page{Events: []events.Event{}}, s.err
+}
+func (s *eventsStub) ListTemplates(_ context.Context, query, status string, page int) (events.Page, error) {
+	s.calls++
+	s.templateQuery, s.templateStatus, s.templatePage = query, status, page
+	return events.Page{Events: []events.Event{}, Page: page}, s.err
 }
 func (s *eventsStub) ListUpcoming(_ context.Context, actor string) (events.MemberEvents, error) {
 	s.calls++
@@ -49,7 +58,15 @@ func (s *eventsStub) History(context.Context, string, int64) (events.History, er
 func (s *eventsStub) Save(_ context.Context, actor, id string, input events.Input) (events.Event, error) {
 	s.calls++
 	s.actor, s.id, s.input = actor, id, input
+	if input.Draft {
+		return events.Event{ID: id, Title: input.Title, Status: "draft", SyncStatus: "not_published"}, s.err
+	}
 	return events.Event{ID: id, Title: input.Title, SyncStatus: "failed", SyncError: "Calendar sync failed."}, s.err
+}
+func (s *eventsStub) DeleteDraft(_ context.Context, actor, id string, version int) error {
+	s.calls++
+	s.actor, s.id, s.deletedVersion = actor, id, version
+	return s.err
 }
 func (s *eventsStub) Cancel(_ context.Context, actor, id string, _ int) (events.Event, error) {
 	s.calls++
@@ -98,8 +115,10 @@ func eventRequest(p *profilesStub, store eventStore, method, path, body, token s
 func TestEventsAuthorizeEveryOperation(t *testing.T) {
 	for _, operation := range []struct{ method, path, body string }{
 		{"GET", "/staff/events", ""}, {"GET", "/staff/events/test", ""}, {"GET", "/staff/events/test/history", ""},
+		{"GET", "/staff/events?filter=templates&q=Workshop&status=draft", ""},
 		{"GET", "/staff/events/test/attendance", ""}, {"GET", "/staff/events/test/attendance.csv", ""},
 		{"PUT", "/staff/events/test", validEventJSON}, {"POST", "/staff/events/test/cancel", `{"version":1}`}, {"POST", "/staff/events/test/sync", ""},
+		{"PUT", "/staff/events/test", `{"title":"Workshop","draft":true}`}, {"DELETE", "/staff/events/test?version=1", ""},
 	} {
 		for mask := 0; mask < 16; mask++ {
 			assigned := []string{}
@@ -109,9 +128,13 @@ func TestEventsAuthorizeEveryOperation(t *testing.T) {
 				}
 			}
 			s := &eventsStub{}
-			w := eventRequest(&profilesStub{roles: assigned}, s, operation.method, operation.path+"?role=staff&userId=attacker", operation.body, "valid")
+			separator := "?"
+			if strings.Contains(operation.path, "?") {
+				separator = "&"
+			}
+			w := eventRequest(&profilesStub{roles: assigned}, s, operation.method, operation.path+separator+"role=staff&userId=attacker", operation.body, "valid")
 			allowed := mask&4 != 0
-			if (w.Code == 200) != allowed || (s.calls+s.attendanceCalls > 0) != allowed {
+			if (w.Code >= 200 && w.Code < 300) != allowed || (s.calls+s.attendanceCalls > 0) != allowed {
 				t.Fatalf("authorization failed for %s %s roles %v: %d", operation.method, operation.path, assigned, w.Code)
 			}
 			if w.Header().Get("Cache-Control") != "no-store" {
@@ -131,6 +154,46 @@ func TestEventsAuthorizeEveryOperation(t *testing.T) {
 				t.Fatal("unauthorized event operation reached storage")
 			}
 		}
+	}
+}
+
+func TestTemplateSearchRoute(t *testing.T) {
+	staff := &profilesStub{roles: []string{"staff"}}
+	store := &eventsStub{}
+	w := eventRequest(staff, store, "GET", "/staff/events?filter=templates&q=Room+2&status=draft&page=3", "", "valid")
+	if w.Code != 200 || store.templateQuery != "Room 2" || store.templateStatus != "draft" || store.templatePage != 3 {
+		t.Fatalf("template request did not reach the store: %d", w.Code)
+	}
+}
+
+func TestDraftEventSaveAndDelete(t *testing.T) {
+	staff := &profilesStub{roles: []string{"staff"}}
+	store := &eventsStub{}
+	path := "/staff/events/draft-id"
+	w := eventRequest(staff, store, "PUT", path, `{"title":" Workshop ","draft":true}`, "valid")
+	if w.Code != 200 || !store.input.Draft || store.input.Title != "Workshop" {
+		t.Fatalf("title-only draft was not accepted: %d %s", w.Code, w.Body)
+	}
+	var result map[string]any
+	if err := json.Unmarshal(w.Body.Bytes(), &result); err != nil || result["status"] != "draft" {
+		t.Fatalf("unexpected draft response: %s", w.Body)
+	}
+	for _, field := range []string{"attendanceUrl", "startsAt", "endsAt"} {
+		if _, ok := result[field]; ok {
+			t.Fatalf("draft response contained unset %s", field)
+		}
+	}
+	w = eventRequest(staff, store, "PUT", path, `{"title":"Workshop"}`, "valid")
+	if w.Code != 400 || store.calls != 1 {
+		t.Fatal("incomplete publication reached storage")
+	}
+	w = eventRequest(staff, store, "DELETE", path+"?version=0", "", "valid")
+	if w.Code != 400 || store.calls != 1 {
+		t.Fatal("unversioned deletion reached storage")
+	}
+	w = eventRequest(staff, store, "DELETE", path+"?version=2", "", "valid")
+	if w.Code != 204 || store.deletedVersion != 2 || store.id != "draft-id" {
+		t.Fatal("draft deletion did not use the requested event and version")
 	}
 }
 
