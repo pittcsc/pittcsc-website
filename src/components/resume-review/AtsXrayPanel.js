@@ -18,54 +18,57 @@ export default function AtsXrayPanel({ xrayMode, onToggleXrayMode, analysis }) {
   };
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="csc-rr-card">
-        <div className="csc-rr-card-head">
-          <strong style={{ color: "var(--rr-text)" }}>
-            ATS &amp; Parsing X-Ray
-          </strong>
+    <div className="flex flex-col">
+      <div className="csc-rr-section">
+        <div className="csc-rr-section-head">
+          <span>ATS &amp; Parsing X-Ray</span>
           {analysis && (
             <span
-              className={`csc-rr-badge ${
-                analysis.score >= 80
-                  ? "is-saved"
-                  : analysis.score >= 55
-                    ? "is-saving"
-                    : "is-error"
-              }`}
+              className="text-xs"
+              style={{
+                color:
+                  analysis.score >= 80
+                    ? "var(--rr-success)"
+                    : analysis.score >= 55
+                      ? "var(--rr-warning)"
+                      : "var(--rr-danger)",
+              }}
             >
               Score {analysis.score}/100
             </span>
           )}
         </div>
-        <p className="m-0 text-xs" style={{ color: "var(--rr-muted)" }}>
-          Inspects PDF.js reading order, detected resume sections, multi-column
-          interleaving, and unmapped icon glyphs.
+        <p className="m-0 text-xs leading-relaxed" style={{ color: "var(--rr-muted)" }}>
+          Inspects PDF reading order, detected sections, multi-column
+          interleaving, and unmapped glyphs.
         </p>
-        <button
-          type="button"
-          className={`csc-rr-btn ${xrayMode ? "is-active" : ""}`}
-          onClick={() => onToggleXrayMode(!xrayMode)}
-        >
-          <FontAwesomeIcon icon={faMicroscope} />
-          {xrayMode ? "Hide Page X-Ray Boxes" : "Show Page X-Ray Boxes"}
-        </button>
+        <div>
+          <button
+            type="button"
+            className={`csc-rr-btn is-subtle ${xrayMode ? "is-active" : ""}`}
+            onClick={() => onToggleXrayMode(!xrayMode)}
+          >
+            <FontAwesomeIcon icon={faMicroscope} />
+            {xrayMode ? "Hide X-Ray boxes" : "Show X-Ray boxes"}
+          </button>
+        </div>
       </div>
 
       {analysis ? (
         <>
-          <div className="csc-rr-card">
-            <div className="csc-rr-card-head">
-              <strong style={{ color: "var(--rr-text)" }}>
-                Diagnostics ({analysis.warnings?.length || 0})
-              </strong>
+          <div className="csc-rr-section">
+            <div className="csc-rr-section-head">
+              <span>Diagnostics</span>
+              <span className="text-xs" style={{ color: "var(--rr-muted)", fontWeight: 400 }}>
+                {analysis.warnings?.length || 0}
+              </span>
             </div>
             {analysis.warnings?.length ? (
               <ul className="m-0 flex list-none flex-col gap-2 p-0 text-xs">
                 {analysis.warnings.map((w, idx) => (
                   <li
                     key={`${w.code || w.type}-${idx}`}
-                    className="flex items-start gap-2 rounded-md p-2"
+                    className="flex items-start gap-2 rounded p-2"
                     style={{
                       background:
                         w.severity === "high"
@@ -88,18 +91,18 @@ export default function AtsXrayPanel({ xrayMode, onToggleXrayMode, analysis }) {
                 ))}
               </ul>
             ) : (
-              <p className="m-0 text-xs" style={{ color: "var(--rr-success)" }}>
+              <p className="m-0 text-xs" style={{ color: "var(--rr-muted)" }}>
                 No major ATS parsing hazards detected.
               </p>
             )}
           </div>
 
-          <div className="csc-rr-card">
-            <div className="csc-rr-card-head">
-              <strong style={{ color: "var(--rr-text)" }}>
-                Detected Sections
-              </strong>
-              <span>{analysis.sections?.length || 0}</span>
+          <div className="csc-rr-section">
+            <div className="csc-rr-section-head">
+              <span>Detected Sections</span>
+              <span className="text-xs" style={{ color: "var(--rr-muted)", fontWeight: 400 }}>
+                {analysis.sections?.length || 0}
+              </span>
             </div>
             <div className="csc-rr-tags">
               {(analysis.sections || []).map((sec, idx) => (
@@ -110,15 +113,13 @@ export default function AtsXrayPanel({ xrayMode, onToggleXrayMode, analysis }) {
             </div>
           </div>
 
-          <div className="csc-rr-card">
-            <div className="csc-rr-card-head">
-              <strong style={{ color: "var(--rr-text)" }}>
-                What the ATS Sees
-              </strong>
+          <div className="csc-rr-section" style={{ borderBottom: 0 }}>
+            <div className="csc-rr-section-head">
+              <span>What the ATS Sees</span>
               <button
                 type="button"
                 className="csc-rr-btn"
-                style={{ height: 26, fontSize: "0.72rem" }}
+                style={{ height: 24, fontSize: "0.72rem" }}
                 onClick={copyRawText}
               >
                 <FontAwesomeIcon icon={copied ? faCheck : faCopy} />
@@ -126,10 +127,11 @@ export default function AtsXrayPanel({ xrayMode, onToggleXrayMode, analysis }) {
               </button>
             </div>
             <pre
-              className="m-0 max-h-64 overflow-auto whitespace-pre-wrap rounded-md p-2 text-xs"
+              className="m-0 max-h-64 overflow-auto whitespace-pre-wrap rounded p-2.5 text-xs leading-relaxed"
               style={{
                 background: "var(--rr-bg)",
                 border: "1px solid var(--rr-border)",
+                color: "var(--rr-muted)",
               }}
             >
               {analysis.rawText || "No text extracted."}

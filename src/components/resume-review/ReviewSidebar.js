@@ -17,6 +17,14 @@ import {
 import AtsXrayPanel from "./AtsXrayPanel";
 import VoiceNoteRecorder, { VoiceNotePlayer } from "./VoiceNoteRecorder";
 
+function authorInitials(name) {
+  const clean = String(name || "Reviewer").replace(/\([^)]*\)/g, "").trim();
+  const parts = clean.split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "R";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
 export default function ReviewSidebar({
   activeTab,
   onTabChange,
@@ -113,7 +121,7 @@ export default function ReviewSidebar({
           <button
             type="button"
             className="csc-rr-btn is-icon"
-            style={{ width: 28, height: 28, flexShrink: 0, marginLeft: "0.25rem" }}
+            style={{ width: 26, height: 26, flexShrink: 0, marginLeft: "0.2rem" }}
             onClick={onToggleSidebarSide}
             title={sidebarSide === "right" ? "Move panel to left" : "Move panel to right"}
             aria-label={sidebarSide === "right" ? "Move panel to left" : "Move panel to right"}
@@ -129,7 +137,7 @@ export default function ReviewSidebar({
             {canEdit && (
               <form
                 onSubmit={handleAddGeneral}
-                className="csc-rr-card"
+                className="csc-rr-section"
                 aria-label="Add general review note"
               >
                 <textarea
@@ -151,16 +159,20 @@ export default function ReviewSidebar({
                     disabled={!draftBody.trim()}
                   >
                     <FontAwesomeIcon icon={faPlus} />
-                    Add Note
+                    Add note
                   </button>
                 </div>
               </form>
             )}
 
-            <div className="flex items-center justify-between text-xs">
-              <span style={{ color: "var(--rr-muted)" }}>
-                {visibleComments.length} shown
-              </span>
+            <div
+              className="flex items-center justify-between px-4 py-2 text-xs"
+              style={{
+                borderBottom: "1px solid var(--rr-border)",
+                color: "var(--rr-muted)",
+              }}
+            >
+              <span>{visibleComments.length} shown</span>
               <label className="flex cursor-pointer items-center gap-1.5">
                 <input
                   type="checkbox"
@@ -182,6 +194,7 @@ export default function ReviewSidebar({
                 const commentAudio = (audioNotes || []).filter(
                   (a) => a.commentId === comment.id,
                 );
+                const author = comment.authorName || "Reviewer";
                 return (
                   <article
                     key={comment.id}
@@ -189,42 +202,48 @@ export default function ReviewSidebar({
                       if (node) cardRefs.current.set(comment.id, node);
                       else cardRefs.current.delete(comment.id);
                     }}
-                    className={`csc-rr-card ${activeCommentId === comment.id ? "is-active" : ""} ${comment.resolved ? "is-resolved" : ""}`}
+                    className={`csc-rr-comment ${activeCommentId === comment.id ? "is-active" : ""} ${comment.resolved ? "is-resolved" : ""}`}
                     onClick={() => onSelectComment(comment.id)}
                   >
-                    <div className="csc-rr-card-head">
-                      <span>
-                        <strong style={{ color: "var(--rr-text)" }}>
-                          #{idx + 1}
-                        </strong>{" "}
-                        · p.{comment.pageNumber || 1} ·{" "}
-                        {comment.authorName || "Reviewer"}
-                      </span>
-                      <div className="flex items-center gap-1">
+                    <div className="csc-rr-comment-head">
+                      <div className="csc-rr-comment-author">
+                        <span className="csc-rr-avatar" aria-hidden="true">
+                          {authorInitials(author)}
+                        </span>
+                        <div className="csc-rr-author-meta">
+                          <strong>{author}</strong>
+                          <span>
+                            Comment {idx + 1} · Page {comment.pageNumber || 1}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-0.5">
                         {canEdit && (
                           <button
                             type="button"
-                            className="csc-rr-btn"
-                            style={{ height: 24, fontSize: "0.7rem", padding: "0 0.45rem" }}
+                            className="csc-rr-btn is-icon"
+                            style={{ width: 26, height: 26 }}
+                            title={comment.resolved ? "Reopen" : "Resolve"}
+                            aria-label={comment.resolved ? "Reopen comment" : "Resolve comment"}
                             onClick={(e) => {
                               e.stopPropagation();
                               onToggleResolved(comment.id);
                             }}
                           >
                             <FontAwesomeIcon icon={faCheck} />
-                            {comment.resolved ? "Reopen" : "Resolve"}
                           </button>
                         )}
                         {canEdit && (
                           <button
                             type="button"
                             className="csc-rr-btn is-icon is-danger"
-                            style={{ width: 24, height: 24 }}
+                            style={{ width: 26, height: 26 }}
+                            title="Delete comment"
+                            aria-label="Delete comment"
                             onClick={(e) => {
                               e.stopPropagation();
                               onDeleteComment(comment.id);
                             }}
-                            aria-label="Delete comment"
                           >
                             <FontAwesomeIcon icon={faTrashCan} />
                           </button>
@@ -234,35 +253,44 @@ export default function ReviewSidebar({
 
                     {comment.anchor?.quote?.exact && (
                       <blockquote className="csc-rr-selection-quote">
-                        “{comment.anchor.quote.exact}”
+                        {comment.anchor.quote.exact}
                       </blockquote>
                     )}
 
                     {comment.body && (
-                      <p className="m-0 text-sm leading-snug">{comment.body}</p>
+                      <p className="m-0 text-sm leading-snug" style={{ color: "var(--rr-text)" }}>
+                        {comment.body}
+                      </p>
                     )}
 
                     {comment.rewrite && (
                       <div className="csc-rr-diff">
                         <div className="csc-rr-diff-old">
-                          − {comment.rewrite.original}
+                          {comment.rewrite.original}
                         </div>
                         <div className="csc-rr-diff-new">
-                          + {comment.rewrite.suggested}
+                          {comment.rewrite.suggested}
                         </div>
                         <div className="flex items-center justify-between gap-2 pt-1">
                           <span
-                            className="text-xs font-semibold"
-                            style={{ color: "var(--rr-muted)" }}
+                            className="text-xs"
+                            style={{
+                              color:
+                                rewriteStatus === "accepted"
+                                  ? "var(--rr-success)"
+                                  : rewriteStatus === "rejected"
+                                    ? "var(--rr-danger)"
+                                    : "var(--rr-muted)",
+                            }}
                           >
-                            Status: {rewriteStatus}
+                            {rewriteStatus.charAt(0).toUpperCase() + rewriteStatus.slice(1)}
                           </span>
                           {canEdit && (
                             <div className="flex items-center gap-1">
                               <button
                                 type="button"
                                 className={`csc-rr-btn ${rewriteStatus === "accepted" ? "is-active" : ""}`}
-                                style={{ height: 24, fontSize: "0.7rem", padding: "0 0.45rem" }}
+                                style={{ height: 24, fontSize: "0.72rem", padding: "0 0.45rem" }}
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   if (rewriteStatus === "accepted") {
@@ -278,7 +306,7 @@ export default function ReviewSidebar({
                               <button
                                 type="button"
                                 className={`csc-rr-btn is-danger ${rewriteStatus === "rejected" ? "is-active" : ""}`}
-                                style={{ height: 24, fontSize: "0.7rem", padding: "0 0.45rem" }}
+                                style={{ height: 24, fontSize: "0.72rem", padding: "0 0.45rem" }}
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   if (rewriteStatus === "rejected") {
@@ -297,57 +325,60 @@ export default function ReviewSidebar({
                       </div>
                     )}
 
-                    <div className="csc-rr-tags">
-                      {(editingTagsId === comment.id
-                        ? RUBRIC_TAGS
-                        : (comment.tags || [])
-                      ).map((tag) => {
-                        const selected = (comment.tags || []).includes(tag);
-                        const meta = RUBRIC_TAG_META[tag];
-                        return (
+                    {(comment.tags?.length > 0 || canEdit) && (
+                      <div className="csc-rr-tags">
+                        {(editingTagsId === comment.id
+                          ? RUBRIC_TAGS
+                          : (comment.tags || [])
+                        ).map((tag) => {
+                          const selected = (comment.tags || []).includes(tag);
+                          const meta = RUBRIC_TAG_META[tag];
+                          return (
+                            <button
+                              key={tag}
+                              type="button"
+                              disabled={!canEdit}
+                              className={`csc-rr-tag ${selected ? "is-selected" : ""}`}
+                              style={
+                                selected && meta?.color
+                                  ? { borderColor: meta.color }
+                                  : undefined
+                              }
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                if (!canEdit) return;
+                                const current = comment.tags || [];
+                                const next = current.includes(tag)
+                                  ? current.filter((t) => t !== tag)
+                                  : [...current, tag];
+                                onUpdateComment(comment.id, { tags: next });
+                              }}
+                            >
+                              {tag}
+                            </button>
+                          );
+                        })}
+                        {canEdit && (
                           <button
-                            key={tag}
                             type="button"
-                            disabled={!canEdit}
-                            className={`csc-rr-tag ${selected ? "is-selected" : ""}`}
-                            style={
-                              selected && meta?.color
-                                ? { borderColor: meta.color }
-                                : undefined
-                            }
+                            className="csc-rr-tag"
                             onClick={(e) => {
                               e.stopPropagation();
-                              if (!canEdit) return;
-                              const current = comment.tags || [];
-                              const next = current.includes(tag)
-                                ? current.filter((t) => t !== tag)
-                                : [...current, tag];
-                              onUpdateComment(comment.id, { tags: next });
+                              setEditingTagsId((cur) =>
+                                cur === comment.id ? null : comment.id,
+                              );
                             }}
                           >
-                            {tag}
+                            {editingTagsId === comment.id ? "Done" : "+ Tag"}
                           </button>
-                        );
-                      })}
-                      {canEdit && (
-                        <button
-                          type="button"
-                          className="csc-rr-tag"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setEditingTagsId((cur) =>
-                              cur === comment.id ? null : comment.id,
-                            );
-                          }}
-                        >
-                          {editingTagsId === comment.id ? "Done" : "+ Tag"}
-                        </button>
-                      )}
-                    </div>
+                        )}
+                      </div>
+                    )}
 
                     {canEdit && (
                       <label
                         className="flex cursor-pointer items-center gap-1.5 text-xs"
+                        style={{ color: "var(--rr-muted)" }}
                         onClick={(e) => e.stopPropagation()}
                       >
                         <input
@@ -359,7 +390,7 @@ export default function ReviewSidebar({
                             })
                           }
                         />
-                        Include in action-item checklist
+                        Include in action checklist
                       </label>
                     )}
 
@@ -397,19 +428,19 @@ export default function ReviewSidebar({
         )}
 
         {activeTab === "history" && (
-          <div className="flex flex-col gap-2.5">
+          <div className="flex flex-col">
             {(!revisions || revisions.length === 0) ? (
               <div className="csc-rr-empty">
-                No saved snapshots yet. Edits auto-save automatically.
+                No saved snapshots yet. Edits save automatically.
               </div>
             ) : (
               revisions.map((rev) => (
-                <div key={rev.id} className="csc-rr-card">
-                  <div className="csc-rr-card-head">
-                    <strong style={{ color: "var(--rr-text)" }}>
-                      v{rev.version} · {rev.editorName || "Reviewer"}
-                    </strong>
+                <div key={rev.id} className="csc-rr-section">
+                  <div className="csc-rr-section-head">
                     <span>
+                      v{rev.version} · {rev.editorName || "Reviewer"}
+                    </span>
+                    <span className="text-xs" style={{ color: "var(--rr-muted)", fontWeight: 400 }}>
                       {rev.createdAt
                         ? new Date(rev.createdAt).toLocaleString()
                         : ""}
@@ -424,8 +455,8 @@ export default function ReviewSidebar({
                     <div className="flex justify-end">
                       <button
                         type="button"
-                        className="csc-rr-btn"
-                        style={{ height: 28, fontSize: "0.75rem" }}
+                        className="csc-rr-btn is-subtle"
+                        style={{ height: 26, fontSize: "0.75rem" }}
                         disabled={restoringRevisionId === rev.id}
                         onClick={() => onRestoreRevision(rev.id)}
                       >

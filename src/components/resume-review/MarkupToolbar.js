@@ -15,13 +15,13 @@ import {
 import { faCircle, faSquare } from "@fortawesome/free-regular-svg-icons";
 
 export const MARKUP_TOOLS = [
-  { id: "select", label: "Select text", icon: faArrowPointer },
-  { id: "pen", label: "Pen", icon: faPen },
-  { id: "highlighter", label: "Highlighter", icon: faHighlighter },
-  { id: "arrow", label: "Arrow", icon: faArrowRight },
-  { id: "rect", label: "Rectangle", icon: faSquare },
-  { id: "ellipse", label: "Ellipse", icon: faCircle },
-  { id: "crossout", label: "Cross-out", icon: faSlash },
+  { id: "select", label: "Select text", shortcut: "V", icon: faArrowPointer },
+  { id: "pen", label: "Pen", shortcut: "P", icon: faPen },
+  { id: "highlighter", label: "Highlighter", shortcut: "H", icon: faHighlighter },
+  { id: "arrow", label: "Arrow", shortcut: "A", icon: faArrowRight },
+  { id: "rect", label: "Rectangle", shortcut: "R", icon: faSquare },
+  { id: "ellipse", label: "Ellipse", shortcut: "O", icon: faCircle },
+  { id: "crossout", label: "Cross-out", shortcut: "X", icon: faSlash },
 ];
 
 export const MARKUP_COLORS = [
@@ -30,11 +30,12 @@ export const MARKUP_COLORS = [
   { value: "#22c55e", label: "Green" },
   { value: "#3b82f6", label: "Blue" },
   { value: "#a855f7", label: "Purple" },
-  { value: "#141e36", label: "Ink" },
+  { value: "#171717", label: "Ink" },
 ];
 
 export const ZOOM_OPTIONS = [
-  { value: "fit", label: "Fit Width" },
+  { value: "fit-page", label: "Fit Page" },
+  { value: "fit-width", label: "Fit Width" },
   { value: "0.75", label: "75%" },
   { value: "1", label: "100%" },
   { value: "1.25", label: "125%" },
@@ -62,35 +63,33 @@ export default function MarkupToolbar({
 }) {
   const stepZoom = (delta) => {
     const base = Number.isFinite(effectiveScale) ? effectiveScale : 1;
-    const next = Math.max(0.75, Math.min(2, Math.round((base + delta) * 4) / 4));
+    const next = Math.max(0.5, Math.min(2, Math.round((base + delta) * 4) / 4));
     onZoomModeChange(String(next));
   };
 
   return (
     <div className="csc-rr-toolbar" role="toolbar" aria-label="Markup and zoom controls">
-      <div className="csc-rr-segmented" role="group" aria-label="Annotation tools">
-        {MARKUP_TOOLS.map((item) => {
-          const disabled = !canEdit && item.id !== "select";
-          return (
-            <button
-              key={item.id}
-              type="button"
-              className={`csc-rr-seg-btn ${tool === item.id ? "is-active" : ""}`}
-              onClick={() => onToolChange(item.id)}
-              disabled={disabled}
-              title={item.label}
-              aria-pressed={tool === item.id}
-            >
-              <FontAwesomeIcon icon={item.icon} />
-              <span className="hidden lg:inline">{item.label}</span>
-            </button>
-          );
-        })}
-      </div>
-
       <div className="csc-rr-toolgroup">
-        {canEdit && (
+        {canEdit ? (
           <>
+            <div className="csc-rr-segmented" role="group" aria-label="Annotation tools">
+              {MARKUP_TOOLS.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`csc-rr-seg-btn ${tool === item.id ? "is-active" : ""}`}
+                  onClick={() => onToolChange(item.id)}
+                  title={`${item.label} (${item.shortcut})`}
+                  aria-label={`${item.label} (${item.shortcut})`}
+                  aria-pressed={tool === item.id}
+                >
+                  <FontAwesomeIcon icon={item.icon} />
+                </button>
+              ))}
+            </div>
+
+            <span className="csc-rr-divider" aria-hidden="true" />
+
             <div className="csc-rr-toolgroup" aria-label="Stroke color">
               {MARKUP_COLORS.map((swatch) => (
                 <button
@@ -104,6 +103,7 @@ export default function MarkupToolbar({
                 />
               ))}
             </div>
+
             <label className="sr-only" htmlFor="csc-rr-stroke-width">
               Stroke width
             </label>
@@ -119,7 +119,9 @@ export default function MarkupToolbar({
               <option value="5">Thick</option>
               <option value="8">Bold</option>
             </select>
+
             <span className="csc-rr-divider" aria-hidden="true" />
+
             <button
               type="button"
               className="csc-rr-btn is-icon"
@@ -151,10 +153,15 @@ export default function MarkupToolbar({
                 <FontAwesomeIcon icon={faTrashCan} />
               </button>
             )}
-            <span className="csc-rr-divider" aria-hidden="true" />
           </>
+        ) : (
+          <span className="text-xs" style={{ color: "var(--rr-muted)" }}>
+            Select any highlight or numbered pin to inspect feedback
+          </span>
         )}
+      </div>
 
+      <div className="csc-rr-toolgroup">
         <button
           type="button"
           className="csc-rr-btn is-icon"
@@ -172,8 +179,9 @@ export default function MarkupToolbar({
         >
           {ZOOM_OPTIONS.map((opt) => (
             <option key={opt.value} value={opt.value}>
-              {opt.value === "fit" && Number.isFinite(effectiveScale)
-                ? `Fit (${Math.round(effectiveScale * 100)}%)`
+              {(opt.value === "fit-page" || opt.value === "fit-width") &&
+              Number.isFinite(effectiveScale)
+                ? `${opt.label} (${Math.round(effectiveScale * 100)}%)`
                 : opt.label}
             </option>
           ))}

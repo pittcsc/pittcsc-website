@@ -149,34 +149,44 @@ export default function ShareAndExportBar({
         </button>
 
         {openMenu === "export" && (
-          <div className="csc-rr-popover" role="menu">
+          <div className="csc-rr-menu" role="menu">
             <button
               type="button"
-              className="csc-rr-btn justify-start"
+              role="menuitem"
+              className="csc-rr-menu-item"
               onClick={handleAnnotatedPdf}
               disabled={!pdfBytes || exporting}
             >
-              <FontAwesomeIcon icon={faFilePdf} />
-              {exporting ? "Building PDF…" : "Download Annotated PDF"}
+              <span className="flex items-center gap-2.5">
+                <FontAwesomeIcon icon={faFilePdf} style={{ color: "var(--rr-muted)" }} />
+                {exporting ? "Building PDF…" : "Annotated PDF"}
+              </span>
             </button>
             <button
               type="button"
-              className="csc-rr-btn justify-start"
+              role="menuitem"
+              className="csc-rr-menu-item"
               onClick={handleMarkdownExport}
             >
-              <FontAwesomeIcon icon={faFileLines} />
-              Action-Item Checklist (.md)
+              <span className="flex items-center gap-2.5">
+                <FontAwesomeIcon icon={faFileLines} style={{ color: "var(--rr-muted)" }} />
+                Action checklist
+              </span>
             </button>
+            <div className="csc-rr-menu-sep" role="separator" />
             <button
               type="button"
-              className="csc-rr-btn justify-start"
+              role="menuitem"
+              className="csc-rr-menu-item"
               onClick={handleOpenDiff}
             >
-              <FontAwesomeIcon icon={faCopy} />
-              View / Copy Clean Rewrite Diff
+              <span className="flex items-center gap-2.5">
+                <FontAwesomeIcon icon={faCopy} style={{ color: "var(--rr-muted)" }} />
+                Copy suggested rewrites
+              </span>
             </button>
             {error && (
-              <p className="m-0 text-xs" style={{ color: "var(--rr-danger)" }}>
+              <p className="m-0 px-2 py-1 text-xs" style={{ color: "var(--rr-danger)" }}>
                 {error}
               </p>
             )}
@@ -185,14 +195,12 @@ export default function ShareAndExportBar({
 
         {openMenu === "diff" && (
           <div className="csc-rr-popover" style={{ width: 340 }}>
-            <div className="csc-rr-card-head">
-              <strong style={{ color: "var(--rr-text)" }}>
-                Clean Rewrite Diff
-              </strong>
+            <div className="csc-rr-section-head">
+              <span>Clean Rewrite Diff</span>
               <button
                 type="button"
                 className="csc-rr-btn"
-                style={{ height: 26, fontSize: "0.72rem" }}
+                style={{ height: 24, fontSize: "0.72rem" }}
                 onClick={() => handleCopy(diffText, setCopiedDiff)}
               >
                 <FontAwesomeIcon icon={copiedDiff ? faCheck : faCopy} />
@@ -200,7 +208,7 @@ export default function ShareAndExportBar({
               </button>
             </div>
             <pre
-              className="m-0 max-h-60 overflow-auto whitespace-pre-wrap rounded-md p-2 text-xs"
+              className="m-0 max-h-60 overflow-auto whitespace-pre-wrap rounded p-2 text-xs"
               style={{
                 background: "var(--rr-bg)",
                 border: "1px solid var(--rr-border)",
@@ -210,7 +218,7 @@ export default function ShareAndExportBar({
             </pre>
             <button
               type="button"
-              className="csc-rr-btn"
+              className="csc-rr-btn is-subtle"
               onClick={() => setOpenMenu(null)}
             >
               Close
@@ -233,46 +241,48 @@ export default function ShareAndExportBar({
           </button>
 
           {openMenu === "share" && (
-            <div className="csc-rr-popover">
-              <strong className="text-xs" style={{ color: "var(--rr-text)" }}>
+            <div className="csc-rr-menu" style={{ minWidth: 250 }}>
+              <div className="px-2 py-1 text-xs" style={{ color: "var(--rr-muted)" }}>
                 Share Link Access
-              </strong>
-              <div className="flex flex-col gap-1.5">
-                {[
-                  { id: "none", label: "None (Private)" },
-                  { id: "view", label: "View-Only" },
-                  { id: "comment", label: "Comment & Markup" },
-                ].map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    disabled={shareBusy}
-                    className={`csc-rr-btn justify-between ${sharePermission === opt.id ? "is-active" : ""}`}
-                    onClick={() => handleShareChange(opt.id)}
-                  >
-                    <span>{opt.label}</span>
-                    {sharePermission === opt.id && <FontAwesomeIcon icon={faCheck} />}
-                  </button>
-                ))}
               </div>
+              {[
+                { id: "none", label: "None (Private)" },
+                { id: "view", label: "View-Only" },
+                { id: "comment", label: "Comment & Markup" },
+              ].map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  disabled={shareBusy}
+                  className={`csc-rr-menu-item ${sharePermission === opt.id ? "is-active" : ""}`}
+                  onClick={() => handleShareChange(opt.id)}
+                >
+                  <span>{opt.label}</span>
+                  {sharePermission === opt.id && <FontAwesomeIcon icon={faCheck} />}
+                </button>
+              ))}
               {sharePermission !== "none" && shareUrl && (
-                <div className="flex items-center gap-1.5 pt-1">
-                  <input
-                    type="text"
-                    readOnly
-                    value={shareUrl}
-                    className="csc-rr-select flex-1 text-xs"
-                    aria-label="Shareable review URL"
-                  />
-                  <button
-                    type="button"
-                    className="csc-rr-btn is-primary"
-                    onClick={() => handleCopy(shareUrl, setCopiedLink)}
-                  >
-                    <FontAwesomeIcon icon={copiedLink ? faCheck : faLink} />
-                    {copiedLink ? "Copied" : "Copy"}
-                  </button>
-                </div>
+                <>
+                  <div className="csc-rr-menu-sep" role="separator" />
+                  <div className="flex items-center gap-1.5 p-1">
+                    <input
+                      type="text"
+                      readOnly
+                      value={shareUrl}
+                      className="csc-rr-select flex-1 text-xs"
+                      aria-label="Shareable review URL"
+                    />
+                    <button
+                      type="button"
+                      className="csc-rr-btn is-primary"
+                      style={{ height: 28 }}
+                      onClick={() => handleCopy(shareUrl, setCopiedLink)}
+                    >
+                      <FontAwesomeIcon icon={copiedLink ? faCheck : faLink} />
+                      {copiedLink ? "Copied" : "Copy"}
+                    </button>
+                  </div>
+                </>
               )}
               {error && (
                 <p

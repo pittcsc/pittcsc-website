@@ -449,8 +449,8 @@ export default function PdfCanvasViewer({
   const [pdfDoc, setPdfDoc] = useState(null);
   const [numPages, setNumPages] = useState(0);
   const [loadError, setLoadError] = useState("");
-  const [stageWidth, setStageWidth] = useState(760);
-  const [baseWidth, setBaseWidth] = useState(612);
+  const [stageSize, setStageSize] = useState({ width: 760, height: 720 });
+  const [baseSize, setBaseSize] = useState({ width: 612, height: 792 });
 
   useEffect(() => {
     if (!pdfBytes) return undefined;
@@ -497,15 +497,16 @@ export default function PdfCanvasViewer({
     const observer = new ResizeObserver((entries) => {
       for (const entry of entries) {
         const nextWidth = entry.contentRect.width;
+        const nextHeight = entry.contentRect.height;
         if (nextWidth <= 0) continue;
         if (!hasMeasured) {
           hasMeasured = true;
-          setStageWidth(nextWidth);
+          setStageSize({ width: nextWidth, height: nextHeight || 720 });
           continue;
         }
         if (timer) clearTimeout(timer);
         timer = setTimeout(() => {
-          setStageWidth(nextWidth);
+          setStageSize({ width: nextWidth, height: nextHeight || 720 });
         }, 100);
       }
     });
@@ -517,13 +518,19 @@ export default function PdfCanvasViewer({
   }, []);
 
   const effectiveScale = useMemo(() => {
-    if (zoomMode === "fit") {
-      const available = Math.max(320, stageWidth - 48);
-      return Math.max(0.75, Math.min(2, available / (baseWidth || 612)));
+    const availW = Math.max(320, stageSize.width - 48);
+    const availH = Math.max(320, stageSize.height - 48);
+    if (zoomMode === "fit-page") {
+      const scaleW = availW / (baseSize.width || 612);
+      const scaleH = availH / (baseSize.height || 792);
+      return Math.max(0.5, Math.min(2, Math.min(scaleW, scaleH)));
+    }
+    if (zoomMode === "fit" || zoomMode === "fit-width") {
+      return Math.max(0.5, Math.min(2, availW / (baseSize.width || 612)));
     }
     const parsed = Number(zoomMode);
-    return Number.isFinite(parsed) ? Math.max(0.75, Math.min(2, parsed)) : 1;
-  }, [zoomMode, stageWidth, baseWidth]);
+    return Number.isFinite(parsed) ? Math.max(0.5, Math.min(2, parsed)) : 1;
+  }, [zoomMode, stageSize, baseSize]);
 
   useEffect(() => {
     onEffectiveScaleChange?.(effectiveScale);
@@ -531,7 +538,10 @@ export default function PdfCanvasViewer({
 
   const handlePageMeasured = React.useCallback((pageNumber, size) => {
     if (pageNumber === 1 && size?.width) {
-      setBaseWidth(size.width);
+      setBaseSize({
+        width: size.width,
+        height: size.height || 792,
+      });
     }
   }, []);
 

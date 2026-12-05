@@ -10,6 +10,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faCheck,
   faCommentMedical,
+  faLock,
   faMoon,
   faSun,
   faTrashCan,
@@ -160,7 +161,7 @@ function ResumeReviewDialog({
   const [tool, setTool] = useState("select");
   const [color, setColor] = useState("#ef4444");
   const [strokeWidth, setStrokeWidth] = useState(3);
-  const [zoomMode, setZoomMode] = useState("fit");
+  const [zoomMode, setZoomMode] = useState("fit-page");
   const [effectiveScale, setEffectiveScale] = useState(1);
 
   const [activeTab, setActiveTab] = useState("comments");
@@ -307,6 +308,31 @@ function ResumeReviewDialog({
         }
         void handleClose();
         return;
+      }
+      if (
+        canEdit &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.altKey
+      ) {
+        const tag = document.activeElement?.tagName;
+        if (tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT") {
+          const shortcutMap = {
+            v: "select",
+            p: "pen",
+            h: "highlighter",
+            a: "arrow",
+            r: "rect",
+            o: "ellipse",
+            x: "crossout",
+          };
+          const nextTool = shortcutMap[e.key.toLowerCase()];
+          if (nextTool) {
+            e.preventDefault();
+            setTool(nextTool);
+            return;
+          }
+        }
       }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
         if (!canEdit) return;
@@ -714,13 +740,14 @@ function ResumeReviewDialog({
               </div>
             )}
             {isSharedMode && (
-              <span className="csc-rr-badge">
-                {canEdit ? "Shared · Comment & Markup" : "Shared · View Only"}
+              <span className="csc-rr-meta-status">
+                {!canEdit && <FontAwesomeIcon icon={faLock} />}
+                {canEdit ? "Comment & markup" : "View only"}
               </span>
             )}
             {canEdit && (
               <span
-                className={`csc-rr-badge ${
+                className={`csc-rr-meta-status ${
                   saveStatus === "saving" || saveStatus === "dirty"
                     ? "is-saving"
                     : saveStatus === "saved"
@@ -735,7 +762,7 @@ function ResumeReviewDialog({
                 {saveStatus === "saving"
                   ? "Saving…"
                   : saveStatus === "dirty"
-                    ? "Unsaved…"
+                    ? "Unsaved"
                     : saveStatus === "saved"
                       ? `Saved${reviewMeta?.version ? ` v${reviewMeta.version}` : ""}`
                       : saveStatus === "error"
