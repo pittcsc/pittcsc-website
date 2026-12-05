@@ -31,6 +31,7 @@ const (
 type ReviewSummary struct {
 	ID            string    `json:"id"`
 	Title         string    `json:"title"`
+	CreatedBy     *string   `json:"createdBy"`
 	CreatedByName string    `json:"createdByName"`
 	Version       int       `json:"version"`
 	CommentCount  int       `json:"commentCount"`
@@ -43,6 +44,7 @@ type Review struct {
 	CandidateUserID string            `json:"candidateUserId"`
 	CandidateName   string            `json:"candidateName"`
 	Title           string            `json:"title"`
+	CreatedBy       *string           `json:"createdBy"`
 	CreatedByName   string            `json:"createdByName"`
 	ResumeAssetID   *string           `json:"resumeAssetId"`
 	ShareToken      *string           `json:"shareToken"`
@@ -105,6 +107,35 @@ type ShareSettings struct {
 type SaveInput struct {
 	Annotations json.RawMessage `json:"annotationsJson"`
 	Summary     string          `json:"summary"`
+}
+
+type RespondInput struct {
+	CommentID       string  `json:"commentId"`
+	RewriteDecision *string `json:"rewriteDecision,omitempty"`
+	Resolved        *bool   `json:"resolved,omitempty"`
+}
+
+type SharedCommentInput struct {
+	Comment json.RawMessage `json:"comment"`
+}
+
+// ValidateRespondInput checks commentId and optional rewriteDecision/resolved fields.
+func ValidateRespondInput(input RespondInput) (string, error) {
+	cid := strings.TrimSpace(input.CommentID)
+	if cid == "" || !utf8.ValidString(cid) || utf8.RuneCountInString(cid) > MaxCommentIDLength {
+		return "", ErrInvalid
+	}
+	if input.RewriteDecision == nil && input.Resolved == nil {
+		return "", ErrInvalid
+	}
+	if input.RewriteDecision != nil {
+		switch *input.RewriteDecision {
+		case "accepted", "rejected", "pending":
+		default:
+			return "", ErrInvalid
+		}
+	}
+	return cid, nil
 }
 
 // ValidateSaveInput ensures annotationsJson is a valid JSON object within size limits

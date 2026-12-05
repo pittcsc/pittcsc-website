@@ -110,6 +110,7 @@ const PdfPage = React.memo(function PdfPage({
   color,
   strokeWidth,
   canEdit,
+  canSelectText,
   comments,
   strokes,
   xrayMode,
@@ -230,7 +231,7 @@ const PdfPage = React.memo(function PdfPage({
   );
 
   const handleTextMouseUp = () => {
-    if (tool !== "select" || !canEdit) return;
+    if (tool !== "select" || !(canSelectText ?? canEdit)) return;
     const selection = window.getSelection();
     if (!selection || selection.isCollapsed || !selection.rangeCount) return;
     const range = selection.getRangeAt(0);
@@ -432,6 +433,7 @@ export default function PdfCanvasViewer({
   color,
   strokeWidth,
   canEdit,
+  canSelectText,
   comments,
   strokes,
   xrayMode,
@@ -566,6 +568,7 @@ export default function PdfCanvasViewer({
             color={color}
             strokeWidth={strokeWidth}
             canEdit={canEdit}
+            canSelectText={canSelectText}
             comments={comments}
             strokes={strokes}
             xrayMode={xrayMode}

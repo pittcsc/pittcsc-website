@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/pittcsc/pittcsc-website/backend/internal/auth"
 	"github.com/pittcsc/pittcsc-website/backend/internal/profile"
 	"github.com/pittcsc/pittcsc-website/backend/internal/resumereview"
 )
@@ -53,11 +54,14 @@ type resumeReviewStub struct {
 
 func newResumeReviewStub() *resumeReviewStub {
 	token := "tok_1234567890abcdef1234567890ab"
+	creator := "verified-owner"
 	return &resumeReviewStub{
 		review: resumereview.Review{
 			ID:              "44444444-4444-4444-8444-444444444444",
 			CandidateUserID: fixtureMemberID,
 			CandidateName:   "Ada Lovelace",
+			CreatedBy:       &creator,
+			CreatedByName:   "Verified Owner",
 			ShareToken:      &token,
 			SharePermission: "view",
 			Annotations:     json.RawMessage(`{"comments":[]}`),
@@ -83,6 +87,9 @@ func (s *resumeReviewStub) Save(_ context.Context, candidateID, editorID, editor
 	if s.err != nil {
 		return resumereview.Review{}, s.err
 	}
+	if s.review.CreatedBy == nil || *s.review.CreatedBy != editorID {
+		return resumereview.Review{}, resumereview.ErrForbidden
+	}
 	cleaned, summary, err := resumereview.ValidateSaveInput(input)
 	if err != nil {
 		return resumereview.Review{}, err
@@ -106,6 +113,9 @@ func (s *resumeReviewStub) Save(_ context.Context, candidateID, editorID, editor
 func (s *resumeReviewStub) RestoreRevision(_ context.Context, candidateID, revID, editorID, editorName string) (resumereview.Review, error) {
 	if s.err != nil {
 		return resumereview.Review{}, s.err
+	}
+	if s.review.CreatedBy == nil || *s.review.CreatedBy != editorID {
+		return resumereview.Review{}, resumereview.ErrForbidden
 	}
 	if revID != fixtureRevisionID {
 		return resumereview.Review{}, resumereview.ErrNotFound
@@ -292,20 +302,26 @@ func TestResumeReviewSharingAndAudio(t *testing.T) {
 		t.Fatalf("shared PDF failed: %d", w.Code)
 	}
 
-	// Shared PUT rejected when permission is 'view'
+	// Shared PUT full-replacement is always rejected (403)
 	w = reviewRequest(profiles, reviews, http.MethodPut, "/resume-reviews/shared/"+token, []byte(`{"annotationsJson":{"comments":[]},"summary":"Edit"}`), "application/json", "")
 	if w.Code != 403 {
-		t.Fatalf("expected 403 on view-only shared PUT, got %d", w.Code)
+		t.Fatalf("expected 403 on shared PUT, got %d", w.Code)
 	}
 
-	// Upgrade to 'comment' and verify shared PUT succeeds
+	// Shared comment POST rejected when permission is 'view'
+	w = reviewRequest(profiles, reviews, http.MethodPost, "/resume-reviews/shared/"+token+"/comments", []byte(`{"comment":{"body":"Great bullet"}}`), "application/json", "")
+	if w.Code != 403 {
+		t.Fatalf("expected 403 on view-only shared comment POST, got %d", w.Code)
+	}
+
+	// Upgrade to 'comment' and verify shared comment POST succeeds
 	w = reviewRequest(profiles, reviews, http.MethodPost, "/members/"+fixtureMemberID+"/resume-review/share", []byte(`{"sharePermission":"comment"}`), "application/json", "valid")
 	if w.Code != 200 {
 		t.Fatalf("upgrade to comment failed: %d", w.Code)
 	}
-	w = reviewRequest(profiles, reviews, http.MethodPut, "/resume-reviews/shared/"+token, []byte(`{"annotationsJson":{"comments":[]},"summary":"Shared edit"}`), "application/json", "")
-	if w.Code != 200 || reviews.saves != 1 {
-		t.Fatalf("comment-mode shared PUT failed: %d %s", w.Code, w.Body.String())
+	w = reviewRequest(profiles, reviews, http.MethodPost, "/resume-reviews/shared/"+token+"/comments", []byte(`{"comment":{"body":"Great bullet"}}`), "application/json", "")
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"Great bullet"`) {
+		t.Fatalf("comment-mode shared POST failed: %d %s", w.Code, w.Body.String())
 	}
 
 	// Audio upload & stream
@@ -406,6 +422,109 @@ func TestResumeReviewArchives(t *testing.T) {
 	for _, p := range []string{
 		"/members/" + fixtureMemberID + "/resume-review/archives/" + fixtureArchiveID,
 		"/members/" + fixtureMemberID + "/resume-review/archives/" + fixtureArchiveID + "/pdf",
+	} {
+		w = reviewRequest(profiles, reviews, http.MethodOptions, p, nil, "", "")
+		if w.Code != http.StatusNoContent {
+			t.Fatalf("expected 204 for OPTIONS %s, got %d", p, w.Code)
+		}
+	}
+}
+
+func (s *resumeReviewStub) ForkReview(_ context.Context, candidateID, sourceReviewID, creatorID, creatorName string) (resumereview.Review, error) {
+	if sourceReviewID != s.review.ID {
+		return resumereview.Review{}, resumereview.ErrNotFound
+	}
+	forked := s.review
+	forked.ID = "55555555-5555-4555-8555-555555555555"
+	forked.CandidateUserID = candidateID
+	forked.CreatedBy = &creatorID
+	forked.CreatedByName = creatorName
+	forked.ShareToken = nil
+	forked.SharePermission = "none"
+	forked.Version = 1
+	return forked, nil
+}
+
+func (s *resumeReviewStub) RespondToReview(_ context.Context, candidateID, reviewID, actorID string, input resumereview.RespondInput) (resumereview.Review, error) {
+	if actorID != candidateID {
+		return resumereview.Review{}, resumereview.ErrForbidden
+	}
+	if reviewID != s.review.ID {
+		return resumereview.Review{}, resumereview.ErrNotFound
+	}
+	if _, err := resumereview.ValidateRespondInput(input); err != nil {
+		return resumereview.Review{}, err
+	}
+	return s.review, nil
+}
+
+func (s *resumeReviewStub) AddSharedComment(_ context.Context, token, _, _ string, commentRaw json.RawMessage) (resumereview.Review, error) {
+	if s.review.ShareToken == nil || *s.review.ShareToken != token || s.review.SharePermission == "none" {
+		return resumereview.Review{}, resumereview.ErrNotFound
+	}
+	if s.review.SharePermission != "comment" {
+		return resumereview.Review{}, resumereview.ErrForbidden
+	}
+	s.review.Annotations = json.RawMessage(`{"comments":[{"id":"c_shared","body":"Great bullet"}]}`)
+	return s.review, nil
+}
+
+func TestResumeReviewOwnershipAndFork(t *testing.T) {
+	profiles := &profilesStub{}
+	reviews := newResumeReviewStub()
+
+	otherAuth := authenticateFunc(func(context.Context, string) (auth.Identity, error) {
+		return auth.Identity{ID: "other-member", Email: "other@pitt.edu"}, nil
+	})
+	doAsOther := func(method, path string, body []byte, ct string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(method, path, bytes.NewReader(body))
+		if ct != "" {
+			r.Header.Set("Content-Type", ct)
+		}
+		r.Header.Set("Authorization", "Bearer valid")
+		w := httptest.NewRecorder()
+		newHandler(nil, "http://localhost:8000", otherAuth, profiles, nil, nil, nil, reviews).ServeHTTP(w, r)
+		return w
+	}
+
+	// Another authenticated user cannot overwrite, restore, or respond to someone else's review
+	w := doAsOther(http.MethodPut, "/members/"+fixtureMemberID+"/resume-review", []byte(`{"annotationsJson":{"comments":[]},"summary":"Tamper"}`), "application/json")
+	if w.Code != 403 {
+		t.Fatalf("expected 403 for unauthorized PUT, got %d", w.Code)
+	}
+	w = doAsOther(http.MethodPost, "/members/"+fixtureMemberID+"/resume-review/restore/"+fixtureRevisionID, nil, "")
+	if w.Code != 403 {
+		t.Fatalf("expected 403 for unauthorized restore, got %d", w.Code)
+	}
+	w = doAsOther(http.MethodPost, "/members/"+fixtureMemberID+"/resume-review/respond?reviewId="+reviews.review.ID, []byte(`{"commentId":"c1","rewriteDecision":"accepted"}`), "application/json")
+	if w.Code != 403 {
+		t.Fatalf("expected 403 for non-candidate respond, got %d", w.Code)
+	}
+
+	// Another authenticated user CAN fork ("continue from this review")
+	w = doAsOther(http.MethodPost, "/members/"+fixtureMemberID+"/resume-review/fork/"+reviews.review.ID, nil, "")
+	if w.Code != 201 || !strings.Contains(w.Body.String(), `"createdBy":"other-member"`) {
+		t.Fatalf("fork failed: %d %s", w.Code, w.Body.String())
+	}
+
+	// Resume owner (candidate) CAN accept/reject/resolve via /respond
+	candidateAuth := authenticateFunc(func(context.Context, string) (auth.Identity, error) {
+		return auth.Identity{ID: fixtureMemberID, Email: "ada@pitt.edu"}, nil
+	})
+	r := httptest.NewRequest(http.MethodPost, "/members/"+fixtureMemberID+"/resume-review/respond?reviewId="+reviews.review.ID, bytes.NewReader([]byte(`{"commentId":"c1","rewriteDecision":"accepted","resolved":true}`)))
+	r.Header.Set("Content-Type", "application/json")
+	r.Header.Set("Authorization", "Bearer valid")
+	w = httptest.NewRecorder()
+	newHandler(nil, "http://localhost:8000", candidateAuth, profiles, nil, nil, nil, reviews).ServeHTTP(w, r)
+	if w.Code != 200 {
+		t.Fatalf("candidate respond failed: %d %s", w.Code, w.Body.String())
+	}
+
+	// OPTIONS preflight for new routes
+	for _, p := range []string{
+		"/members/" + fixtureMemberID + "/resume-review/fork/" + reviews.review.ID,
+		"/members/" + fixtureMemberID + "/resume-review/respond",
+		"/resume-reviews/shared/tok_123/comments",
 	} {
 		w = reviewRequest(profiles, reviews, http.MethodOptions, p, nil, "", "")
 		if w.Code != http.StatusNoContent {

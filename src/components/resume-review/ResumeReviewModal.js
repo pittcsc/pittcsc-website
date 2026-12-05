@@ -191,23 +191,46 @@ function ResumeReviewDialog({
   const saveTimerRef = useRef(null);
   const savingPromiseRef = useRef(null);
 
-  const canEdit = useMemo(() => {
-    if (isSharedMode) {
-      return reviewMeta?.sharePermission === "comment";
-    }
-    return Boolean(identity?.id);
-  }, [isSharedMode, reviewMeta?.sharePermission, identity?.id]);
+  const isOwner = Boolean(
+    identity?.id && identity.id === (reviewMeta?.candidateUserId || memberId),
+  );
+  const isStaff = Array.isArray(identity?.roles)
+    ? identity.roles.includes("staff")
+    : false;
+  const isCreator = Boolean(
+    identity?.id && reviewMeta?.id && identity.id === reviewMeta?.createdBy,
+  );
+  const isNewUnsavedReview = Boolean(
+    identity?.id && !isSharedMode && !reviewMeta?.id,
+  );
+  const canEditFeedback =
+    !viewingArchivePdf && !isSharedMode && (isCreator || isNewUnsavedReview);
+  const canAddSharedComment =
+    !viewingArchivePdf &&
+    isSharedMode &&
+    reviewMeta?.sharePermission === "comment";
+  const canComment = canEditFeedback || canAddSharedComment;
+  const canRespondToFeedback =
+    !viewingArchivePdf && !isSharedMode && isOwner && Boolean(reviewMeta?.id);
+  const canForkReview =
+    !viewingArchivePdf &&
+    !isSharedMode &&
+    Boolean(identity?.id) &&
+    Boolean(reviewMeta?.id) &&
+    !isCreator;
+  const canDeleteReview =
+    !viewingArchivePdf &&
+    !isSharedMode &&
+    Boolean(reviewMeta?.id) &&
+    (isCreator || isStaff);
 
-  const effectiveCanEdit = canEdit && !viewingArchivePdf;
+  const canEdit = canEditFeedback;
+  const effectiveCanEdit = canEditFeedback;
 
   const canManageShare = useMemo(() => {
-    if (isSharedMode || !identity?.id) return false;
-    const isOwner = identity.id === (reviewMeta?.candidateUserId || memberId);
-    const isStaff = Array.isArray(identity.roles)
-      ? identity.roles.includes("staff")
-      : false;
+    if (isSharedMode || !identity?.id || !reviewMeta?.id) return false;
     return isOwner || isStaff;
-  }, [isSharedMode, identity, reviewMeta?.candidateUserId, memberId]);
+  }, [isSharedMode, identity?.id, reviewMeta?.id, isOwner, isStaff]);
 
   const flushSave = useCallback(
     async (summaryOverride) => {
@@ -472,12 +495,66 @@ function ResumeReviewDialog({
     setRewriteSuggested(anchor?.quote?.exact || "");
   }, []);
 
+  const submitSharedComment = useCallback(
+    async (commentPayload) => {
+      if (!canAddSharedComment || !shareToken) return;
+      setSaveStatus("saving");
+      setSaveError("");
+      try {
+        const updated = await fetchWithOptionalAuth(
+          `/resume-reviews/shared/${shareToken}/comments`,
+          {
+            method: "POST",
+            contentType: "application/json",
+            body: JSON.stringify({ comment: commentPayload }),
+          },
+        );
+        const normalized = normalizeReviewState(updated?.annotationsJson);
+        setReviewMeta(updated);
+        setReviewState(normalized);
+        setSaveStatus("saved");
+      } catch (err) {
+        setSaveStatus("error");
+        setSaveError(err?.message || "Could not add comment.");
+      }
+    },
+    [canAddSharedComment, shareToken],
+  );
+
+  const handleRespondToFeedback = useCallback(
+    async (commentId, patch) => {
+      const rid = selectedReviewId || reviewMetaIdRef.current || "";
+      if (!canRespondToFeedback || !rid) return;
+      setSaveStatus("saving");
+      setSaveError("");
+      try {
+        const updated = await request(
+          `/members/${memberId}/resume-review/respond?reviewId=${encodeURIComponent(rid)}`,
+          {
+            userID: identity.id,
+            method: "POST",
+            contentType: "application/json",
+            body: JSON.stringify({ commentId, ...patch }),
+          },
+        );
+        const normalized = normalizeReviewState(updated?.annotationsJson);
+        setReviewMeta(updated);
+        setReviewState(normalized);
+        setSaveStatus("saved");
+      } catch (err) {
+        setSaveStatus("error");
+        setSaveError(err?.message || "Could not save response.");
+      }
+    },
+    [canRespondToFeedback, selectedReviewId, request, memberId, identity?.id],
+  );
+
   const submitAnchoredComment = () => {
-    if (!pendingAnchor || !canEdit) return;
+    if (!pendingAnchor || !canComment) return;
     const defaultLabel = pendingAnchor.strokeTool
       ? `${pendingAnchor.strokeTool} markup`
       : "Highlight";
-    const nextState = addComment(reviewState, {
+    const commentInput = {
       pageNumber: pendingAnchor.pageNumber,
       anchor: pendingAnchor,
       strokeId: pendingAnchor.strokeId || undefined,
@@ -493,7 +570,15 @@ function ResumeReviewDialog({
       isActionItem: true,
       authorId: identity?.id || "shared",
       authorName: identity?.name || "Reviewer",
-    });
+    };
+    if (canAddSharedComment) {
+      void submitSharedComment(commentInput);
+      setActiveTab("comments");
+      setPendingAnchor(null);
+      window.getSelection?.()?.removeAllRanges?.();
+      return;
+    }
+    const nextState = addComment(reviewState, commentInput);
     const created = nextState.comments[nextState.comments.length - 1];
     applyReviewUpdate(nextState, "Added comment");
     setActiveCommentId(created?.id || null);
@@ -636,12 +721,12 @@ function ResumeReviewDialog({
   };
 
   const handleCreateNewReview = async () => {
-    if (!canEdit || isSharedMode || creatingReview) return;
+    if (!identity?.id || isSharedMode || creatingReview) return;
     if (dirtyRef.current) await flushSave();
     setCreatingReview(true);
     try {
-      const count = (reviewMeta?.reviews?.length || 1) + 1;
-      const author = identity?.name || "Staff";
+      const count = (reviewMeta?.reviews?.length || 0) + 1;
+      const author = identity?.name || "Reviewer";
       const created = await request(`/members/${memberId}/resume-review/new`, {
         userID: identity.id,
         method: "POST",
@@ -657,10 +742,30 @@ function ResumeReviewDialog({
     }
   };
 
+  const handleForkReview = async () => {
+    const rid = selectedReviewId || reviewMeta?.id || "";
+    if (!canForkReview || !rid || creatingReview) return;
+    setCreatingReview(true);
+    try {
+      const forked = await request(
+        `/members/${memberId}/resume-review/fork/${encodeURIComponent(rid)}`,
+        {
+          userID: identity.id,
+          method: "POST",
+        },
+      );
+      applyLoadedReview(forked);
+    } catch (err) {
+      setSaveStatus("error");
+      setSaveError(err?.message || "Could not continue from this review.");
+    } finally {
+      setCreatingReview(false);
+    }
+  };
+
   const handleDeleteReview = async () => {
     const rid = selectedReviewId || reviewMeta?.id || "";
-    if (!canEdit || isSharedMode || deletingReview || !rid) return;
-    if ((reviewMeta?.reviews?.length || 0) <= 1) return;
+    if (!canDeleteReview || deletingReview || !rid) return;
     setDeletingReview(true);
     try {
       const nextReview = await request(
@@ -787,7 +892,7 @@ function ResumeReviewDialog({
                     ))}
                   </select>
                 )}
-                {canEdit && (
+                {identity?.id && (
                   <button
                     type="button"
                     className="csc-rr-btn"
@@ -799,7 +904,19 @@ function ResumeReviewDialog({
                     {creatingReview ? "Creating…" : "+ New Review"}
                   </button>
                 )}
-                {canEdit && (reviewMeta?.reviews?.length || 0) > 1 && (
+                {canForkReview && (
+                  <button
+                    type="button"
+                    className="csc-rr-btn is-subtle"
+                    style={{ height: 30, fontSize: "0.75rem" }}
+                    disabled={creatingReview || deletingReview}
+                    onClick={() => void handleForkReview()}
+                    title="Create your own copy of this review with all existing comments and annotations"
+                  >
+                    Continue from this review
+                  </button>
+                )}
+                {canDeleteReview && (
                   <button
                     type="button"
                     className="csc-rr-btn is-icon is-danger"
@@ -816,11 +933,17 @@ function ResumeReviewDialog({
             )}
             {isSharedMode && (
               <span className="csc-rr-meta-status">
-                {!canEdit && <FontAwesomeIcon icon={faLock} />}
-                {canEdit ? "Comment & markup" : "View only"}
+                {!canAddSharedComment && <FontAwesomeIcon icon={faLock} />}
+                {canAddSharedComment ? "Comment only" : "View only"}
               </span>
             )}
-            {canEdit && (
+            {!isSharedMode && reviewMeta?.id && !isCreator && (
+              <span className="csc-rr-meta-status">
+                <FontAwesomeIcon icon={faLock} />
+                Read only{reviewMeta?.createdByName ? ` · by ${reviewMeta.createdByName}` : ""}
+              </span>
+            )}
+            {(canEdit || canAddSharedComment || canRespondToFeedback) && (
               <span
                 className={`csc-rr-meta-status ${
                   saveStatus === "saving" || saveStatus === "dirty"
@@ -942,6 +1065,7 @@ function ResumeReviewDialog({
               color={color}
               strokeWidth={strokeWidth}
               canEdit={effectiveCanEdit}
+              canSelectText={canComment}
               comments={displayedReviewState.comments}
               strokes={displayedReviewState.strokes}
               xrayMode={xrayMode}
@@ -976,7 +1100,7 @@ function ResumeReviewDialog({
                   </button>
                 </div>
               )}
-              {pendingAnchor && effectiveCanEdit && (
+              {pendingAnchor && canComment && (
                 <div
                   className="csc-rr-selection-popover"
                   role="region"
@@ -1102,12 +1226,19 @@ function ResumeReviewDialog({
             activeCommentId={activeCommentId}
             onSelectComment={setActiveCommentId}
             canEdit={effectiveCanEdit}
+            canComment={canComment}
+            canRespond={canRespondToFeedback}
             onAddGeneralComment={(input) => {
-              const next = addComment(reviewState, {
+              const payload = {
                 ...input,
                 authorId: identity?.id || "shared",
                 authorName: identity?.name || "Reviewer",
-              });
+              };
+              if (canAddSharedComment) {
+                void submitSharedComment(payload);
+                return;
+              }
+              const next = addComment(reviewState, payload);
               applyReviewUpdate(next, "Added note");
             }}
             onUpdateComment={(id, patch) =>
@@ -1122,30 +1253,49 @@ function ResumeReviewDialog({
                 "Deleted comment",
               )
             }
-            onToggleResolved={(id) =>
+            onToggleResolved={(id) => {
+              if (!effectiveCanEdit && canRespondToFeedback) {
+                const target = (reviewState.comments || []).find((c) => c.id === id);
+                void handleRespondToFeedback(id, {
+                  resolved: !Boolean(target?.resolved),
+                });
+                return;
+              }
               applyReviewUpdate(
                 (prev) => toggleCommentResolved(prev, id),
                 "Toggled resolved",
-              )
-            }
-            onAcceptRewrite={(id) =>
+              );
+            }}
+            onAcceptRewrite={(id) => {
+              if (!effectiveCanEdit && canRespondToFeedback) {
+                void handleRespondToFeedback(id, { rewriteDecision: "accepted" });
+                return;
+              }
               applyReviewUpdate(
                 (prev) => acceptRewrite(prev, id),
                 "Accepted rewrite",
-              )
-            }
-            onRejectRewrite={(id) =>
+              );
+            }}
+            onRejectRewrite={(id) => {
+              if (!effectiveCanEdit && canRespondToFeedback) {
+                void handleRespondToFeedback(id, { rewriteDecision: "rejected" });
+                return;
+              }
               applyReviewUpdate(
                 (prev) => rejectRewrite(prev, id),
                 "Rejected rewrite",
-              )
-            }
-            onResetRewrite={(id) =>
+              );
+            }}
+            onResetRewrite={(id) => {
+              if (!effectiveCanEdit && canRespondToFeedback) {
+                void handleRespondToFeedback(id, { rewriteDecision: "pending" });
+                return;
+              }
               applyReviewUpdate(
                 (prev) => resetRewrite(prev, id),
                 "Reset rewrite",
-              )
-            }
+              );
+            }}
             xrayMode={xrayMode}
             onToggleXrayMode={setXrayMode}
             xrayAnalysis={xrayAnalysis}

@@ -47,6 +47,18 @@ type authorizedAudioStore interface {
 	GetAudioAuthorized(context.Context, string, string, bool) (resumereview.AudioBlob, error)
 }
 
+type forkReviewStore interface {
+	ForkReview(context.Context, string, string, string, string) (resumereview.Review, error)
+}
+
+type respondReviewStore interface {
+	RespondToReview(context.Context, string, string, string, resumereview.RespondInput) (resumereview.Review, error)
+}
+
+type sharedCommentStore interface {
+	AddSharedComment(context.Context, string, string, string, json.RawMessage) (resumereview.Review, error)
+}
+
 func writeResumeReviewError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, resumereview.ErrNotFound):
@@ -227,6 +239,66 @@ func registerResumeReviewRoutes(mux *http.ServeMux, authentication authenticator
 		w.Header().Set("Cache-Control", "no-store")
 		w.WriteHeader(http.StatusCreated)
 		_ = json.NewEncoder(w).Encode(review)
+	}))
+
+	mux.HandleFunc("POST /members/{id}/resume-review/fork/{reviewId}", member(5*time.Second, func(w http.ResponseWriter, r *http.Request, identity auth.Identity, record profile.Record) {
+		candidateID := r.PathValue("id")
+		sourceReviewID := r.PathValue("reviewId")
+		if !memberIDPattern.MatchString(candidateID) || !memberIDPattern.MatchString(sourceReviewID) {
+			writeResumeReviewError(w, resumereview.ErrNotFound)
+			return
+		}
+		forkStore, ok := store.(forkReviewStore)
+		if !ok {
+			writeResumeReviewError(w, auth.ErrUnavailable)
+			return
+		}
+		review, err := forkStore.ForkReview(r.Context(), candidateID, sourceReviewID, identity.ID, displayNameFromProfile(record))
+		if err != nil {
+			writeResumeReviewError(w, err)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		w.WriteHeader(http.StatusCreated)
+		_ = json.NewEncoder(w).Encode(review)
+	}))
+
+	mux.HandleFunc("POST /members/{id}/resume-review/respond", member(5*time.Second, func(w http.ResponseWriter, r *http.Request, identity auth.Identity, _ profile.Record) {
+		candidateID := r.PathValue("id")
+		reviewID := r.URL.Query().Get("reviewId")
+		if !memberIDPattern.MatchString(candidateID) || !memberIDPattern.MatchString(reviewID) {
+			writeResumeReviewError(w, resumereview.ErrNotFound)
+			return
+		}
+		respStore, ok := store.(respondReviewStore)
+		if !ok {
+			writeResumeReviewError(w, auth.ErrUnavailable)
+			return
+		}
+		mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+		if err != nil || mediaType != "application/json" {
+			writeJSONError(w, http.StatusUnsupportedMediaType, "Send response as JSON.")
+			return
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, 4096)
+		decoder := json.NewDecoder(r.Body)
+		decoder.DisallowUnknownFields()
+		var input resumereview.RespondInput
+		if err := decoder.Decode(&input); err != nil {
+			writeJSONError(w, http.StatusBadRequest, "Send a valid response JSON object.")
+			return
+		}
+		if err := decoder.Decode(new(any)); err != io.EOF {
+			writeJSONError(w, http.StatusBadRequest, "Send one response object.")
+			return
+		}
+		review, err := respStore.RespondToReview(r.Context(), candidateID, reviewID, identity.ID, input)
+		if err != nil {
+			writeResumeReviewError(w, err)
+			return
+		}
+		writeJSON(w, review)
 	}))
 
 	mux.HandleFunc("DELETE /members/{id}/resume-review", member(5*time.Second, func(w http.ResponseWriter, r *http.Request, identity auth.Identity, record profile.Record) {
@@ -410,18 +482,42 @@ func registerResumeReviewRoutes(mux *http.ServeMux, authentication authenticator
 	mux.HandleFunc("PUT /resume-reviews/shared/{token}", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
+		writeResumeReviewError(w, resumereview.ErrForbidden)
+	})
+
+	mux.HandleFunc("POST /resume-reviews/shared/{token}/comments", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
 		if store == nil {
 			writeResumeReviewError(w, auth.ErrUnavailable)
 			return
 		}
-		input, ok := decodeSaveInput(w, r)
+		sharedStore, ok := store.(sharedCommentStore)
 		if !ok {
+			writeResumeReviewError(w, auth.ErrUnavailable)
+			return
+		}
+		mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+		if err != nil || mediaType != "application/json" {
+			writeJSONError(w, http.StatusUnsupportedMediaType, "Send shared comment as JSON.")
+			return
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, 32768)
+		decoder := json.NewDecoder(r.Body)
+		decoder.DisallowUnknownFields()
+		var input resumereview.SharedCommentInput
+		if err := decoder.Decode(&input); err != nil {
+			writeJSONError(w, http.StatusBadRequest, "Send a valid comment JSON object.")
+			return
+		}
+		if err := decoder.Decode(new(any)); err != io.EOF {
+			writeJSONError(w, http.StatusBadRequest, "Send one comment object.")
 			return
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 		defer cancel()
 		editorID, editorName := optionalEditor(ctx, r, authentication, profiles)
-		review, err := store.SaveByShareToken(ctx, r.PathValue("token"), editorID, editorName, input)
+		review, err := sharedStore.AddSharedComment(ctx, r.PathValue("token"), editorID, editorName, input.Comment)
 		if err != nil {
 			writeResumeReviewError(w, err)
 			return
@@ -490,12 +586,15 @@ func registerResumeReviewRoutes(mux *http.ServeMux, authentication authenticator
 	for _, path := range []string{
 		"/members/{id}/resume-review",
 		"/members/{id}/resume-review/new",
+		"/members/{id}/resume-review/fork/{reviewId}",
+		"/members/{id}/resume-review/respond",
 		"/members/{id}/resume-review/archives/{archiveId}",
 		"/members/{id}/resume-review/archives/{archiveId}/pdf",
 		"/members/{id}/resume-review/restore/{revId}",
 		"/members/{id}/resume-review/share",
 		"/members/{id}/resume-review/audio",
 		"/resume-reviews/shared/{token}",
+		"/resume-reviews/shared/{token}/comments",
 		"/resume-reviews/shared/{token}/pdf",
 		"/resume-reviews/audio/{audioId}",
 	} {

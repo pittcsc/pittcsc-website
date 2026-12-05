@@ -32,6 +32,8 @@ export default function ReviewSidebar({
   activeCommentId,
   onSelectComment,
   canEdit,
+  canComment = canEdit,
+  canRespond = canEdit,
   onAddGeneralComment,
   onUpdateComment,
   onDeleteComment,
@@ -86,7 +88,7 @@ export default function ReviewSidebar({
     .toLowerCase();
 
   const submitGeneralNote = () => {
-    if (!draftBody.trim() || !canEdit) return;
+    if (!draftBody.trim() || !canComment) return;
     onAddGeneralComment({
       pageNumber: 1,
       body: draftBody.trim(),
@@ -232,7 +234,7 @@ export default function ReviewSidebar({
               </div>
             )}
 
-            {canEdit && (
+            {canComment && (
               <form
                 onSubmit={handleAddGeneral}
                 className="csc-rr-section"
@@ -316,7 +318,7 @@ export default function ReviewSidebar({
                         </div>
                       </div>
                       <div className="flex items-center gap-0.5">
-                        {canEdit && (
+                        {(canEdit || canRespond) && (
                           <button
                             type="button"
                             className="csc-rr-btn is-icon"
@@ -383,7 +385,7 @@ export default function ReviewSidebar({
                           >
                             {rewriteStatus.charAt(0).toUpperCase() + rewriteStatus.slice(1)}
                           </span>
-                          {canEdit && (
+                          {(canEdit || canRespond) && (
                             <div className="flex items-center gap-1">
                               <button
                                 type="button"
