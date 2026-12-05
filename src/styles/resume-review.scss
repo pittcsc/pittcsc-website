@@ -193,6 +193,8 @@
     color: var(--rr-accent-ink);
     font-weight: 500;
     &:hover:not(:disabled) {
+      background: var(--rr-accent);
+      color: var(--rr-accent-ink);
       filter: brightness(1.08);
     }
   }
