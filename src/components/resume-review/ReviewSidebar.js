@@ -1,0 +1,447 @@
+import React, { useEffect, useRef, useState } from "react";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import {
+  faArrowLeft,
+  faArrowRight,
+  faCheck,
+  faClockRotateLeft,
+  faPlus,
+  faTrashCan,
+  faXmark,
+} from "@fortawesome/free-solid-svg-icons";
+import {
+  RUBRIC_TAGS,
+  RUBRIC_TAG_META,
+  getRewriteStatus,
+} from "../../lib/resume-review/review-state.mjs";
+import AtsXrayPanel from "./AtsXrayPanel";
+import VoiceNoteRecorder, { VoiceNotePlayer } from "./VoiceNoteRecorder";
+
+export default function ReviewSidebar({
+  activeTab,
+  onTabChange,
+  reviewState,
+  activeCommentId,
+  onSelectComment,
+  canEdit,
+  onAddGeneralComment,
+  onUpdateComment,
+  onDeleteComment,
+  onToggleResolved,
+  onAcceptRewrite,
+  onRejectRewrite,
+  onResetRewrite,
+  xrayMode,
+  onToggleXrayMode,
+  xrayAnalysis,
+  revisions,
+  onRestoreRevision,
+  restoringRevisionId,
+  candidateUserId,
+  audioNotes,
+  onAudioUploaded,
+  request,
+  userID,
+  isSharedMode,
+  sidebarSide = "right",
+  onToggleSidebarSide,
+}) {
+  const [draftBody, setDraftBody] = useState("");
+  const [showResolved, setShowResolved] = useState(true);
+  const [editingTagsId, setEditingTagsId] = useState(null);
+  const cardRefs = useRef(new Map());
+
+  useEffect(() => {
+    if (!activeCommentId || activeTab !== "comments") return;
+    const el = cardRefs.current.get(activeCommentId);
+    if (el && typeof el.scrollIntoView === "function") {
+      el.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }
+  }, [activeCommentId, activeTab]);
+
+  const visibleComments = (reviewState?.comments || []).filter(
+    (c) => showResolved || !c.resolved,
+  );
+
+  const submitGeneralNote = () => {
+    if (!draftBody.trim() || !canEdit) return;
+    onAddGeneralComment({
+      pageNumber: 1,
+      body: draftBody.trim(),
+      tags: [],
+      isActionItem: true,
+    });
+    setDraftBody("");
+  };
+
+  const handleAddGeneral = (e) => {
+    e.preventDefault();
+    submitGeneralNote();
+  };
+
+  return (
+    <aside className="csc-rr-sidebar" aria-label="Review inspector">
+      <div className="csc-rr-tabs" role="tablist">
+        {[
+          {
+            id: "comments",
+            label: "Comments",
+            count: reviewState?.comments?.length || 0,
+          },
+          { id: "xray", label: "ATS X-Ray" },
+          {
+            id: "history",
+            label: "History",
+            count: revisions?.length || 0,
+          },
+        ].map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === tab.id}
+            className={`csc-rr-tab ${activeTab === tab.id ? "is-active" : ""}`}
+            onClick={() => onTabChange(tab.id)}
+          >
+            <span>{tab.label}</span>
+            {typeof tab.count === "number" && (
+              <span className="csc-rr-tab-count">{tab.count}</span>
+            )}
+          </button>
+        ))}
+        {onToggleSidebarSide && (
+          <button
+            type="button"
+            className="csc-rr-btn is-icon"
+            style={{ width: 28, height: 28, flexShrink: 0, marginLeft: "0.25rem" }}
+            onClick={onToggleSidebarSide}
+            title={sidebarSide === "right" ? "Move panel to left" : "Move panel to right"}
+            aria-label={sidebarSide === "right" ? "Move panel to left" : "Move panel to right"}
+          >
+            <FontAwesomeIcon icon={sidebarSide === "right" ? faArrowLeft : faArrowRight} />
+          </button>
+        )}
+      </div>
+
+      <div className="csc-rr-sidebar-scroll">
+        {activeTab === "comments" && (
+          <>
+            {canEdit && (
+              <form
+                onSubmit={handleAddGeneral}
+                className="csc-rr-card"
+                aria-label="Add general review note"
+              >
+                <textarea
+                  className="csc-rr-textarea"
+                  placeholder="Add an overall note or select text on the PDF to anchor… (Cmd/Ctrl+Enter)"
+                  value={draftBody}
+                  onChange={(e) => setDraftBody(e.target.value)}
+                  onKeyDown={(e) => {
+                    if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+                      e.preventDefault();
+                      submitGeneralNote();
+                    }
+                  }}
+                />
+                <div className="flex justify-end">
+                  <button
+                    type="submit"
+                    className="csc-rr-btn is-primary"
+                    disabled={!draftBody.trim()}
+                  >
+                    <FontAwesomeIcon icon={faPlus} />
+                    Add Note
+                  </button>
+                </div>
+              </form>
+            )}
+
+            <div className="flex items-center justify-between text-xs">
+              <span style={{ color: "var(--rr-muted)" }}>
+                {visibleComments.length} shown
+              </span>
+              <label className="flex cursor-pointer items-center gap-1.5">
+                <input
+                  type="checkbox"
+                  checked={showResolved}
+                  onChange={(e) => setShowResolved(e.target.checked)}
+                />
+                Show resolved
+              </label>
+            </div>
+
+            {visibleComments.length === 0 ? (
+              <div className="csc-rr-empty">
+                Select text on the resume to add a highlight, rubric tag, or
+                inline rewrite suggestion.
+              </div>
+            ) : (
+              visibleComments.map((comment, idx) => {
+                const rewriteStatus = getRewriteStatus(reviewState, comment.id);
+                const commentAudio = (audioNotes || []).filter(
+                  (a) => a.commentId === comment.id,
+                );
+                return (
+                  <article
+                    key={comment.id}
+                    ref={(node) => {
+                      if (node) cardRefs.current.set(comment.id, node);
+                      else cardRefs.current.delete(comment.id);
+                    }}
+                    className={`csc-rr-card ${activeCommentId === comment.id ? "is-active" : ""} ${comment.resolved ? "is-resolved" : ""}`}
+                    onClick={() => onSelectComment(comment.id)}
+                  >
+                    <div className="csc-rr-card-head">
+                      <span>
+                        <strong style={{ color: "var(--rr-text)" }}>
+                          #{idx + 1}
+                        </strong>{" "}
+                        · p.{comment.pageNumber || 1} ·{" "}
+                        {comment.authorName || "Reviewer"}
+                      </span>
+                      <div className="flex items-center gap-1">
+                        {canEdit && (
+                          <button
+                            type="button"
+                            className="csc-rr-btn"
+                            style={{ height: 24, fontSize: "0.7rem", padding: "0 0.45rem" }}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onToggleResolved(comment.id);
+                            }}
+                          >
+                            <FontAwesomeIcon icon={faCheck} />
+                            {comment.resolved ? "Reopen" : "Resolve"}
+                          </button>
+                        )}
+                        {canEdit && (
+                          <button
+                            type="button"
+                            className="csc-rr-btn is-icon is-danger"
+                            style={{ width: 24, height: 24 }}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onDeleteComment(comment.id);
+                            }}
+                            aria-label="Delete comment"
+                          >
+                            <FontAwesomeIcon icon={faTrashCan} />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {comment.anchor?.quote?.exact && (
+                      <blockquote className="csc-rr-selection-quote">
+                        “{comment.anchor.quote.exact}”
+                      </blockquote>
+                    )}
+
+                    {comment.body && (
+                      <p className="m-0 text-sm leading-snug">{comment.body}</p>
+                    )}
+
+                    {comment.rewrite && (
+                      <div className="csc-rr-diff">
+                        <div className="csc-rr-diff-old">
+                          − {comment.rewrite.original}
+                        </div>
+                        <div className="csc-rr-diff-new">
+                          + {comment.rewrite.suggested}
+                        </div>
+                        <div className="flex items-center justify-between gap-2 pt-1">
+                          <span
+                            className="text-xs font-semibold"
+                            style={{ color: "var(--rr-muted)" }}
+                          >
+                            Status: {rewriteStatus}
+                          </span>
+                          {canEdit && (
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                className={`csc-rr-btn ${rewriteStatus === "accepted" ? "is-active" : ""}`}
+                                style={{ height: 24, fontSize: "0.7rem", padding: "0 0.45rem" }}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  if (rewriteStatus === "accepted") {
+                                    onResetRewrite(comment.id);
+                                  } else {
+                                    onAcceptRewrite(comment.id);
+                                  }
+                                }}
+                              >
+                                <FontAwesomeIcon icon={faCheck} />
+                                Accept
+                              </button>
+                              <button
+                                type="button"
+                                className={`csc-rr-btn is-danger ${rewriteStatus === "rejected" ? "is-active" : ""}`}
+                                style={{ height: 24, fontSize: "0.7rem", padding: "0 0.45rem" }}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  if (rewriteStatus === "rejected") {
+                                    onResetRewrite(comment.id);
+                                  } else {
+                                    onRejectRewrite(comment.id);
+                                  }
+                                }}
+                              >
+                                <FontAwesomeIcon icon={faXmark} />
+                                Reject
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="csc-rr-tags">
+                      {(editingTagsId === comment.id
+                        ? RUBRIC_TAGS
+                        : (comment.tags || [])
+                      ).map((tag) => {
+                        const selected = (comment.tags || []).includes(tag);
+                        const meta = RUBRIC_TAG_META[tag];
+                        return (
+                          <button
+                            key={tag}
+                            type="button"
+                            disabled={!canEdit}
+                            className={`csc-rr-tag ${selected ? "is-selected" : ""}`}
+                            style={
+                              selected && meta?.color
+                                ? { borderColor: meta.color }
+                                : undefined
+                            }
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (!canEdit) return;
+                              const current = comment.tags || [];
+                              const next = current.includes(tag)
+                                ? current.filter((t) => t !== tag)
+                                : [...current, tag];
+                              onUpdateComment(comment.id, { tags: next });
+                            }}
+                          >
+                            {tag}
+                          </button>
+                        );
+                      })}
+                      {canEdit && (
+                        <button
+                          type="button"
+                          className="csc-rr-tag"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setEditingTagsId((cur) =>
+                              cur === comment.id ? null : comment.id,
+                            );
+                          }}
+                        >
+                          {editingTagsId === comment.id ? "Done" : "+ Tag"}
+                        </button>
+                      )}
+                    </div>
+
+                    {canEdit && (
+                      <label
+                        className="flex cursor-pointer items-center gap-1.5 text-xs"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={Boolean(comment.isActionItem)}
+                          onChange={(e) =>
+                            onUpdateComment(comment.id, {
+                              isActionItem: e.target.checked,
+                            })
+                          }
+                        />
+                        Include in action-item checklist
+                      </label>
+                    )}
+
+                    {commentAudio.map((note) => (
+                      <div key={note.id} onClick={(e) => e.stopPropagation()}>
+                        <VoiceNotePlayer audioNote={note} />
+                      </div>
+                    ))}
+
+                    {canEdit && !isSharedMode && candidateUserId && (
+                      <div onClick={(e) => e.stopPropagation()}>
+                        <VoiceNoteRecorder
+                          candidateUserId={candidateUserId}
+                          commentId={comment.id}
+                          request={request}
+                          userID={userID}
+                          disabled={!canEdit}
+                          onUploaded={onAudioUploaded}
+                        />
+                      </div>
+                    )}
+                  </article>
+                );
+              })
+            )}
+          </>
+        )}
+
+        {activeTab === "xray" && (
+          <AtsXrayPanel
+            xrayMode={xrayMode}
+            onToggleXrayMode={onToggleXrayMode}
+            analysis={xrayAnalysis}
+          />
+        )}
+
+        {activeTab === "history" && (
+          <div className="flex flex-col gap-2.5">
+            {(!revisions || revisions.length === 0) ? (
+              <div className="csc-rr-empty">
+                No saved snapshots yet. Edits auto-save automatically.
+              </div>
+            ) : (
+              revisions.map((rev) => (
+                <div key={rev.id} className="csc-rr-card">
+                  <div className="csc-rr-card-head">
+                    <strong style={{ color: "var(--rr-text)" }}>
+                      v{rev.version} · {rev.editorName || "Reviewer"}
+                    </strong>
+                    <span>
+                      {rev.createdAt
+                        ? new Date(rev.createdAt).toLocaleString()
+                        : ""}
+                    </span>
+                  </div>
+                  {rev.summary && (
+                    <p className="m-0 text-xs" style={{ color: "var(--rr-muted)" }}>
+                      {rev.summary}
+                    </p>
+                  )}
+                  {canEdit && !isSharedMode && (
+                    <div className="flex justify-end">
+                      <button
+                        type="button"
+                        className="csc-rr-btn"
+                        style={{ height: 28, fontSize: "0.75rem" }}
+                        disabled={restoringRevisionId === rev.id}
+                        onClick={() => onRestoreRevision(rev.id)}
+                      >
+                        <FontAwesomeIcon icon={faClockRotateLeft} />
+                        {restoringRevisionId === rev.id
+                          ? "Restoring…"
+                          : "Restore snapshot"}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ))
+            )}
+          </div>
+        )}
+      </div>
+    </aside>
+  );
+}

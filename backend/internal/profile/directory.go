@@ -35,6 +35,7 @@ type DirectoryMember struct {
 	GraduationYear *int     `json:"graduationYear"`
 	Majors         []string `json:"majors"`
 	HasAvatar      bool     `json:"hasAvatar"`
+	HasResume      bool     `json:"hasResume"`
 	IsAlumni       bool     `json:"isAlumni"`
 	CurrentCompany *string  `json:"currentCompany"`
 	JobTitle       *string  `json:"jobTitle"`
@@ -112,6 +113,7 @@ func (s Store) Directory(ctx context.Context, search DirectorySearch) (Directory
 	}
 	rows, err := s.DB.Query(ctx, `select p.auth_user_id::text, `+DisplayNameSQL+`,
 		p.graduation_year, p.majors, p.details_shared and p.avatar_asset_id is not null,
+		p.resume_asset_id is not null,
 		exists(select 1 from csc.user_roles r where r.auth_user_id = p.auth_user_id and r.role = 'alumni')
 		and p.graduation_year <= extract(year from statement_timestamp() at time zone 'America/New_York')::integer,
 		case when p.details_shared then p.current_company end,
@@ -126,7 +128,7 @@ func (s Store) Directory(ctx context.Context, search DirectorySearch) (Directory
 	for rows.Next() {
 		var member DirectoryMember
 		if err := rows.Scan(&member.ID, &member.Name, &member.GraduationYear,
-			&member.Majors, &member.HasAvatar, &member.IsAlumni, &member.CurrentCompany, &member.JobTitle); err != nil {
+			&member.Majors, &member.HasAvatar, &member.HasResume, &member.IsAlumni, &member.CurrentCompany, &member.JobTitle); err != nil {
 			return DirectoryPage{}, err
 		}
 		result.Members = append(result.Members, member)
@@ -139,6 +141,7 @@ func (s Store) PublicMember(ctx context.Context, memberID string, staff bool) (P
 	var result PublicMember
 	err := s.DB.QueryRow(ctx, `select p.auth_user_id::text, `+DisplayNameSQL+`,
 		p.graduation_year, p.majors, p.details_shared and p.avatar_asset_id is not null,
+		p.resume_asset_id is not null,
 		exists(select 1 from csc.user_roles r where r.auth_user_id = p.auth_user_id and r.role = 'alumni')
 		and p.graduation_year <= extract(year from statement_timestamp() at time zone 'America/New_York')::integer,
 		case when p.details_shared then p.current_company end,
@@ -160,7 +163,7 @@ func (s Store) PublicMember(ctx context.Context, memberID string, staff bool) (P
 		where p.auth_user_id = $1::uuid and `+activeMemberSQL+`
 		and ($2 or (`+completeMemberSQL+`))`, memberID, staff).
 		Scan(&result.ID, &result.Name, &result.GraduationYear, &result.Majors,
-			&result.HasAvatar, &result.IsAlumni, &result.CurrentCompany, &result.JobTitle,
+			&result.HasAvatar, &result.HasResume, &result.IsAlumni, &result.CurrentCompany, &result.JobTitle,
 			&result.GitHubUsername, &result.LeetCodeUsername, &result.LinkedInUsername,
 			&result.Location, &result.Bio, &result.PersonalWebsite, &result.ContactEmail,
 			&result.OffersCoffee, &result.OffersMentorship, &result.OffersReferrals, &result.OffersResumeReview,
@@ -203,6 +206,28 @@ func (s Store) MemberAvatar(ctx context.Context, memberID string, staff bool) (A
 		join csc.profile_assets a on a.id = p.avatar_asset_id and a.auth_user_id = p.auth_user_id
 		where p.auth_user_id = $1::uuid and `+activeMemberSQL+`
 		and p.details_shared and ($2 or (`+completeMemberSQL+`))`, memberID, staff).
+		Scan(&asset.MediaType, &asset.Bytes, &asset.UpdatedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Asset{}, ErrMemberNotFound
+	}
+	return asset, err
+}
+
+// MemberResume returns a member's uploaded PDF resume if the viewer is the owner,
+// staff, the member has shared profile details, or an active resume review exists.
+func (s Store) MemberResume(ctx context.Context, memberID, viewerID string, staff bool) (Asset, error) {
+	var asset Asset
+	err := s.DB.QueryRow(ctx, `select a.media_type, a.bytes, a.updated_at
+		from csc.profiles p join auth.users u on u.id = p.auth_user_id
+		join csc.profile_assets a on a.id = p.resume_asset_id and a.auth_user_id = p.auth_user_id
+		where p.auth_user_id = $1::uuid and `+activeMemberSQL+`
+		and (
+			p.auth_user_id = $2::uuid
+			or $3
+			or p.details_shared
+			or exists(select 1 from csc.resume_reviews rr where rr.candidate_user_id = p.auth_user_id)
+		)
+		and ($3 or p.auth_user_id = $2::uuid or (`+completeMemberSQL+`))`, memberID, viewerID, staff).
 		Scan(&asset.MediaType, &asset.Bytes, &asset.UpdatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Asset{}, ErrMemberNotFound

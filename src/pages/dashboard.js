@@ -14,9 +14,14 @@ import PointsProfile from "../components/points/PointsProfile";
 import MemberDirectory from "../components/member/MemberDirectory";
 import MemberProfile from "../components/member/MemberProfile";
 import Foundry from "../components/member/Foundry";
+import ResumeReviewModal from "../components/resume-review/ResumeReviewModal";
 
 export default function Dashboard({ location }) {
   const auth = useAuth();
+  const sharedReviewToken =
+    /^\/dashboard\/resume-review\/([A-Za-z0-9_-]+)\/?$/.exec(
+      location.pathname,
+    )?.[1];
   useEffect(() => {
     void auth.revalidate();
     const recheck = () => {
@@ -33,13 +38,19 @@ export default function Dashboard({ location }) {
     };
   }, [location.pathname, auth.revalidate]);
   useEffect(() => {
-    if (auth.status === "signedOut") {
+    if (auth.status === "signedOut" && !sharedReviewToken) {
       void navigate(
         loginURL(location.pathname + location.search + location.hash),
         { replace: true },
       );
     }
-  }, [auth.status, location.pathname, location.search, location.hash]);
+  }, [
+    auth.status,
+    sharedReviewToken,
+    location.pathname,
+    location.search,
+    location.hash,
+  ]);
 
   const authenticated = auth.status === "authenticated";
   const account = /^\/dashboard\/account\/?$/.test(location.pathname);
@@ -100,6 +111,14 @@ export default function Dashboard({ location }) {
             />
           ) : /^\/dashboard\/members\/?$/.test(location.pathname) ? (
             <MemberDirectory key={auth.identity.id} identity={auth.identity} />
+          ) : sharedReviewToken ? (
+            <ResumeReviewModal
+              open
+              shareToken={sharedReviewToken}
+              identity={auth.identity}
+              onClose={() => void navigate("/dashboard/foundry")}
+              defaultTheme="dark"
+            />
           ) : /^\/dashboard\/foundry\/?$/.test(location.pathname) ? (
             <Foundry key={auth.identity.id} identity={auth.identity} />
           ) : /^\/dashboard\/points\/submissions\/?$/.test(
@@ -123,6 +142,14 @@ export default function Dashboard({ location }) {
             />
           )}
         </>
+      ) : sharedReviewToken ? (
+        <ResumeReviewModal
+          open
+          shareToken={sharedReviewToken}
+          identity={null}
+          onClose={() => void navigate("/")}
+          defaultTheme="dark"
+        />
       ) : auth.status === "signedOut" ? (
         <p role="status">Taking you to sign-in…</p>
       ) : (
