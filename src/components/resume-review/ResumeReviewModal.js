@@ -12,9 +12,9 @@ import {
   faCommentMedical,
   faLock,
   faMoon,
+  faPen,
   faSun,
   faTrashCan,
-  faWandMagicSparkles,
   faXmark,
 } from "@fortawesome/free-solid-svg-icons";
 import { getAuthClient } from "../../lib/auth/client";
@@ -1038,8 +1038,12 @@ function ResumeReviewDialog({
                       className={`csc-rr-btn ${showRewriteBox ? "is-active" : ""}`}
                       onClick={() => setShowRewriteBox((v) => !v)}
                     >
-                      <FontAwesomeIcon icon={faWandMagicSparkles} />
-                      {showRewriteBox ? "Hide Rewrite" : "Suggest Rewrite"}
+                      <FontAwesomeIcon icon={faPen} />
+                      {showRewriteBox
+                        ? "Hide edit"
+                        : pendingAnchor.quote?.exact
+                          ? "Autofill with highlighted"
+                          : "Propose edit"}
                     </button>
                     <div className="flex items-center gap-2">
                       <button
