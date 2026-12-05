@@ -12,4 +12,11 @@ func TestParseDirectorySearch(t *testing.T) {
 			t.Fatalf("accepted invalid search %+v", input)
 		}
 	}
+	withResume, err := ParseDirectorySearchFilters("Ada", "", "", "1", "1")
+	if err != nil || !withResume.HasResume {
+		t.Fatalf("unexpected parsed hasResume search: %+v %v", withResume, err)
+	}
+	if _, err := ParseDirectorySearchFilters("Ada", "", "", "true", "1"); err != ErrInvalidSearch {
+		t.Fatalf("accepted invalid hasResume filter")
+	}
 }

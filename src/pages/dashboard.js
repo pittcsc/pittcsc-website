@@ -112,6 +112,12 @@ export default function Dashboard({ location }) {
             />
           ) : /^\/dashboard\/members\/?$/.test(location.pathname) ? (
             <MemberDirectory key={auth.identity.id} identity={auth.identity} />
+          ) : /^\/dashboard\/resume-reviews\/?$/.test(location.pathname) ? (
+            <MemberDirectory
+              key={`${auth.identity.id}:resumes`}
+              identity={auth.identity}
+              resumeMode
+            />
           ) : sharedReviewToken ? (
             <ResumeReviewModal
               open
@@ -165,9 +171,11 @@ export const Head = ({ location }) => (
     <title>
       {/^\/dashboard\/?$/.test(location.pathname)
         ? "Upcoming Events | PittCSC"
-        : /^\/dashboard\/resume-review\//.test(location.pathname)
-          ? "Resume Review | PittCSC"
-          : "Your account | PittCSC"}
+        : /^\/dashboard\/resume-reviews\/?$/.test(location.pathname)
+          ? "Resume Reviews | PittCSC"
+          : /^\/dashboard\/resume-review\//.test(location.pathname)
+            ? "Resume Review | PittCSC"
+            : "Your account | PittCSC"}
     </title>
     <meta name="robots" content="noindex" />
   </>

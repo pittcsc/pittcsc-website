@@ -49,7 +49,7 @@ func registerDirectoryRoutes(mux *http.ServeMux, authentication authenticator, p
 	}
 	mux.HandleFunc("GET /members", member(func(w http.ResponseWriter, r *http.Request, _ bool) {
 		params := r.URL.Query()
-		search, err := profile.ParseDirectorySearch(params.Get("q"), params.Get("company"), params.Get("alumni"), params.Get("page"))
+		search, err := profile.ParseDirectorySearchFilters(params.Get("q"), params.Get("company"), params.Get("alumni"), params.Get("hasResume"), params.Get("page"))
 		if err != nil {
 			writeDirectoryError(w, err)
 			return

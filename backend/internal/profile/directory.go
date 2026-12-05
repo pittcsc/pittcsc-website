@@ -68,13 +68,18 @@ type DirectoryPage struct {
 }
 
 type DirectorySearch struct {
-	Name    string
-	Company string
-	Alumni  bool
-	Page    int
+	Name      string
+	Company   string
+	Alumni    bool
+	HasResume bool
+	Page      int
 }
 
 func ParseDirectorySearch(query, company, alumni, rawPage string) (DirectorySearch, error) {
+	return ParseDirectorySearchFilters(query, company, alumni, "", rawPage)
+}
+
+func ParseDirectorySearchFilters(query, company, alumni, hasResume, rawPage string) (DirectorySearch, error) {
 	unsafe := func(value string) bool {
 		return !utf8.ValidString(value) || strings.ContainsFunc(value, func(character rune) bool {
 			return unicode.IsControl(character) && character != '\t'
@@ -83,9 +88,15 @@ func ParseDirectorySearch(query, company, alumni, rawPage string) (DirectorySear
 	if unsafe(query) || unsafe(company) {
 		return DirectorySearch{}, ErrInvalidSearch
 	}
-	search := DirectorySearch{Name: strings.Join(strings.Fields(query), " "), Company: strings.Join(strings.Fields(company), " "), Alumni: alumni == "1", Page: 1}
+	search := DirectorySearch{
+		Name:      strings.Join(strings.Fields(query), " "),
+		Company:   strings.Join(strings.Fields(company), " "),
+		Alumni:    alumni == "1",
+		HasResume: hasResume == "1",
+		Page:      1,
+	}
 	if utf8.RuneCountInString(search.Name) > 100 || utf8.RuneCountInString(search.Company) > 160 ||
-		(alumni != "" && alumni != "1") {
+		(alumni != "" && alumni != "1") || (hasResume != "" && hasResume != "1") {
 		return DirectorySearch{}, ErrInvalidSearch
 	}
 	if rawPage != "" {
@@ -106,9 +117,10 @@ func (s Store) Directory(ctx context.Context, search DirectorySearch) (Directory
 		and ($2 = '' or (p.details_shared and strpos(lower(coalesce(p.current_company, '')), lower($2)) > 0))
 		and (not $3 or exists(select 1 from csc.user_roles r
 			where r.auth_user_id = p.auth_user_id and r.role = 'alumni')
-			and p.graduation_year <= extract(year from statement_timestamp() at time zone 'America/New_York')::integer)`
+			and p.graduation_year <= extract(year from statement_timestamp() at time zone 'America/New_York')::integer)
+		and (not $4 or (p.details_shared and p.resume_asset_id is not null))`
 	if err := s.DB.QueryRow(ctx, `select count(*) from csc.profiles p join auth.users u
-		on u.id = p.auth_user_id where `+where, search.Name, search.Company, search.Alumni).Scan(&result.Total); err != nil {
+		on u.id = p.auth_user_id where `+where, search.Name, search.Company, search.Alumni, search.HasResume).Scan(&result.Total); err != nil {
 		return DirectoryPage{}, err
 	}
 	rows, err := s.DB.Query(ctx, `select p.auth_user_id::text, `+DisplayNameSQL+`,
@@ -120,7 +132,7 @@ func (s Store) Directory(ctx context.Context, search DirectorySearch) (Directory
 		case when p.details_shared then p.job_title end
 		from csc.profiles p join auth.users u on u.id = p.auth_user_id
 		where `+where+` order by lower(`+DisplayNameSQL+`), p.auth_user_id
-		limit $4 offset $5`, search.Name, search.Company, search.Alumni, DirectoryPageSize, (search.Page-1)*DirectoryPageSize)
+		limit $5 offset $6`, search.Name, search.Company, search.Alumni, search.HasResume, DirectoryPageSize, (search.Page-1)*DirectoryPageSize)
 	if err != nil {
 		return DirectoryPage{}, err
 	}

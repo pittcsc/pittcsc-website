@@ -1,13 +1,17 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "gatsby";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faFilePdf } from "@fortawesome/free-regular-svg-icons";
 import { getAuthClient } from "../../lib/auth/client";
 import { createAccountClient } from "../../lib/account/client.mjs";
 import MemberLink from "./MemberLink";
 import MemberAvatar from "./MemberAvatar";
+import ResumeReviewModal from "../resume-review/ResumeReviewModal";
 import "../../styles/directory.scss";
 
 const normalize = (value) => value.trim().replace(/\s+/g, " ");
 
-export default function MemberDirectory({ identity }) {
+export default function MemberDirectory({ identity, resumeMode = false }) {
   const request = useMemo(
     () =>
       createAccountClient({
@@ -22,6 +26,9 @@ export default function MemberDirectory({ identity }) {
   const [company, setCompany] = useState("");
   const [alumniInput, setAlumniInput] = useState(false);
   const [alumni, setAlumni] = useState(false);
+  const [hasResumeInput, setHasResumeInput] = useState(resumeMode);
+  const [hasResume, setHasResume] = useState(resumeMode);
+  const [reviewTarget, setReviewTarget] = useState(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const filtersRef = useRef(null);
   const filterButtonRef = useRef(null);
@@ -30,7 +37,8 @@ export default function MemberDirectory({ identity }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
-  const activeFilterCount = Number(Boolean(company)) + Number(alumni);
+  const activeFilterCount =
+    Number(Boolean(company)) + Number(alumni) + Number(!resumeMode && hasResume);
 
   useEffect(() => {
     const refresh = () => setRetry((value) => value + 1);
@@ -66,6 +74,7 @@ export default function MemberDirectory({ identity }) {
     if (query) params.set("q", query);
     if (company) params.set("company", company);
     if (alumni) params.set("alumni", "1");
+    if (hasResume) params.set("hasResume", "1");
     request(`/members?${params}`, {
       userID: identity.id,
       signal: controller.signal,
@@ -80,7 +89,7 @@ export default function MemberDirectory({ identity }) {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [identity.id, request, query, company, alumni, page, retry]);
+  }, [identity.id, request, query, company, alumni, hasResume, page, retry]);
 
   useEffect(() => {
     const next = normalize(input);
@@ -98,6 +107,7 @@ export default function MemberDirectory({ identity }) {
     setQuery(normalize(input));
     setCompany(normalize(companyInput));
     setAlumni(alumniInput);
+    setHasResume(hasResumeInput);
     setFiltersOpen(false);
   }
 
@@ -106,14 +116,44 @@ export default function MemberDirectory({ identity }) {
     setCompany("");
     setAlumniInput(false);
     setAlumni(false);
+    setHasResumeInput(resumeMode);
+    setHasResume(resumeMode);
     setPage(1);
     setFiltersOpen(false);
   }
 
   return (
     <section className="csc-member-directory">
-      <h1>Members</h1>
-      <p>Find CSC members by name, current company, or alumni status.</p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1>{resumeMode ? "Resume Reviews" : "Members"}</h1>
+          <p>
+            {resumeMode
+              ? "Browse members who shared a resume and leave highlights, comments, or rewrite suggestions."
+              : "Find CSC members by name, current company, or alumni status."}
+          </p>
+        </div>
+        {resumeMode && (
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              className="csc-profile-edit"
+              onClick={() =>
+                setReviewTarget({
+                  id: identity.id,
+                  name: identity.name || "Your resume",
+                })
+              }
+            >
+              <FontAwesomeIcon icon={faFilePdf} />
+              Your resume
+            </button>
+            <Link className="csc-profile-edit" to="/dashboard/account">
+              Upload / share resume
+            </Link>
+          </div>
+        )}
+      </div>
       <form role="search" onSubmit={search} className="csc-directory-search">
         <div className="csc-directory-search-row">
           <div className="csc-directory-name-field">
@@ -151,6 +191,17 @@ export default function MemberDirectory({ identity }) {
                   <span className="csc-directory-checkbox" aria-hidden="true" />
                   Alumni only
                 </label>
+                {!resumeMode && (
+                  <label className="csc-directory-alumni-filter">
+                    <input
+                      type="checkbox"
+                      checked={hasResumeInput}
+                      onChange={(event) => setHasResumeInput(event.target.checked)}
+                    />
+                    <span className="csc-directory-checkbox" aria-hidden="true" />
+                    Has resume
+                  </label>
+                )}
                 <label htmlFor="company-search">Current company</label>
                 <input
                   id="company-search"
@@ -196,11 +247,15 @@ export default function MemberDirectory({ identity }) {
                   }`}
             </p>
             {result.members.length === 0 ? (
-              <p>No members found.</p>
+              <p>
+                {resumeMode
+                  ? "No shared resumes found yet. Members can upload a resume and enable profile sharing in My Account."
+                  : "No members found."}
+              </p>
             ) : (
               <ul className="csc-directory-list" aria-busy={loading}>
                 {result.members.map((member) => (
-                  <li key={member.id}>
+                  <li key={member.id} className={resumeMode ? "csc-directory-resume-row" : undefined}>
                     <MemberLink id={member.id} className="csc-directory-member">
                       <MemberAvatar
                         member={member}
@@ -218,11 +273,30 @@ export default function MemberDirectory({ identity }) {
                         {(member.jobTitle || member.currentCompany) && (
                           <small>{[member.jobTitle, member.currentCompany].filter(Boolean).join(" · ")}</small>
                         )}
-                        {member.isAlumni && (
-                          <small className="csc-directory-badge">Alumni</small>
+                        {(member.isAlumni || (!resumeMode && member.hasResume)) && (
+                          <small className="flex flex-wrap gap-1.5">
+                            {member.isAlumni && (
+                              <span className="csc-directory-badge">Alumni</span>
+                            )}
+                            {!resumeMode && member.hasResume && (
+                              <span className="csc-directory-badge">Resume</span>
+                            )}
+                          </small>
                         )}
                       </span>
                     </MemberLink>
+                    {resumeMode && member.hasResume && (
+                      <button
+                        type="button"
+                        className="csc-profile-edit"
+                        onClick={() =>
+                          setReviewTarget({ id: member.id, name: member.name })
+                        }
+                      >
+                        <FontAwesomeIcon icon={faFilePdf} />
+                        Review Resume
+                      </button>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -250,6 +324,16 @@ export default function MemberDirectory({ identity }) {
             )}
           </>
         )
+      )}
+      {reviewTarget && (
+        <ResumeReviewModal
+          open
+          onClose={() => setReviewTarget(null)}
+          memberId={reviewTarget.id}
+          memberName={reviewTarget.name}
+          identity={identity}
+          defaultTheme="light"
+        />
       )}
     </section>
   );
