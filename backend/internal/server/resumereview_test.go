@@ -17,6 +17,7 @@ import (
 const (
 	fixtureRevisionID = "22222222-2222-4222-8222-222222222222"
 	fixtureAudioID    = "33333333-3333-4333-8333-333333333333"
+	fixtureArchiveID  = "44444444-4444-4444-8444-444444444444"
 )
 
 type resumeDirectoryStub struct {
@@ -325,5 +326,55 @@ func TestResumeReviewSharingAndAudio(t *testing.T) {
 	w = reviewRequest(profiles, reviews, http.MethodPost, "/members/"+fixtureMemberID+"/resume-review/audio?commentId=c1", make([]byte, resumereview.MaxAudioBytes+1), "audio/webm", "valid")
 	if w.Code != 413 {
 		t.Fatalf("expected 413 for >5MB audio, got %d", w.Code)
+	}
+}
+
+func (s *resumeReviewStub) GetArchive(_ context.Context, candidateID, archiveID string) (resumereview.ArchiveDetail, error) {
+	if candidateID != s.review.CandidateUserID || archiveID != fixtureArchiveID {
+		return resumereview.ArchiveDetail{}, resumereview.ErrNotFound
+	}
+	return resumereview.ArchiveDetail{
+		ID:              fixtureArchiveID,
+		ReviewID:        s.review.ID,
+		CandidateUserID: candidateID,
+		Version:         2,
+		Annotations:     json.RawMessage(`{"comments":[{"id":"old1","body":"Quantify latency"}]}`),
+		ArchivedAt:      time.Now().UTC(),
+	}, nil
+}
+
+func (s *resumeReviewStub) GetArchivePDF(_ context.Context, candidateID, archiveID string) ([]byte, error) {
+	if candidateID != s.review.CandidateUserID || archiveID != fixtureArchiveID {
+		return nil, resumereview.ErrNotFound
+	}
+	return s.pdfBytes, nil
+}
+
+func TestResumeReviewArchives(t *testing.T) {
+	profiles := &profilesStub{}
+	reviews := newResumeReviewStub()
+
+	// Unauthenticated request rejected
+	w := reviewRequest(profiles, reviews, http.MethodGet, "/members/"+fixtureMemberID+"/resume-review/archives/"+fixtureArchiveID, nil, "", "")
+	if w.Code != 401 {
+		t.Fatalf("expected 401 for unauthenticated archive GET, got %d", w.Code)
+	}
+
+	// Invalid archive ID returns 404
+	w = reviewRequest(profiles, reviews, http.MethodGet, "/members/"+fixtureMemberID+"/resume-review/archives/not-a-uuid", nil, "", "valid")
+	if w.Code != 404 {
+		t.Fatalf("expected 404 for invalid archive ID, got %d", w.Code)
+	}
+
+	// Valid archive detail
+	w = reviewRequest(profiles, reviews, http.MethodGet, "/members/"+fixtureMemberID+"/resume-review/archives/"+fixtureArchiveID, nil, "", "valid")
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"Quantify latency"`) {
+		t.Fatalf("archive detail failed: %d %s", w.Code, w.Body.String())
+	}
+
+	// Valid archive PDF
+	w = reviewRequest(profiles, reviews, http.MethodGet, "/members/"+fixtureMemberID+"/resume-review/archives/"+fixtureArchiveID+"/pdf", nil, "", "valid")
+	if w.Code != 200 || w.Header().Get("Content-Type") != "application/pdf" {
+		t.Fatalf("archive PDF failed: %d %s", w.Code, w.Header().Get("Content-Type"))
 	}
 }

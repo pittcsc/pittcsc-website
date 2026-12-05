@@ -54,6 +54,25 @@ type Review struct {
 	Revisions       []RevisionSummary `json:"revisions"`
 	AudioNotes      []AudioMeta       `json:"audioNotes"`
 	Reviews         []ReviewSummary   `json:"reviews"`
+	Archives        []ArchiveSummary  `json:"archives"`
+}
+
+type ArchiveSummary struct {
+	ID           string    `json:"id"`
+	ReviewID     string    `json:"reviewId"`
+	Version      int       `json:"version"`
+	CommentCount int       `json:"commentCount"`
+	StrokeCount  int       `json:"strokeCount"`
+	ArchivedAt   time.Time `json:"archivedAt"`
+}
+
+type ArchiveDetail struct {
+	ID              string          `json:"id"`
+	ReviewID        string          `json:"reviewId"`
+	CandidateUserID string          `json:"candidateUserId"`
+	Version         int             `json:"version"`
+	Annotations     json.RawMessage `json:"annotationsJson"`
+	ArchivedAt      time.Time       `json:"archivedAt"`
 }
 
 type RevisionSummary struct {

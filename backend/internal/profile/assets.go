@@ -74,58 +74,66 @@ func archiveReviewedResumeTx(ctx context.Context, tx pgx.Tx, authUserID string, 
 		return nil
 	}
 
-	var reviewID string
-	var annotations []byte
-	var version int
-	err = tx.QueryRow(ctx, `
+	type pendingArchive struct {
+		reviewID    string
+		annotations []byte
+		version     int
+	}
+	var toArchive []pendingArchive
+	rows, err := tx.Query(ctx, `
 		select id::text, annotations_json, version
 		from csc.resume_reviews
 		where candidate_user_id = $1::uuid
+		  and (
+			coalesce(jsonb_array_length(annotations_json -> 'comments'), 0) > 0 or
+			coalesce(jsonb_array_length(annotations_json -> 'strokes'), 0) > 0 or
+			coalesce(jsonb_array_length(annotations_json -> 'scanPins'), 0) > 0 or
+			coalesce(jsonb_array_length(annotations_json -> 'scanFlags'), 0) > 0
+		  )
 		for update
-	`, authUserID).Scan(&reviewID, &annotations, &version)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil
-	}
+	`, authUserID)
 	if err != nil {
 		return err
 	}
+	for rows.Next() {
+		var item pendingArchive
+		if err := rows.Scan(&item.reviewID, &item.annotations, &item.version); err != nil {
+			rows.Close()
+			return err
+		}
+		toArchive = append(toArchive, item)
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return err
+	}
+	rows.Close()
 
-	// Only archive if the review actually has feedback (comments, strokes, etc.).
-	var hasContent bool
-	err = tx.QueryRow(ctx, `
-		select (
-			coalesce(jsonb_array_length($1::jsonb -> 'comments'), 0) > 0 or
-			coalesce(jsonb_array_length($1::jsonb -> 'strokes'), 0) > 0 or
-			coalesce(jsonb_array_length($1::jsonb -> 'scanPins'), 0) > 0 or
-			coalesce(jsonb_array_length($1::jsonb -> 'scanFlags'), 0) > 0
-		)
-	`, annotations).Scan(&hasContent)
-	if err != nil {
-		return err
-	}
-	if !hasContent {
+	if len(toArchive) == 0 {
 		return nil
 	}
 
 	oldHash := hex.EncodeToString(oldSum[:])
-	_, err = tx.Exec(ctx, `
-		insert into csc.resume_review_archives
-			(review_id, candidate_user_id, resume_sha256, resume_bytes, annotations_json, version)
-		values ($1::uuid, $2::uuid, $3, $4, $5::jsonb, $6)
-	`, reviewID, authUserID, oldHash, oldBytes, annotations, version)
-	if err != nil {
-		return err
+	for _, item := range toArchive {
+		if _, err := tx.Exec(ctx, `
+			insert into csc.resume_review_archives
+				(review_id, candidate_user_id, resume_sha256, resume_bytes, annotations_json, version)
+			values ($1::uuid, $2::uuid, $3, $4, $5::jsonb, $6)
+		`, item.reviewID, authUserID, oldHash, oldBytes, item.annotations, item.version); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `
+			update csc.resume_reviews
+			set annotations_json = '{}'::jsonb,
+			    version = version + 1,
+			    updated_by = $2::uuid,
+			    updated_at = now()
+			where id = $1::uuid
+		`, item.reviewID, authUserID); err != nil {
+			return err
+		}
 	}
-
-	_, err = tx.Exec(ctx, `
-		update csc.resume_reviews
-		set annotations_json = '{}'::jsonb,
-		    version = version + 1,
-		    updated_by = $2::uuid,
-		    updated_at = now()
-		where id = $1::uuid
-	`, reviewID, authUserID)
-	return err
+	return nil
 }
 
 func (s Store) GetAsset(ctx context.Context, authUserID, kind string) (Asset, error) {

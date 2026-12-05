@@ -276,7 +276,32 @@ func loadDetailsTx(ctx context.Context, tx pgx.Tx, review *Review) error {
 		}
 		review.Reviews = append(review.Reviews, item)
 	}
-	return revListRows.Err()
+	if err := revListRows.Err(); err != nil {
+		return err
+	}
+
+	review.Archives = []ArchiveSummary{}
+	archRows, err := tx.Query(ctx, `select id::text, review_id::text, version,
+		  coalesce(jsonb_array_length(annotations_json -> 'comments'), 0),
+		  coalesce(jsonb_array_length(annotations_json -> 'strokes'), 0),
+		  archived_at
+		from csc.resume_review_archives
+		where candidate_user_id = $1::uuid
+		order by archived_at desc
+		limit 25`, review.CandidateUserID)
+	if err != nil {
+		return err
+	}
+	defer archRows.Close()
+	for archRows.Next() {
+		var arch ArchiveSummary
+		if err := archRows.Scan(&arch.ID, &arch.ReviewID, &arch.Version,
+			&arch.CommentCount, &arch.StrokeCount, &arch.ArchivedAt); err != nil {
+			return err
+		}
+		review.Archives = append(review.Archives, arch)
+	}
+	return archRows.Err()
 }
 
 func (s Store) Save(ctx context.Context, candidateID, editorID, editorName string, input SaveInput) (Review, error) {
@@ -580,4 +605,33 @@ func (s Store) GetAudio(ctx context.Context, audioID string) (AudioBlob, error) 
 		return AudioBlob{}, ErrNotFound
 	}
 	return blob, err
+}
+
+func (s Store) GetArchive(ctx context.Context, candidateID, archiveID string) (ArchiveDetail, error) {
+	var out ArchiveDetail
+	var rawAnnotations []byte
+	err := s.DB.QueryRow(ctx, `select id::text, review_id::text, candidate_user_id::text, version, annotations_json, archived_at
+		from csc.resume_review_archives
+		where id = $1::uuid and candidate_user_id = $2::uuid`, archiveID, candidateID).
+		Scan(&out.ID, &out.ReviewID, &out.CandidateUserID, &out.Version, &rawAnnotations, &out.ArchivedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ArchiveDetail{}, ErrNotFound
+	}
+	if err != nil {
+		return ArchiveDetail{}, err
+	}
+	out.Annotations = json.RawMessage(rawAnnotations)
+	return out, nil
+}
+
+func (s Store) GetArchivePDF(ctx context.Context, candidateID, archiveID string) ([]byte, error) {
+	var pdfBytes []byte
+	err := s.DB.QueryRow(ctx, `select resume_bytes
+		from csc.resume_review_archives
+		where id = $1::uuid and candidate_user_id = $2::uuid`, archiveID, candidateID).
+		Scan(&pdfBytes)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	return pdfBytes, err
 }

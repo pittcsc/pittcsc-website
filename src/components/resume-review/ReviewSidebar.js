@@ -45,6 +45,14 @@ export default function ReviewSidebar({
   revisions,
   onRestoreRevision,
   restoringRevisionId,
+  archives = [],
+  comparingArchive = null,
+  onCompareArchive,
+  onClearCompareArchive,
+  onViewArchivePdf,
+  viewingArchiveId = "",
+  loadingArchiveId = "",
+  currentRawText = "",
   candidateUserId,
   audioNotes,
   onAudioUploaded,
@@ -70,6 +78,10 @@ export default function ReviewSidebar({
   const visibleComments = (reviewState?.comments || []).filter(
     (c) => showResolved || !c.resolved,
   );
+  const normalizedCurrentText = String(currentRawText || "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
 
   const submitGeneralNote = () => {
     if (!draftBody.trim() || !canEdit) return;
@@ -134,6 +146,90 @@ export default function ReviewSidebar({
       <div className="csc-rr-sidebar-scroll">
         {activeTab === "comments" && (
           <>
+            {comparingArchive && (
+              <div
+                className="csc-rr-section"
+                style={{ background: "var(--rr-surface-elevated)" }}
+                aria-label="Previous version comments"
+              >
+                <div className="csc-rr-section-head">
+                  <span>
+                    Previous version comments (v{comparingArchive.version})
+                  </span>
+                  <button
+                    type="button"
+                    className="csc-rr-btn"
+                    style={{ height: 24, fontSize: "0.72rem" }}
+                    onClick={onClearCompareArchive}
+                  >
+                    Close
+                  </button>
+                </div>
+                {!(comparingArchive.annotations?.comments || []).length ? (
+                  <p className="m-0 text-xs" style={{ color: "var(--rr-muted)" }}>
+                    No comments were recorded on that version.
+                  </p>
+                ) : (
+                  <div className="flex flex-col gap-2.5">
+                    {comparingArchive.annotations.comments.map((oldComment, idx) => {
+                      const quote = oldComment.anchor?.quote?.exact || "";
+                      const normQuote = quote.replace(/\s+/g, " ").trim().toLowerCase();
+                      const matchState =
+                        normQuote && normalizedCurrentText
+                          ? normalizedCurrentText.includes(normQuote)
+                            ? "unchanged"
+                            : "changed"
+                          : null;
+                      return (
+                        <div
+                          key={oldComment.id || idx}
+                          className="flex flex-col gap-1 pt-2 text-xs"
+                          style={{ borderTop: "1px solid var(--rr-border)" }}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span style={{ color: "var(--rr-text)", fontWeight: 500 }}>
+                              {oldComment.authorName || "Reviewer"} · p.{oldComment.pageNumber || 1}
+                            </span>
+                            {matchState && (
+                              <span
+                                style={{
+                                  color:
+                                    matchState === "changed"
+                                      ? "var(--rr-success)"
+                                      : "var(--rr-warning)",
+                                }}
+                              >
+                                {matchState === "changed"
+                                  ? "Changed or removed"
+                                  : "Unchanged in current PDF"}
+                              </span>
+                            )}
+                          </div>
+                          {quote && (
+                            <blockquote className="csc-rr-selection-quote">
+                              {quote}
+                            </blockquote>
+                          )}
+                          {oldComment.body && (
+                            <p className="m-0 leading-snug" style={{ color: "var(--rr-text)" }}>
+                              {oldComment.body}
+                            </p>
+                          )}
+                          {oldComment.rewrite?.suggested && (
+                            <div className="csc-rr-diff">
+                              <div className="csc-rr-diff-new">
+                                {oldComment.rewrite.suggested}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
             {canEdit && (
               <form
                 onSubmit={handleAddGeneral}
@@ -429,6 +525,71 @@ export default function ReviewSidebar({
 
         {activeTab === "history" && (
           <div className="flex flex-col">
+            {archives.length > 0 && (
+              <>
+                <div
+                  className="px-4 py-2 text-xs"
+                  style={{
+                    color: "var(--rr-muted)",
+                    borderBottom: "1px solid var(--rr-border)",
+                  }}
+                >
+                  Previous Resume Versions
+                </div>
+                {archives.map((arch) => {
+                  const busy = loadingArchiveId === arch.id;
+                  const isComparing = comparingArchive?.id === arch.id;
+                  const isViewing = viewingArchiveId === arch.id;
+                  return (
+                    <div key={arch.id} className="csc-rr-section">
+                      <div className="csc-rr-section-head">
+                        <span>
+                          Archived v{arch.version} · {arch.commentCount} comments
+                        </span>
+                        <span
+                          className="text-xs"
+                          style={{ color: "var(--rr-muted)", fontWeight: 400 }}
+                        >
+                          {arch.archivedAt
+                            ? new Date(arch.archivedAt).toLocaleDateString()
+                            : ""}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        <button
+                          type="button"
+                          className={`csc-rr-btn is-subtle ${isComparing ? "is-active" : ""}`}
+                          style={{ height: 26, fontSize: "0.75rem" }}
+                          disabled={busy}
+                          onClick={() => onCompareArchive?.(arch.id)}
+                        >
+                          {isComparing ? "Hide comparison" : "Compare comments"}
+                        </button>
+                        <button
+                          type="button"
+                          className={`csc-rr-btn is-subtle ${isViewing ? "is-active" : ""}`}
+                          style={{ height: 26, fontSize: "0.75rem" }}
+                          disabled={busy}
+                          onClick={() => onViewArchivePdf?.(arch.id)}
+                        >
+                          {isViewing ? "Viewing PDF" : "View PDF"}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </>
+            )}
+
+            <div
+              className="px-4 py-2 text-xs"
+              style={{
+                color: "var(--rr-muted)",
+                borderBottom: "1px solid var(--rr-border)",
+              }}
+            >
+              Review Snapshots
+            </div>
             {(!revisions || revisions.length === 0) ? (
               <div className="csc-rr-empty">
                 No saved snapshots yet. Edits save automatically.

@@ -38,6 +38,11 @@ type multiReviewStore interface {
 	CreateAudioForReview(context.Context, string, string, string, string, string, string, int, []byte) (resumereview.AudioMeta, error)
 }
 
+type archiveReviewStore interface {
+	GetArchive(context.Context, string, string) (resumereview.ArchiveDetail, error)
+	GetArchivePDF(context.Context, string, string) ([]byte, error)
+}
+
 func writeResumeReviewError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, resumereview.ErrNotFound):
@@ -145,6 +150,50 @@ func registerResumeReviewRoutes(mux *http.ServeMux, authentication authenticator
 			return
 		}
 		writeJSON(w, review)
+	}))
+
+	mux.HandleFunc("GET /members/{id}/resume-review/archives/{archiveId}", member(5*time.Second, func(w http.ResponseWriter, r *http.Request, _ auth.Identity, _ profile.Record) {
+		candidateID := r.PathValue("id")
+		archiveID := r.PathValue("archiveId")
+		if !memberIDPattern.MatchString(candidateID) || !memberIDPattern.MatchString(archiveID) {
+			writeResumeReviewError(w, resumereview.ErrNotFound)
+			return
+		}
+		archStore, ok := store.(archiveReviewStore)
+		if !ok {
+			writeResumeReviewError(w, auth.ErrUnavailable)
+			return
+		}
+		detail, err := archStore.GetArchive(r.Context(), candidateID, archiveID)
+		if err != nil {
+			writeResumeReviewError(w, err)
+			return
+		}
+		writeJSON(w, detail)
+	}))
+
+	mux.HandleFunc("GET /members/{id}/resume-review/archives/{archiveId}/pdf", member(10*time.Second, func(w http.ResponseWriter, r *http.Request, _ auth.Identity, _ profile.Record) {
+		candidateID := r.PathValue("id")
+		archiveID := r.PathValue("archiveId")
+		if !memberIDPattern.MatchString(candidateID) || !memberIDPattern.MatchString(archiveID) {
+			writeResumeReviewError(w, resumereview.ErrNotFound)
+			return
+		}
+		archStore, ok := store.(archiveReviewStore)
+		if !ok {
+			writeResumeReviewError(w, auth.ErrUnavailable)
+			return
+		}
+		pdfBytes, err := archStore.GetArchivePDF(r.Context(), candidateID, archiveID)
+		if err != nil {
+			writeResumeReviewError(w, err)
+			return
+		}
+		w.Header().Set("Content-Type", "application/pdf")
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write(pdfBytes)
 	}))
 
 	mux.HandleFunc("POST /members/{id}/resume-review/new", member(5*time.Second, func(w http.ResponseWriter, r *http.Request, identity auth.Identity, record profile.Record) {

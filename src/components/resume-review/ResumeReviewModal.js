@@ -157,6 +157,9 @@ function ResumeReviewDialog({
   const [selectedReviewId, setSelectedReviewId] = useState("");
   const [creatingReview, setCreatingReview] = useState(false);
   const [deletingReview, setDeletingReview] = useState(false);
+  const [comparingArchive, setComparingArchive] = useState(null);
+  const [viewingArchivePdf, setViewingArchivePdf] = useState(null);
+  const [loadingArchiveId, setLoadingArchiveId] = useState("");
 
   const [tool, setTool] = useState("select");
   const [color, setColor] = useState("#ef4444");
@@ -674,6 +677,68 @@ function ResumeReviewDialog({
     }
   };
 
+  const handleCompareArchive = async (archiveId) => {
+    if (!archiveId || isSharedMode || !memberId || !identity?.id) return;
+    if (comparingArchive?.id === archiveId) {
+      setComparingArchive(null);
+      return;
+    }
+    setLoadingArchiveId(archiveId);
+    try {
+      const detail = await request(
+        `/members/${memberId}/resume-review/archives/${archiveId}`,
+        { userID: identity.id },
+      );
+      setComparingArchive({
+        ...detail,
+        annotations: normalizeReviewState(detail?.annotationsJson),
+      });
+      setViewingArchivePdf(null);
+      setActiveTab("comments");
+    } catch (err) {
+      setSaveStatus("error");
+      setSaveError(err?.message || "Could not load archived comments.");
+    } finally {
+      setLoadingArchiveId("");
+    }
+  };
+
+  const handleViewArchivePdf = async (archiveId) => {
+    if (!archiveId || isSharedMode || !memberId || !identity?.id) return;
+    if (viewingArchivePdf?.id === archiveId) {
+      setViewingArchivePdf(null);
+      return;
+    }
+    setLoadingArchiveId(archiveId);
+    try {
+      const [detail, blob] = await Promise.all([
+        request(`/members/${memberId}/resume-review/archives/${archiveId}`, {
+          userID: identity.id,
+        }),
+        request(
+          `/members/${memberId}/resume-review/archives/${archiveId}/pdf`,
+          { userID: identity.id, responseType: "blob" },
+        ),
+      ]);
+      const buf = await blob.arrayBuffer();
+      setViewingArchivePdf({
+        ...detail,
+        pdfBytes: new Uint8Array(buf),
+        annotations: normalizeReviewState(detail?.annotationsJson),
+      });
+      setActiveTab("comments");
+    } catch (err) {
+      setSaveStatus("error");
+      setSaveError(err?.message || "Could not load archived PDF.");
+    } finally {
+      setLoadingArchiveId("");
+    }
+  };
+
+  const effectiveCanEdit = canEdit && !viewingArchivePdf;
+  const displayedPdfBytes = viewingArchivePdf?.pdfBytes || pdfBytes;
+  const displayedReviewState = viewingArchivePdf?.annotations || reviewState;
+
   const candidateDisplayName =
     reviewMeta?.candidateName || memberName || "Candidate";
 
@@ -861,14 +926,14 @@ function ResumeReviewDialog({
             </div>
           ) : (
             <PdfCanvasViewer
-              pdfBytes={pdfBytes}
+              pdfBytes={displayedPdfBytes}
               zoomMode={zoomMode}
-              tool={tool}
+              tool={effectiveCanEdit ? tool : "select"}
               color={color}
               strokeWidth={strokeWidth}
-              canEdit={canEdit}
-              comments={reviewState.comments}
-              strokes={reviewState.strokes}
+              canEdit={effectiveCanEdit}
+              comments={displayedReviewState.comments}
+              strokes={displayedReviewState.strokes}
               xrayMode={xrayMode}
               xrayPages={xrayAnalysis?.pages}
               activeCommentId={activeCommentId}
@@ -882,7 +947,26 @@ function ResumeReviewDialog({
               onEffectiveScaleChange={setEffectiveScale}
               onPageItemsExtracted={handlePageItemsExtracted}
             >
-              {pendingAnchor && canEdit && (
+              {viewingArchivePdf && (
+                <div
+                  className="csc-rr-selection-popover"
+                  style={{ top: "0.75rem", bottom: "auto", flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}
+                  role="status"
+                >
+                  <span className="text-xs" style={{ color: "var(--rr-muted)" }}>
+                    Viewing archived resume (v{viewingArchivePdf.version}) · Read-only
+                  </span>
+                  <button
+                    type="button"
+                    className="csc-rr-btn is-subtle"
+                    style={{ height: 26, fontSize: "0.75rem" }}
+                    onClick={() => setViewingArchivePdf(null)}
+                  >
+                    Back to current
+                  </button>
+                </div>
+              )}
+              {pendingAnchor && effectiveCanEdit && (
                 <div
                   className="csc-rr-selection-popover"
                   role="region"
@@ -1000,10 +1084,10 @@ function ResumeReviewDialog({
             onToggleSidebarSide={() =>
               setSidebarSide((s) => (s === "right" ? "left" : "right"))
             }
-            reviewState={reviewState}
+            reviewState={displayedReviewState}
             activeCommentId={activeCommentId}
             onSelectComment={setActiveCommentId}
-            canEdit={canEdit}
+            canEdit={effectiveCanEdit}
             onAddGeneralComment={(input) => {
               const next = addComment(reviewState, {
                 ...input,
@@ -1054,6 +1138,14 @@ function ResumeReviewDialog({
             revisions={reviewMeta?.revisions || []}
             onRestoreRevision={handleRestoreRevision}
             restoringRevisionId={restoringRevisionId}
+            archives={reviewMeta?.archives || []}
+            comparingArchive={comparingArchive}
+            onCompareArchive={handleCompareArchive}
+            onClearCompareArchive={() => setComparingArchive(null)}
+            onViewArchivePdf={handleViewArchivePdf}
+            viewingArchiveId={viewingArchivePdf?.id || ""}
+            loadingArchiveId={loadingArchiveId}
+            currentRawText={xrayAnalysis?.rawText || ""}
             candidateUserId={reviewMeta?.candidateUserId || memberId}
             audioNotes={reviewMeta?.audioNotes || []}
             onAudioUploaded={(meta) =>
