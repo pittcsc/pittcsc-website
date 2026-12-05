@@ -313,9 +313,20 @@ func TestResumeReviewSharingAndAudio(t *testing.T) {
 	if w.Code != 201 || reviews.audioCalls != 1 {
 		t.Fatalf("audio upload failed: %d %s", w.Code, w.Body.String())
 	}
+	// Unauthenticated audio request without share token is denied
 	w = reviewRequest(profiles, reviews, http.MethodGet, "/resume-reviews/audio/"+fixtureAudioID, nil, "", "")
+	if w.Code != 403 {
+		t.Fatalf("expected 403 for unauthenticated audio without token, got %d", w.Code)
+	}
+	// Shared token grants audio playback
+	w = reviewRequest(profiles, reviews, http.MethodGet, "/resume-reviews/audio/"+fixtureAudioID+"?token="+token, nil, "", "")
 	if w.Code != 200 || w.Header().Get("Content-Type") != "audio/webm" || w.Body.String() != "webm-audio" {
-		t.Fatalf("audio stream failed: %d %s", w.Code, w.Body.String())
+		t.Fatalf("audio stream with share token failed: %d %s", w.Code, w.Body.String())
+	}
+	// Authenticated member grants audio playback
+	w = reviewRequest(profiles, reviews, http.MethodGet, "/resume-reviews/audio/"+fixtureAudioID, nil, "", "valid")
+	if w.Code != 200 || w.Body.String() != "webm-audio" {
+		t.Fatalf("authenticated audio stream failed: %d %s", w.Code, w.Body.String())
 	}
 
 	// Reject unsupported audio type and oversized audio
@@ -327,6 +338,19 @@ func TestResumeReviewSharingAndAudio(t *testing.T) {
 	if w.Code != 413 {
 		t.Fatalf("expected 413 for >5MB audio, got %d", w.Code)
 	}
+}
+
+func (s *resumeReviewStub) GetAudioAuthorized(_ context.Context, audioID, shareToken string, authenticated bool) (resumereview.AudioBlob, error) {
+	if !authenticated {
+		if shareToken == "" || s.review.ShareToken == nil || shareToken != *s.review.ShareToken || s.review.SharePermission == "none" {
+			return resumereview.AudioBlob{}, resumereview.ErrForbidden
+		}
+	}
+	blob, ok := s.audio[audioID]
+	if !ok {
+		return resumereview.AudioBlob{}, resumereview.ErrNotFound
+	}
+	return blob, nil
 }
 
 func (s *resumeReviewStub) GetArchive(_ context.Context, candidateID, archiveID string) (resumereview.ArchiveDetail, error) {
@@ -376,5 +400,16 @@ func TestResumeReviewArchives(t *testing.T) {
 	w = reviewRequest(profiles, reviews, http.MethodGet, "/members/"+fixtureMemberID+"/resume-review/archives/"+fixtureArchiveID+"/pdf", nil, "", "valid")
 	if w.Code != 200 || w.Header().Get("Content-Type") != "application/pdf" {
 		t.Fatalf("archive PDF failed: %d %s", w.Code, w.Header().Get("Content-Type"))
+	}
+
+	// OPTIONS preflight on archive routes
+	for _, p := range []string{
+		"/members/" + fixtureMemberID + "/resume-review/archives/" + fixtureArchiveID,
+		"/members/" + fixtureMemberID + "/resume-review/archives/" + fixtureArchiveID + "/pdf",
+	} {
+		w = reviewRequest(profiles, reviews, http.MethodOptions, p, nil, "", "")
+		if w.Code != http.StatusNoContent {
+			t.Fatalf("expected 204 for OPTIONS %s, got %d", p, w.Code)
+		}
 	}
 }

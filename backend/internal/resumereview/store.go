@@ -85,7 +85,7 @@ func (s Store) CreateReview(ctx context.Context, candidateID, creatorID, creator
 	}
 	review.Annotations = json.RawMessage(rawAnnotations)
 
-	if err := loadDetailsTx(ctx, tx, &review); err != nil {
+	if err := loadDetailsTx(ctx, tx, &review, false); err != nil {
 		return Review{}, err
 	}
 	if err := tx.Commit(ctx); err != nil {
@@ -206,13 +206,13 @@ func (s Store) getOrInitReviewTx(ctx context.Context, tx pgx.Tx, candidateID, re
 	}
 	review.Annotations = json.RawMessage(rawAnnotations)
 
-	if err := loadDetailsTx(ctx, tx, &review); err != nil {
+	if err := loadDetailsTx(ctx, tx, &review, false); err != nil {
 		return Review{}, err
 	}
 	return review, nil
 }
 
-func loadDetailsTx(ctx context.Context, tx pgx.Tx, review *Review) error {
+func loadDetailsTx(ctx context.Context, tx pgx.Tx, review *Review, forShared bool) error {
 	review.Revisions = []RevisionSummary{}
 	rows, err := tx.Query(ctx, `select id::text, version, editor_name, summary, created_at
 		from csc.resume_review_revisions
@@ -257,6 +257,10 @@ func loadDetailsTx(ctx context.Context, tx pgx.Tx, review *Review) error {
 	}
 
 	review.Reviews = []ReviewSummary{}
+	review.Archives = []ArchiveSummary{}
+	if forShared {
+		return nil
+	}
 	revListRows, err := tx.Query(ctx, `select id::text, title, created_by_name, version,
 		  coalesce(jsonb_array_length(annotations_json -> 'comments'), 0),
 		  coalesce(jsonb_array_length(annotations_json -> 'strokes'), 0),
@@ -280,7 +284,6 @@ func loadDetailsTx(ctx context.Context, tx pgx.Tx, review *Review) error {
 		return err
 	}
 
-	review.Archives = []ArchiveSummary{}
 	archRows, err := tx.Query(ctx, `select id::text, review_id::text, version,
 		  coalesce(jsonb_array_length(annotations_json -> 'comments'), 0),
 		  coalesce(jsonb_array_length(annotations_json -> 'strokes'), 0),
@@ -344,7 +347,7 @@ func (s Store) SaveReview(ctx context.Context, candidateID, reviewID, editorID, 
 		return Review{}, err
 	}
 
-	if err := loadDetailsTx(ctx, tx, &review); err != nil {
+	if err := loadDetailsTx(ctx, tx, &review, false); err != nil {
 		return Review{}, err
 	}
 	if err := tx.Commit(ctx); err != nil {
@@ -484,7 +487,7 @@ func (s Store) GetByShareToken(ctx context.Context, token string) (Review, error
 	}
 	review.Annotations = json.RawMessage(rawAnnotations)
 
-	if err := loadDetailsTx(ctx, tx, &review); err != nil {
+	if err := loadDetailsTx(ctx, tx, &review, false); err != nil {
 		return Review{}, err
 	}
 	if err := tx.Commit(ctx); err != nil {
@@ -593,6 +596,32 @@ func (s Store) CreateAudioForReview(ctx context.Context, candidateID, reviewID, 
 		return AudioMeta{}, err
 	}
 	return meta, nil
+}
+
+func (s Store) GetAudioAuthorized(ctx context.Context, audioID, shareToken string, authenticated bool) (AudioBlob, error) {
+	if !authenticated {
+		if shareToken == "" {
+			return AudioBlob{}, ErrForbidden
+		}
+		var allowed bool
+		err := s.DB.QueryRow(ctx, `select exists(
+			select 1
+			from csc.resume_review_audio a
+			join csc.resume_reviews r on r.id = a.review_id
+			join csc.profiles p on p.auth_user_id = r.candidate_user_id
+			where a.id = $1::uuid
+			  and r.share_token = $2
+			  and r.share_permission in ('view', 'comment')
+			  and p.account_status = 'active'
+		)`, audioID, shareToken).Scan(&allowed)
+		if err != nil {
+			return AudioBlob{}, err
+		}
+		if !allowed {
+			return AudioBlob{}, ErrForbidden
+		}
+	}
+	return s.GetAudio(ctx, audioID)
 }
 
 func (s Store) GetAudio(ctx context.Context, audioID string) (AudioBlob, error) {

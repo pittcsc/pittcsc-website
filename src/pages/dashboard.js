@@ -56,7 +56,7 @@ export default function Dashboard({ location }) {
   const account = /^\/dashboard\/account\/?$/.test(location.pathname);
 
   useEffect(() => {
-    if (authenticated && !auth.identity.complete && !account) {
+    if (authenticated && !auth.identity.complete && !account && !sharedReviewToken) {
       const returnTo = safeReturnTo(
         location.pathname + location.search + location.hash,
       );
@@ -68,6 +68,7 @@ export default function Dashboard({ location }) {
     authenticated,
     auth.identity?.complete,
     account,
+    sharedReviewToken,
     location.pathname,
     location.search,
     location.hash,
@@ -84,7 +85,7 @@ export default function Dashboard({ location }) {
   // never stuck. The account editor controls when logout is available.
   return (
     <AuthFrame dashboard websiteLink={!authenticated || account}>
-      {authenticated && !auth.identity.complete && !account ? (
+      {authenticated && !auth.identity.complete && !account && !sharedReviewToken ? (
         <p role="status">Taking you to profile setup…</p>
       ) : authenticated ? (
         <>
@@ -164,7 +165,9 @@ export const Head = ({ location }) => (
     <title>
       {/^\/dashboard\/?$/.test(location.pathname)
         ? "Upcoming Events | PittCSC"
-        : "Your account | PittCSC"}
+        : /^\/dashboard\/resume-review\//.test(location.pathname)
+          ? "Resume Review | PittCSC"
+          : "Your account | PittCSC"}
     </title>
     <meta name="robots" content="noindex" />
   </>

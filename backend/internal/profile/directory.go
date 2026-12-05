@@ -113,7 +113,7 @@ func (s Store) Directory(ctx context.Context, search DirectorySearch) (Directory
 	}
 	rows, err := s.DB.Query(ctx, `select p.auth_user_id::text, `+DisplayNameSQL+`,
 		p.graduation_year, p.majors, p.details_shared and p.avatar_asset_id is not null,
-		p.resume_asset_id is not null,
+		p.details_shared and p.resume_asset_id is not null,
 		exists(select 1 from csc.user_roles r where r.auth_user_id = p.auth_user_id and r.role = 'alumni')
 		and p.graduation_year <= extract(year from statement_timestamp() at time zone 'America/New_York')::integer,
 		case when p.details_shared then p.current_company end,
@@ -141,7 +141,7 @@ func (s Store) PublicMember(ctx context.Context, memberID string, staff bool) (P
 	var result PublicMember
 	err := s.DB.QueryRow(ctx, `select p.auth_user_id::text, `+DisplayNameSQL+`,
 		p.graduation_year, p.majors, p.details_shared and p.avatar_asset_id is not null,
-		p.resume_asset_id is not null,
+		($2 or p.details_shared) and p.resume_asset_id is not null,
 		exists(select 1 from csc.user_roles r where r.auth_user_id = p.auth_user_id and r.role = 'alumni')
 		and p.graduation_year <= extract(year from statement_timestamp() at time zone 'America/New_York')::integer,
 		case when p.details_shared then p.current_company end,
@@ -214,7 +214,7 @@ func (s Store) MemberAvatar(ctx context.Context, memberID string, staff bool) (A
 }
 
 // MemberResume returns a member's uploaded PDF resume if the viewer is the owner,
-// staff, the member has shared profile details, or an active resume review exists.
+// staff, the member has shared profile details, or an explicitly shared resume review exists.
 func (s Store) MemberResume(ctx context.Context, memberID, viewerID string, staff bool) (Asset, error) {
 	var asset Asset
 	err := s.DB.QueryRow(ctx, `select a.media_type, a.bytes, a.updated_at
@@ -225,7 +225,11 @@ func (s Store) MemberResume(ctx context.Context, memberID, viewerID string, staf
 			p.auth_user_id = $2::uuid
 			or $3
 			or p.details_shared
-			or exists(select 1 from csc.resume_reviews rr where rr.candidate_user_id = p.auth_user_id)
+			or exists(
+				select 1 from csc.resume_reviews rr
+				where rr.candidate_user_id = p.auth_user_id
+				  and rr.share_permission in ('view', 'comment')
+			)
 		)
 		and ($3 or p.auth_user_id = $2::uuid or (`+completeMemberSQL+`))`, memberID, viewerID, staff).
 		Scan(&asset.MediaType, &asset.Bytes, &asset.UpdatedAt)

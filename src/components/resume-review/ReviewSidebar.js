@@ -54,6 +54,8 @@ export default function ReviewSidebar({
   loadingArchiveId = "",
   currentRawText = "",
   candidateUserId,
+  reviewId = "",
+  shareToken = "",
   audioNotes,
   onAudioUploaded,
   request,
@@ -492,7 +494,7 @@ export default function ReviewSidebar({
 
                     {commentAudio.map((note) => (
                       <div key={note.id} onClick={(e) => e.stopPropagation()}>
-                        <VoiceNotePlayer audioNote={note} />
+                        <VoiceNotePlayer audioNote={note} shareToken={shareToken} />
                       </div>
                     ))}
 
@@ -500,6 +502,7 @@ export default function ReviewSidebar({
                       <div onClick={(e) => e.stopPropagation()}>
                         <VoiceNoteRecorder
                           candidateUserId={candidateUserId}
+                          reviewId={reviewId}
                           commentId={comment.id}
                           request={request}
                           userID={userID}

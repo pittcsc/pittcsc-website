@@ -109,31 +109,42 @@ func archiveReviewedResumeTx(ctx context.Context, tx pgx.Tx, authUserID string, 
 	}
 	rows.Close()
 
-	if len(toArchive) == 0 {
-		return nil
+	if len(toArchive) > 0 {
+		oldHash := hex.EncodeToString(oldSum[:])
+		for _, item := range toArchive {
+			if _, err := tx.Exec(ctx, `
+				insert into csc.resume_review_archives
+					(review_id, candidate_user_id, resume_sha256, resume_bytes, annotations_json, version)
+				values ($1::uuid, $2::uuid, $3, $4, $5::jsonb, $6)
+			`, item.reviewID, authUserID, oldHash, oldBytes, item.annotations, item.version); err != nil {
+				return err
+			}
+			if _, err := tx.Exec(ctx, `
+				update csc.resume_reviews
+				set annotations_json = '{}'::jsonb,
+				    share_token = null,
+				    share_permission = 'none',
+				    version = version + 1,
+				    updated_by = $2::uuid,
+				    updated_at = now()
+				where id = $1::uuid
+			`, item.reviewID, authUserID); err != nil {
+				return err
+			}
+		}
 	}
 
-	oldHash := hex.EncodeToString(oldSum[:])
-	for _, item := range toArchive {
-		if _, err := tx.Exec(ctx, `
-			insert into csc.resume_review_archives
-				(review_id, candidate_user_id, resume_sha256, resume_bytes, annotations_json, version)
-			values ($1::uuid, $2::uuid, $3, $4, $5::jsonb, $6)
-		`, item.reviewID, authUserID, oldHash, oldBytes, item.annotations, item.version); err != nil {
-			return err
-		}
-		if _, err := tx.Exec(ctx, `
-			update csc.resume_reviews
-			set annotations_json = '{}'::jsonb,
-			    version = version + 1,
-			    updated_by = $2::uuid,
-			    updated_at = now()
-			where id = $1::uuid
-		`, item.reviewID, authUserID); err != nil {
-			return err
-		}
-	}
-	return nil
+	// Revoke any active share links from the previous resume so old links
+	// cannot silently grant access to the newly uploaded PDF.
+	_, err = tx.Exec(ctx, `
+		update csc.resume_reviews
+		set share_token = null,
+		    share_permission = 'none',
+		    updated_at = now()
+		where candidate_user_id = $1::uuid
+		  and (share_token is not null or share_permission <> 'none')
+	`, authUserID)
+	return err
 }
 
 func (s Store) GetAsset(ctx context.Context, authUserID, kind string) (Asset, error) {

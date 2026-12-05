@@ -43,6 +43,10 @@ type archiveReviewStore interface {
 	GetArchivePDF(context.Context, string, string) ([]byte, error)
 }
 
+type authorizedAudioStore interface {
+	GetAudioAuthorized(context.Context, string, string, bool) (resumereview.AudioBlob, error)
+}
+
 func writeResumeReviewError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, resumereview.ErrNotFound):
@@ -459,7 +463,21 @@ func registerResumeReviewRoutes(mux *http.ServeMux, authentication authenticator
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
 		defer cancel()
-		blob, err := store.GetAudio(ctx, audioID)
+		editorID, _ := optionalEditor(ctx, r, authentication, profiles)
+		shareToken := r.URL.Query().Get("token")
+		var (
+			blob resumereview.AudioBlob
+			err  error
+		)
+		if authAudio, ok := store.(authorizedAudioStore); ok {
+			blob, err = authAudio.GetAudioAuthorized(ctx, audioID, shareToken, editorID != "")
+		} else {
+			if editorID == "" && shareToken == "" {
+				writeResumeReviewError(w, resumereview.ErrForbidden)
+				return
+			}
+			blob, err = store.GetAudio(ctx, audioID)
+		}
 		if err != nil {
 			writeResumeReviewError(w, err)
 			return
@@ -472,6 +490,8 @@ func registerResumeReviewRoutes(mux *http.ServeMux, authentication authenticator
 	for _, path := range []string{
 		"/members/{id}/resume-review",
 		"/members/{id}/resume-review/new",
+		"/members/{id}/resume-review/archives/{archiveId}",
+		"/members/{id}/resume-review/archives/{archiveId}/pdf",
 		"/members/{id}/resume-review/restore/{revId}",
 		"/members/{id}/resume-review/share",
 		"/members/{id}/resume-review/audio",

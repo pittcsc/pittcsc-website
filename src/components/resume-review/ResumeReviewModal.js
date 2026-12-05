@@ -198,6 +198,8 @@ function ResumeReviewDialog({
     return Boolean(identity?.id);
   }, [isSharedMode, reviewMeta?.sharePermission, identity?.id]);
 
+  const effectiveCanEdit = canEdit && !viewingArchivePdf;
+
   const canManageShare = useMemo(() => {
     if (isSharedMode || !identity?.id) return false;
     const isOwner = identity.id === (reviewMeta?.candidateUserId || memberId);
@@ -313,7 +315,7 @@ function ResumeReviewDialog({
         return;
       }
       if (
-        canEdit &&
+        effectiveCanEdit &&
         !e.metaKey &&
         !e.ctrlKey &&
         !e.altKey
@@ -338,7 +340,7 @@ function ResumeReviewDialog({
         }
       }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
-        if (!canEdit) return;
+        if (!effectiveCanEdit) return;
         const tag = document.activeElement?.tagName;
         if (tag === "INPUT" || tag === "TEXTAREA") return;
         e.preventDefault();
@@ -377,7 +379,7 @@ function ResumeReviewDialog({
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
       if (previous?.isConnected) previous.focus();
     };
-  }, [handleClose, canEdit, applyReviewUpdate, flushSave]);
+  }, [handleClose, effectiveCanEdit, applyReviewUpdate, flushSave]);
 
   // Load resume PDF + review state
   useEffect(() => {
@@ -735,12 +737,20 @@ function ResumeReviewDialog({
     }
   };
 
-  const effectiveCanEdit = canEdit && !viewingArchivePdf;
   const displayedPdfBytes = viewingArchivePdf?.pdfBytes || pdfBytes;
   const displayedReviewState = viewingArchivePdf?.annotations || reviewState;
 
   const candidateDisplayName =
     reviewMeta?.candidateName || memberName || "Candidate";
+
+  useEffect(() => {
+    if (typeof document === "undefined") return undefined;
+    const prevTitle = document.title;
+    document.title = `Resume Review: ${candidateDisplayName} | PittCSC`;
+    return () => {
+      document.title = prevTitle;
+    };
+  }, [candidateDisplayName]);
 
   return (
     <div
@@ -872,7 +882,7 @@ function ResumeReviewDialog({
         </header>
 
         <MarkupToolbar
-          tool={tool}
+          tool={effectiveCanEdit ? tool : "select"}
           onToolChange={setTool}
           color={color}
           onColorChange={setColor}
@@ -881,7 +891,7 @@ function ResumeReviewDialog({
           zoomMode={zoomMode}
           onZoomModeChange={setZoomMode}
           effectiveScale={effectiveScale}
-          canEdit={canEdit}
+          canEdit={effectiveCanEdit}
           canUndo={strokeHistory.past.length > 0}
           canRedo={strokeHistory.future.length > 0}
           onUndo={() =>
@@ -1147,6 +1157,8 @@ function ResumeReviewDialog({
             loadingArchiveId={loadingArchiveId}
             currentRawText={xrayAnalysis?.rawText || ""}
             candidateUserId={reviewMeta?.candidateUserId || memberId}
+            reviewId={selectedReviewId || reviewMeta?.id || ""}
+            shareToken={shareToken || ""}
             audioNotes={reviewMeta?.audioNotes || []}
             onAudioUploaded={(meta) =>
               setReviewMeta((prev) =>

@@ -26,7 +26,7 @@ function formatSeconds(msOrSec, isMs = false) {
   return `${mins}:${secs.toString().padStart(2, "0")}`;
 }
 
-export function VoiceNotePlayer({ audioNote }) {
+export function VoiceNotePlayer({ audioNote, shareToken = "" }) {
   const audioRef = useRef(null);
   const [srcUrl, setSrcUrl] = useState("");
   const [playing, setPlaying] = useState(false);
@@ -54,8 +54,11 @@ export function VoiceNotePlayer({ audioNote }) {
           // Shared public review links may not have an auth session.
         }
         const apiBase = process.env.GATSBY_API_URL.replace(/\/$/, "");
+        const tokenQuery = shareToken
+          ? `?token=${encodeURIComponent(shareToken)}`
+          : "";
         const res = await fetch(
-          `${apiBase}/resume-reviews/audio/${audioNote.id}`,
+          `${apiBase}/resume-reviews/audio/${audioNote.id}${tokenQuery}`,
           { headers, cache: "no-store" },
         );
         if (!res.ok) throw new Error("Could not load voice note.");
@@ -154,6 +157,7 @@ export function VoiceNotePlayer({ audioNote }) {
 
 export default function VoiceNoteRecorder({
   candidateUserId,
+  reviewId = "",
   commentId,
   request,
   userID,
@@ -230,6 +234,7 @@ export default function VoiceNoteRecorder({
             commentId,
             durationMs: String(durationMs),
           });
+          if (reviewId) query.set("reviewId", reviewId);
           const meta = await request(
             `/members/${candidateUserId}/resume-review/audio?${query}`,
             {

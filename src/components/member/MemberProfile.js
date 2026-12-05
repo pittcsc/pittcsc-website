@@ -139,7 +139,7 @@ export default function MemberProfile({ identity, memberID }) {
                 </ul>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                {member.hasResume !== false && (
+                {(member.hasResume || member.id === identity.id) && (
                   <button
                     type="button"
                     className="csc-profile-edit"
