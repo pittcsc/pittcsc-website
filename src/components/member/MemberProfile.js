@@ -7,6 +7,7 @@ import {
   faArrowUpRightFromSquare,
   faBriefcase,
   faCode,
+  faFilePdf,
   faGraduationCap,
   faTerminal,
   faTrophy,
@@ -18,6 +19,7 @@ import {
 } from "@fortawesome/free-regular-svg-icons";
 import SharedSubmissions from "../points/SharedSubmissions";
 import MemberAvatar from "./MemberAvatar";
+import ResumeReviewModal from "../resume-review/ResumeReviewModal";
 import "../../styles/directory.scss";
 
 export default function MemberProfile({ identity, memberID }) {
@@ -33,18 +35,24 @@ export default function MemberProfile({ identity, memberID }) {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [retry, setRetry] = useState(0);
+  const [reviewOpen, setReviewOpen] = useState(false);
 
   useEffect(() => {
-    const refresh = () => setRetry((value) => value + 1);
+    const refresh = () => {
+      if (!reviewOpen) setRetry((value) => value + 1);
+    };
     window.addEventListener("focus", refresh);
     return () => window.removeEventListener("focus", refresh);
-  }, []);
+  }, [reviewOpen]);
+
+  useEffect(() => {
+    setMember(null);
+    setLoading(true);
+  }, [memberID]);
 
   useEffect(() => {
     const controller = new AbortController();
-    setMember(null);
     setError("");
-    setLoading(true);
     request(`/members/${memberID}`, {
       userID: identity.id,
       signal: controller.signal,
@@ -130,12 +138,24 @@ export default function MemberProfile({ identity, memberID }) {
                   )}
                 </ul>
               </div>
-              {member.id === identity.id && (
-                <Link className="csc-profile-edit" to="/dashboard/account">
-                  <FontAwesomeIcon icon={faPenToSquare} />
-                  Edit profile
-                </Link>
-              )}
+              <div className="flex flex-wrap items-center gap-2">
+                {(member.hasResume || member.id === identity.id) && (
+                  <button
+                    type="button"
+                    className="csc-profile-edit"
+                    onClick={() => setReviewOpen(true)}
+                  >
+                    <FontAwesomeIcon icon={faFilePdf} />
+                    Review Resume
+                  </button>
+                )}
+                {member.id === identity.id && (
+                  <Link className="csc-profile-edit" to="/dashboard/account">
+                    <FontAwesomeIcon icon={faPenToSquare} />
+                    Edit profile
+                  </Link>
+                )}
+              </div>
             </header>
             {member.pointsLeaderboardShared && (
               <section className="csc-profile-stats" aria-label="Points">
@@ -266,6 +286,16 @@ export default function MemberProfile({ identity, memberID }) {
             )}
           </>
         )
+      )}
+      {member && (
+        <ResumeReviewModal
+          open={reviewOpen}
+          onClose={() => setReviewOpen(false)}
+          memberId={member.id}
+          memberName={member.name}
+          identity={identity}
+          defaultTheme="light"
+        />
       )}
     </article>
   );

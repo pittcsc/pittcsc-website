@@ -1,0 +1,603 @@
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"mime"
+	"net/http"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/pittcsc/pittcsc-website/backend/internal/auth"
+	"github.com/pittcsc/pittcsc-website/backend/internal/profile"
+	"github.com/pittcsc/pittcsc-website/backend/internal/resumereview"
+)
+
+type resumeReviewStore interface {
+	GetOrInit(context.Context, string) (resumereview.Review, error)
+	Save(context.Context, string, string, string, resumereview.SaveInput) (resumereview.Review, error)
+	RestoreRevision(context.Context, string, string, string, string) (resumereview.Review, error)
+	UpdateShare(context.Context, string, string) (resumereview.ShareSettings, error)
+	GetByShareToken(context.Context, string) (resumereview.Review, error)
+	SaveByShareToken(context.Context, string, string, string, resumereview.SaveInput) (resumereview.Review, error)
+	SharedResumePDF(context.Context, string) (string, []byte, error)
+	CreateAudio(context.Context, string, string, string, string, string, int, []byte) (resumereview.AudioMeta, error)
+	GetAudio(context.Context, string) (resumereview.AudioBlob, error)
+}
+
+type multiReviewStore interface {
+	GetOrInitReview(context.Context, string, string) (resumereview.Review, error)
+	CreateReview(context.Context, string, string, string, string) (resumereview.Review, error)
+	DeleteReview(context.Context, string, string, string, bool) (resumereview.Review, error)
+	SaveReview(context.Context, string, string, string, string, resumereview.SaveInput) (resumereview.Review, error)
+	UpdateShareReview(context.Context, string, string, string) (resumereview.ShareSettings, error)
+	CreateAudioForReview(context.Context, string, string, string, string, string, string, int, []byte) (resumereview.AudioMeta, error)
+}
+
+type archiveReviewStore interface {
+	GetArchive(context.Context, string, string) (resumereview.ArchiveDetail, error)
+	GetArchivePDF(context.Context, string, string) ([]byte, error)
+}
+
+type authorizedAudioStore interface {
+	GetAudioAuthorized(context.Context, string, string, bool) (resumereview.AudioBlob, error)
+}
+
+type forkReviewStore interface {
+	ForkReview(context.Context, string, string, string, string) (resumereview.Review, error)
+}
+
+type respondReviewStore interface {
+	RespondToReview(context.Context, string, string, string, resumereview.RespondInput) (resumereview.Review, error)
+}
+
+type sharedCommentStore interface {
+	AddSharedComment(context.Context, string, string, string, json.RawMessage) (resumereview.Review, error)
+}
+
+func writeResumeReviewError(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, resumereview.ErrNotFound):
+		writeJSONError(w, http.StatusNotFound, "This resume review was not found.")
+	case errors.Is(err, resumereview.ErrForbidden):
+		writeJSONError(w, http.StatusForbidden, "You do not have permission to edit this resume review.")
+	case errors.Is(err, resumereview.ErrInvalid):
+		writeJSONError(w, http.StatusBadRequest, "Check your resume review payload and try again.")
+	case errors.Is(err, resumereview.ErrAudioTooLarge):
+		writeJSONError(w, http.StatusRequestEntityTooLarge, "Voice notes must be 5 MB or smaller.")
+	case errors.Is(err, resumereview.ErrUnsupportedAudio):
+		writeJSONError(w, http.StatusUnsupportedMediaType, "Record voice notes as WebM, MP4, or Ogg audio.")
+	default:
+		writeJSONError(w, http.StatusServiceUnavailable, "Resume reviews are temporarily unavailable. Try again.")
+	}
+}
+
+func displayNameFromProfile(record profile.Record) string {
+	first := ""
+	if record.PreferredName != nil && *record.PreferredName != "" {
+		first = *record.PreferredName
+	} else if record.FirstName != nil {
+		first = *record.FirstName
+	}
+	last := ""
+	if record.LastName != nil {
+		last = *record.LastName
+	}
+	return strings.TrimSpace(strings.TrimSpace(first) + " " + strings.TrimSpace(last))
+}
+
+func decodeSaveInput(w http.ResponseWriter, r *http.Request) (resumereview.SaveInput, bool) {
+	mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if err != nil || mediaType != "application/json" {
+		writeJSONError(w, http.StatusUnsupportedMediaType, "Send resume review changes as JSON.")
+		return resumereview.SaveInput{}, false
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, resumereview.MaxAnnotationsBytes+4096)
+	decoder := json.NewDecoder(r.Body)
+	decoder.DisallowUnknownFields()
+	var input resumereview.SaveInput
+	if err := decoder.Decode(&input); err != nil {
+		writeJSONError(w, http.StatusBadRequest, "Send a valid resume review JSON object.")
+		return resumereview.SaveInput{}, false
+	}
+	if err := decoder.Decode(new(any)); err != io.EOF {
+		writeJSONError(w, http.StatusBadRequest, "Send one resume review object.")
+		return resumereview.SaveInput{}, false
+	}
+	return input, true
+}
+
+func optionalEditor(ctx context.Context, r *http.Request, authentication authenticator, profiles profileStore) (string, string) {
+	if authentication == nil || profiles == nil || len(r.Header.Values("Authorization")) != 1 {
+		return "", "Shared Reviewer"
+	}
+	identity, err := authentication.Authenticate(ctx, r.Header.Get("Authorization"))
+	if err != nil {
+		return "", "Shared Reviewer"
+	}
+	record, err := profiles.GetOrCreate(ctx, identity.ID)
+	if err != nil {
+		return identity.ID, "Shared Reviewer"
+	}
+	name := displayNameFromProfile(record)
+	if name == "" {
+		name = "Shared Reviewer"
+	}
+	return identity.ID, name
+}
+
+func registerResumeReviewRoutes(mux *http.ServeMux, authentication authenticator, profiles profileStore, store resumeReviewStore) {
+	member := func(timeout time.Duration, next func(http.ResponseWriter, *http.Request, auth.Identity, profile.Record)) http.HandlerFunc {
+		return withCompleteProfile(authentication, profiles, timeout, func(w http.ResponseWriter, r *http.Request, identity auth.Identity, record profile.Record) {
+			if store == nil {
+				writeResumeReviewError(w, auth.ErrUnavailable)
+				return
+			}
+			next(w, r, identity, record)
+		})
+	}
+
+	mux.HandleFunc("GET /members/{id}/resume-review", member(5*time.Second, func(w http.ResponseWriter, r *http.Request, _ auth.Identity, _ profile.Record) {
+		candidateID := r.PathValue("id")
+		if !memberIDPattern.MatchString(candidateID) {
+			writeResumeReviewError(w, resumereview.ErrNotFound)
+			return
+		}
+		reviewID := r.URL.Query().Get("reviewId")
+		if reviewID != "" && !memberIDPattern.MatchString(reviewID) {
+			writeResumeReviewError(w, resumereview.ErrNotFound)
+			return
+		}
+		var (
+			review resumereview.Review
+			err    error
+		)
+		if multi, ok := store.(multiReviewStore); ok && reviewID != "" {
+			review, err = multi.GetOrInitReview(r.Context(), candidateID, reviewID)
+		} else {
+			review, err = store.GetOrInit(r.Context(), candidateID)
+		}
+		if err != nil {
+			writeResumeReviewError(w, err)
+			return
+		}
+		writeJSON(w, review)
+	}))
+
+	mux.HandleFunc("GET /members/{id}/resume-review/archives/{archiveId}", member(5*time.Second, func(w http.ResponseWriter, r *http.Request, _ auth.Identity, _ profile.Record) {
+		candidateID := r.PathValue("id")
+		archiveID := r.PathValue("archiveId")
+		if !memberIDPattern.MatchString(candidateID) || !memberIDPattern.MatchString(archiveID) {
+			writeResumeReviewError(w, resumereview.ErrNotFound)
+			return
+		}
+		archStore, ok := store.(archiveReviewStore)
+		if !ok {
+			writeResumeReviewError(w, auth.ErrUnavailable)
+			return
+		}
+		detail, err := archStore.GetArchive(r.Context(), candidateID, archiveID)
+		if err != nil {
+			writeResumeReviewError(w, err)
+			return
+		}
+		writeJSON(w, detail)
+	}))
+
+	mux.HandleFunc("GET /members/{id}/resume-review/archives/{archiveId}/pdf", member(10*time.Second, func(w http.ResponseWriter, r *http.Request, _ auth.Identity, _ profile.Record) {
+		candidateID := r.PathValue("id")
+		archiveID := r.PathValue("archiveId")
+		if !memberIDPattern.MatchString(candidateID) || !memberIDPattern.MatchString(archiveID) {
+			writeResumeReviewError(w, resumereview.ErrNotFound)
+			return
+		}
+		archStore, ok := store.(archiveReviewStore)
+		if !ok {
+			writeResumeReviewError(w, auth.ErrUnavailable)
+			return
+		}
+		pdfBytes, err := archStore.GetArchivePDF(r.Context(), candidateID, archiveID)
+		if err != nil {
+			writeResumeReviewError(w, err)
+			return
+		}
+		w.Header().Set("Content-Type", "application/pdf")
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write(pdfBytes)
+	}))
+
+	mux.HandleFunc("POST /members/{id}/resume-review/new", member(5*time.Second, func(w http.ResponseWriter, r *http.Request, identity auth.Identity, record profile.Record) {
+		candidateID := r.PathValue("id")
+		if !memberIDPattern.MatchString(candidateID) {
+			writeResumeReviewError(w, resumereview.ErrNotFound)
+			return
+		}
+		multi, ok := store.(multiReviewStore)
+		if !ok {
+			writeResumeReviewError(w, auth.ErrUnavailable)
+			return
+		}
+		var input struct {
+			Title string `json:"title"`
+		}
+		if r.Body != nil {
+			r.Body = http.MaxBytesReader(w, r.Body, 1024)
+			_ = json.NewDecoder(r.Body).Decode(&input)
+		}
+		review, err := multi.CreateReview(r.Context(), candidateID, identity.ID, displayNameFromProfile(record), strings.TrimSpace(input.Title))
+		if err != nil {
+			writeResumeReviewError(w, err)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		w.WriteHeader(http.StatusCreated)
+		_ = json.NewEncoder(w).Encode(review)
+	}))
+
+	mux.HandleFunc("POST /members/{id}/resume-review/fork/{reviewId}", member(5*time.Second, func(w http.ResponseWriter, r *http.Request, identity auth.Identity, record profile.Record) {
+		candidateID := r.PathValue("id")
+		sourceReviewID := r.PathValue("reviewId")
+		if !memberIDPattern.MatchString(candidateID) || !memberIDPattern.MatchString(sourceReviewID) {
+			writeResumeReviewError(w, resumereview.ErrNotFound)
+			return
+		}
+		forkStore, ok := store.(forkReviewStore)
+		if !ok {
+			writeResumeReviewError(w, auth.ErrUnavailable)
+			return
+		}
+		review, err := forkStore.ForkReview(r.Context(), candidateID, sourceReviewID, identity.ID, displayNameFromProfile(record))
+		if err != nil {
+			writeResumeReviewError(w, err)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		w.WriteHeader(http.StatusCreated)
+		_ = json.NewEncoder(w).Encode(review)
+	}))
+
+	mux.HandleFunc("POST /members/{id}/resume-review/respond", member(5*time.Second, func(w http.ResponseWriter, r *http.Request, identity auth.Identity, _ profile.Record) {
+		candidateID := r.PathValue("id")
+		reviewID := r.URL.Query().Get("reviewId")
+		if !memberIDPattern.MatchString(candidateID) || !memberIDPattern.MatchString(reviewID) {
+			writeResumeReviewError(w, resumereview.ErrNotFound)
+			return
+		}
+		respStore, ok := store.(respondReviewStore)
+		if !ok {
+			writeResumeReviewError(w, auth.ErrUnavailable)
+			return
+		}
+		mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+		if err != nil || mediaType != "application/json" {
+			writeJSONError(w, http.StatusUnsupportedMediaType, "Send response as JSON.")
+			return
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, 4096)
+		decoder := json.NewDecoder(r.Body)
+		decoder.DisallowUnknownFields()
+		var input resumereview.RespondInput
+		if err := decoder.Decode(&input); err != nil {
+			writeJSONError(w, http.StatusBadRequest, "Send a valid response JSON object.")
+			return
+		}
+		if err := decoder.Decode(new(any)); err != io.EOF {
+			writeJSONError(w, http.StatusBadRequest, "Send one response object.")
+			return
+		}
+		review, err := respStore.RespondToReview(r.Context(), candidateID, reviewID, identity.ID, input)
+		if err != nil {
+			writeResumeReviewError(w, err)
+			return
+		}
+		writeJSON(w, review)
+	}))
+
+	mux.HandleFunc("DELETE /members/{id}/resume-review", member(5*time.Second, func(w http.ResponseWriter, r *http.Request, identity auth.Identity, record profile.Record) {
+		candidateID := r.PathValue("id")
+		reviewID := r.URL.Query().Get("reviewId")
+		if !memberIDPattern.MatchString(candidateID) || !memberIDPattern.MatchString(reviewID) {
+			writeResumeReviewError(w, resumereview.ErrNotFound)
+			return
+		}
+		multi, ok := store.(multiReviewStore)
+		if !ok {
+			writeResumeReviewError(w, auth.ErrUnavailable)
+			return
+		}
+		nextReview, err := multi.DeleteReview(r.Context(), candidateID, reviewID, identity.ID, slices.Contains(record.Roles, "staff"))
+		if err != nil {
+			writeResumeReviewError(w, err)
+			return
+		}
+		writeJSON(w, nextReview)
+	}))
+
+	mux.HandleFunc("PUT /members/{id}/resume-review", member(5*time.Second, func(w http.ResponseWriter, r *http.Request, identity auth.Identity, record profile.Record) {
+		candidateID := r.PathValue("id")
+		if !memberIDPattern.MatchString(candidateID) {
+			writeResumeReviewError(w, resumereview.ErrNotFound)
+			return
+		}
+		reviewID := r.URL.Query().Get("reviewId")
+		if reviewID != "" && !memberIDPattern.MatchString(reviewID) {
+			writeResumeReviewError(w, resumereview.ErrNotFound)
+			return
+		}
+		input, ok := decodeSaveInput(w, r)
+		if !ok {
+			return
+		}
+		var (
+			review resumereview.Review
+			err    error
+		)
+		if multi, ok := store.(multiReviewStore); ok && reviewID != "" {
+			review, err = multi.SaveReview(r.Context(), candidateID, reviewID, identity.ID, displayNameFromProfile(record), input)
+		} else {
+			review, err = store.Save(r.Context(), candidateID, identity.ID, displayNameFromProfile(record), input)
+		}
+		if err != nil {
+			writeResumeReviewError(w, err)
+			return
+		}
+		writeJSON(w, review)
+	}))
+
+	mux.HandleFunc("POST /members/{id}/resume-review/restore/{revId}", member(5*time.Second, func(w http.ResponseWriter, r *http.Request, identity auth.Identity, record profile.Record) {
+		candidateID := r.PathValue("id")
+		revID := r.PathValue("revId")
+		if !memberIDPattern.MatchString(candidateID) || !memberIDPattern.MatchString(revID) {
+			writeResumeReviewError(w, resumereview.ErrNotFound)
+			return
+		}
+		review, err := store.RestoreRevision(r.Context(), candidateID, revID, identity.ID, displayNameFromProfile(record))
+		if err != nil {
+			writeResumeReviewError(w, err)
+			return
+		}
+		writeJSON(w, review)
+	}))
+
+	mux.HandleFunc("POST /members/{id}/resume-review/share", member(5*time.Second, func(w http.ResponseWriter, r *http.Request, identity auth.Identity, record profile.Record) {
+		candidateID := r.PathValue("id")
+		if !memberIDPattern.MatchString(candidateID) {
+			writeResumeReviewError(w, resumereview.ErrNotFound)
+			return
+		}
+		if candidateID != identity.ID && !slices.Contains(record.Roles, "staff") {
+			writeJSONError(w, http.StatusForbidden, "Only the resume owner or staff can change sharing settings.")
+			return
+		}
+		mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+		if err != nil || mediaType != "application/json" {
+			writeJSONError(w, http.StatusUnsupportedMediaType, "Send share settings as JSON.")
+			return
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, 1024)
+		decoder := json.NewDecoder(r.Body)
+		decoder.DisallowUnknownFields()
+		var input struct {
+			SharePermission string `json:"sharePermission"`
+		}
+		if err := decoder.Decode(&input); err != nil {
+			writeJSONError(w, http.StatusBadRequest, "Send a valid sharePermission value.")
+			return
+		}
+		if err := decoder.Decode(new(any)); err != io.EOF {
+			writeJSONError(w, http.StatusBadRequest, "Send one share settings object.")
+			return
+		}
+		reviewID := r.URL.Query().Get("reviewId")
+		if reviewID != "" && !memberIDPattern.MatchString(reviewID) {
+			writeResumeReviewError(w, resumereview.ErrNotFound)
+			return
+		}
+		var settings resumereview.ShareSettings
+		if multi, ok := store.(multiReviewStore); ok && reviewID != "" {
+			settings, err = multi.UpdateShareReview(r.Context(), candidateID, reviewID, input.SharePermission)
+		} else {
+			settings, err = store.UpdateShare(r.Context(), candidateID, input.SharePermission)
+		}
+		if err != nil {
+			writeResumeReviewError(w, err)
+			return
+		}
+		writeJSON(w, settings)
+	}))
+
+	mux.HandleFunc("POST /members/{id}/resume-review/audio", member(15*time.Second, func(w http.ResponseWriter, r *http.Request, identity auth.Identity, record profile.Record) {
+		candidateID := r.PathValue("id")
+		if !memberIDPattern.MatchString(candidateID) {
+			writeResumeReviewError(w, resumereview.ErrNotFound)
+			return
+		}
+		commentID := r.URL.Query().Get("commentId")
+		durationMS := 0
+		if rawDuration := r.URL.Query().Get("durationMs"); rawDuration != "" {
+			parsed, err := strconv.Atoi(rawDuration)
+			if err != nil {
+				writeResumeReviewError(w, resumereview.ErrInvalid)
+				return
+			}
+			durationMS = parsed
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, resumereview.MaxAudioBytes)
+		data, err := io.ReadAll(r.Body)
+		if err != nil {
+			var tooLarge *http.MaxBytesError
+			if errors.As(err, &tooLarge) {
+				writeResumeReviewError(w, resumereview.ErrAudioTooLarge)
+			} else {
+				writeJSONError(w, http.StatusBadRequest, "The voice note could not be read. Try again.")
+			}
+			return
+		}
+		reviewID := r.URL.Query().Get("reviewId")
+		if reviewID != "" && !memberIDPattern.MatchString(reviewID) {
+			writeResumeReviewError(w, resumereview.ErrNotFound)
+			return
+		}
+		var meta resumereview.AudioMeta
+		if multi, ok := store.(multiReviewStore); ok && reviewID != "" {
+			meta, err = multi.CreateAudioForReview(r.Context(), candidateID, reviewID, commentID, identity.ID, displayNameFromProfile(record), r.Header.Get("Content-Type"), durationMS, data)
+		} else {
+			meta, err = store.CreateAudio(r.Context(), candidateID, commentID, identity.ID, displayNameFromProfile(record), r.Header.Get("Content-Type"), durationMS, data)
+		}
+		if err != nil {
+			writeResumeReviewError(w, err)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		w.WriteHeader(http.StatusCreated)
+		_ = json.NewEncoder(w).Encode(meta)
+	}))
+
+	mux.HandleFunc("GET /resume-reviews/shared/{token}", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		if store == nil {
+			writeResumeReviewError(w, auth.ErrUnavailable)
+			return
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+		defer cancel()
+		review, err := store.GetByShareToken(ctx, r.PathValue("token"))
+		if err != nil {
+			writeResumeReviewError(w, err)
+			return
+		}
+		writeJSON(w, review)
+	})
+
+	mux.HandleFunc("PUT /resume-reviews/shared/{token}", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		writeResumeReviewError(w, resumereview.ErrForbidden)
+	})
+
+	mux.HandleFunc("POST /resume-reviews/shared/{token}/comments", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		if store == nil {
+			writeResumeReviewError(w, auth.ErrUnavailable)
+			return
+		}
+		sharedStore, ok := store.(sharedCommentStore)
+		if !ok {
+			writeResumeReviewError(w, auth.ErrUnavailable)
+			return
+		}
+		mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+		if err != nil || mediaType != "application/json" {
+			writeJSONError(w, http.StatusUnsupportedMediaType, "Send shared comment as JSON.")
+			return
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, 32768)
+		decoder := json.NewDecoder(r.Body)
+		decoder.DisallowUnknownFields()
+		var input resumereview.SharedCommentInput
+		if err := decoder.Decode(&input); err != nil {
+			writeJSONError(w, http.StatusBadRequest, "Send a valid comment JSON object.")
+			return
+		}
+		if err := decoder.Decode(new(any)); err != io.EOF {
+			writeJSONError(w, http.StatusBadRequest, "Send one comment object.")
+			return
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+		defer cancel()
+		editorID, editorName := optionalEditor(ctx, r, authentication, profiles)
+		review, err := sharedStore.AddSharedComment(ctx, r.PathValue("token"), editorID, editorName, input.Comment)
+		if err != nil {
+			writeResumeReviewError(w, err)
+			return
+		}
+		writeJSON(w, review)
+	})
+
+	mux.HandleFunc("GET /resume-reviews/shared/{token}/pdf", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		if store == nil {
+			writeResumeReviewError(w, auth.ErrUnavailable)
+			return
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+		defer cancel()
+		mediaType, pdfBytes, err := store.SharedResumePDF(ctx, r.PathValue("token"))
+		if err != nil {
+			writeResumeReviewError(w, err)
+			return
+		}
+		w.Header().Set("Content-Type", mediaType)
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; sandbox")
+		w.Header().Set("Cross-Origin-Resource-Policy", "same-origin")
+		_, _ = w.Write(pdfBytes)
+	})
+
+	mux.HandleFunc("GET /resume-reviews/audio/{audioId}", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		if store == nil {
+			writeResumeReviewError(w, auth.ErrUnavailable)
+			return
+		}
+		audioID := r.PathValue("audioId")
+		if !memberIDPattern.MatchString(audioID) {
+			writeResumeReviewError(w, resumereview.ErrNotFound)
+			return
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+		defer cancel()
+		editorID, _ := optionalEditor(ctx, r, authentication, profiles)
+		shareToken := r.URL.Query().Get("token")
+		var (
+			blob resumereview.AudioBlob
+			err  error
+		)
+		if authAudio, ok := store.(authorizedAudioStore); ok {
+			blob, err = authAudio.GetAudioAuthorized(ctx, audioID, shareToken, editorID != "")
+		} else {
+			if editorID == "" && shareToken == "" {
+				writeResumeReviewError(w, resumereview.ErrForbidden)
+				return
+			}
+			blob, err = store.GetAudio(ctx, audioID)
+		}
+		if err != nil {
+			writeResumeReviewError(w, err)
+			return
+		}
+		w.Header().Set("Content-Type", blob.MediaType)
+		w.Header().Set("Cross-Origin-Resource-Policy", "same-origin")
+		_, _ = w.Write(blob.Bytes)
+	})
+
+	for _, path := range []string{
+		"/members/{id}/resume-review",
+		"/members/{id}/resume-review/new",
+		"/members/{id}/resume-review/fork/{reviewId}",
+		"/members/{id}/resume-review/respond",
+		"/members/{id}/resume-review/archives/{archiveId}",
+		"/members/{id}/resume-review/archives/{archiveId}/pdf",
+		"/members/{id}/resume-review/restore/{revId}",
+		"/members/{id}/resume-review/share",
+		"/members/{id}/resume-review/audio",
+		"/resume-reviews/shared/{token}",
+		"/resume-reviews/shared/{token}/comments",
+		"/resume-reviews/shared/{token}/pdf",
+		"/resume-reviews/audio/{audioId}",
+	} {
+		mux.HandleFunc("OPTIONS "+path, func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusNoContent) })
+	}
+}

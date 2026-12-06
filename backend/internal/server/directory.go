@@ -18,6 +18,10 @@ type directoryStore interface {
 	MemberAvatar(context.Context, string, bool) (profile.Asset, error)
 }
 
+type memberResumeStore interface {
+	MemberResume(context.Context, string, string, bool) (profile.Asset, error)
+}
+
 var memberIDPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 
 func writeDirectoryError(w http.ResponseWriter, err error) {
@@ -33,6 +37,7 @@ func writeDirectoryError(w http.ResponseWriter, err error) {
 
 func registerDirectoryRoutes(mux *http.ServeMux, authentication authenticator, profiles profileStore) {
 	store, _ := profiles.(directoryStore)
+	resumeStore, _ := profiles.(memberResumeStore)
 	member := func(next func(http.ResponseWriter, *http.Request, bool)) http.HandlerFunc {
 		return withCompleteProfile(authentication, profiles, 5*time.Second, func(w http.ResponseWriter, r *http.Request, _ auth.Identity, record profile.Record) {
 			if store == nil {
@@ -44,7 +49,7 @@ func registerDirectoryRoutes(mux *http.ServeMux, authentication authenticator, p
 	}
 	mux.HandleFunc("GET /members", member(func(w http.ResponseWriter, r *http.Request, _ bool) {
 		params := r.URL.Query()
-		search, err := profile.ParseDirectorySearch(params.Get("q"), params.Get("company"), params.Get("alumni"), params.Get("page"))
+		search, err := profile.ParseDirectorySearchFilters(params.Get("q"), params.Get("company"), params.Get("alumni"), params.Get("hasResume"), params.Get("page"))
 		if err != nil {
 			writeDirectoryError(w, err)
 			return
@@ -83,7 +88,28 @@ func registerDirectoryRoutes(mux *http.ServeMux, authentication authenticator, p
 		w.Header().Set("Cross-Origin-Resource-Policy", "same-origin")
 		_, _ = w.Write(asset.Bytes)
 	}))
-	for _, path := range []string{"/members", "/members/{id}", "/members/{id}/avatar"} {
+	mux.HandleFunc("GET /members/{id}/resume", withCompleteProfile(authentication, profiles, 15*time.Second, func(w http.ResponseWriter, r *http.Request, identity auth.Identity, record profile.Record) {
+		if resumeStore == nil {
+			writeDirectoryError(w, auth.ErrUnavailable)
+			return
+		}
+		if !memberIDPattern.MatchString(r.PathValue("id")) {
+			writeDirectoryError(w, profile.ErrMemberNotFound)
+			return
+		}
+		staff := slices.Contains(record.Roles, "staff")
+		asset, err := resumeStore.MemberResume(r.Context(), r.PathValue("id"), identity.ID, staff)
+		if err != nil {
+			writeDirectoryError(w, err)
+			return
+		}
+		w.Header().Set("Content-Type", asset.MediaType)
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; sandbox")
+		w.Header().Set("Cross-Origin-Resource-Policy", "same-origin")
+		_, _ = w.Write(asset.Bytes)
+	}))
+	for _, path := range []string{"/members", "/members/{id}", "/members/{id}/avatar", "/members/{id}/resume"} {
 		mux.HandleFunc("OPTIONS "+path, func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusNoContent) })
 	}
 }
