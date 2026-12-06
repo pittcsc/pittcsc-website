@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "gatsby";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faFilePdf } from "@fortawesome/free-regular-svg-icons";
+import { faComment, faFilePdf } from "@fortawesome/free-regular-svg-icons";
 import { getAuthClient } from "../../lib/auth/client";
 import { createAccountClient } from "../../lib/account/client.mjs";
 import MemberLink from "./MemberLink";
@@ -10,6 +10,22 @@ import ResumeReviewModal from "../resume-review/ResumeReviewModal";
 import "../../styles/directory.scss";
 
 const normalize = (value) => value.trim().replace(/\s+/g, " ");
+
+function formatRelativeTime(iso) {
+  if (!iso) return "";
+  const ms = Date.now() - new Date(iso).getTime();
+  if (!Number.isFinite(ms) || ms < 0) return "";
+  const minutes = Math.floor(ms / 60000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  if (days < 30) return `${days}d ago`;
+  const months = Math.floor(days / 30);
+  if (months < 12) return `${months}mo ago`;
+  return `${Math.floor(months / 12)}y ago`;
+}
 
 export default function MemberDirectory({ identity, resumeMode = false }) {
   const request = useMemo(
@@ -253,52 +269,163 @@ export default function MemberDirectory({ identity, resumeMode = false }) {
                   : "No members found."}
               </p>
             ) : (
-              <ul className="csc-directory-list" aria-busy={loading}>
-                {result.members.map((member) => (
-                  <li key={member.id} className={resumeMode ? "csc-directory-resume-row" : undefined}>
-                    <MemberLink id={member.id} className="csc-directory-member">
-                      <MemberAvatar
-                        member={member}
-                        request={request}
-                        userID={identity.id}
-                      />
-                      <span>
-                        <strong>{member.name}</strong>
-                        <small>
-                          {member.majors.join(", ")}
-                          {member.graduationYear
-                            ? ` · Class of ${member.graduationYear}`
-                            : ""}
-                        </small>
-                        {(member.jobTitle || member.currentCompany) && (
-                          <small>{[member.jobTitle, member.currentCompany].filter(Boolean).join(" · ")}</small>
+              <ul
+                className={
+                  resumeMode
+                    ? "csc-directory-list csc-resume-threads"
+                    : "csc-directory-list"
+                }
+                aria-busy={loading}
+              >
+                {result.members.map((member) => {
+                  if (resumeMode) {
+                    const reviewCount = member.reviewCount ?? 0;
+                    const commentCount = member.commentCount ?? 0;
+                    const relativeTime = formatRelativeTime(
+                      member.lastActivityAt,
+                    );
+                    const contextParts = [
+                      member.majors.join(", "),
+                      member.graduationYear
+                        ? `Class of ${member.graduationYear}`
+                        : null,
+                      member.jobTitle && member.currentCompany
+                        ? `${member.jobTitle} @ ${member.currentCompany}`
+                        : member.jobTitle || member.currentCompany,
+                    ].filter(Boolean);
+                    return (
+                      <li key={member.id} className="csc-resume-thread">
+                        <div className="csc-resume-thread-head">
+                          <div className="csc-resume-thread-title-group">
+                            <MemberAvatar
+                              member={member}
+                              request={request}
+                              userID={identity.id}
+                            />
+                            <div className="csc-resume-thread-heading">
+                              <div className="csc-resume-thread-title-row">
+                                <button
+                                  type="button"
+                                  className="csc-resume-thread-title"
+                                  onClick={() =>
+                                    setReviewTarget({
+                                      id: member.id,
+                                      name: member.name,
+                                    })
+                                  }
+                                >
+                                  {member.name} — Resume Review
+                                </button>
+                                {member.isAlumni && (
+                                  <span className="csc-directory-badge">
+                                    Alumni
+                                  </span>
+                                )}
+                              </div>
+                              {contextParts.length > 0 && (
+                                <p className="csc-resume-thread-subtitle">
+                                  {contextParts.join(" · ")}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                          <MemberLink
+                            id={member.id}
+                            className="csc-resume-thread-profile"
+                          >
+                            Profile
+                          </MemberLink>
+                        </div>
+                        {member.bio && (
+                          <p className="csc-resume-thread-preview">
+                            <span className="csc-resume-thread-author">
+                              {member.name}:
+                            </span>{" "}
+                            {member.bio}
+                          </p>
                         )}
-                        {(member.isAlumni || (!resumeMode && member.hasResume)) && (
-                          <small className="flex flex-wrap gap-1.5">
-                            {member.isAlumni && (
-                              <span className="csc-directory-badge">Alumni</span>
+                        <div className="csc-resume-thread-meta">
+                          <div className="csc-resume-thread-stats">
+                            <span
+                              className={
+                                reviewCount === 0
+                                  ? "csc-resume-thread-pill is-unreviewed"
+                                  : "csc-resume-thread-pill"
+                              }
+                            >
+                              {reviewCount === 0
+                                ? "Needs first review"
+                                : `${reviewCount} ${reviewCount === 1 ? "review" : "reviews"}`}
+                            </span>
+                            <span className="csc-resume-thread-stat">
+                              <FontAwesomeIcon icon={faComment} />
+                              {commentCount}
+                            </span>
+                            {relativeTime && (
+                              <span className="csc-resume-thread-stat">
+                                · {relativeTime}
+                              </span>
                             )}
-                            {!resumeMode && member.hasResume && (
-                              <span className="csc-directory-badge">Resume</span>
-                            )}
+                          </div>
+                          <button
+                            type="button"
+                            className="csc-resume-thread-action"
+                            onClick={() =>
+                              setReviewTarget({
+                                id: member.id,
+                                name: member.name,
+                              })
+                            }
+                          >
+                            <FontAwesomeIcon icon={faFilePdf} />
+                            Review Resume
+                          </button>
+                        </div>
+                      </li>
+                    );
+                  }
+                  return (
+                    <li key={member.id}>
+                      <MemberLink id={member.id} className="csc-directory-member">
+                        <MemberAvatar
+                          member={member}
+                          request={request}
+                          userID={identity.id}
+                        />
+                        <span>
+                          <strong>{member.name}</strong>
+                          <small>
+                            {member.majors.join(", ")}
+                            {member.graduationYear
+                              ? ` · Class of ${member.graduationYear}`
+                              : ""}
                           </small>
-                        )}
-                      </span>
-                    </MemberLink>
-                    {resumeMode && member.hasResume && (
-                      <button
-                        type="button"
-                        className="csc-profile-edit"
-                        onClick={() =>
-                          setReviewTarget({ id: member.id, name: member.name })
-                        }
-                      >
-                        <FontAwesomeIcon icon={faFilePdf} />
-                        Review Resume
-                      </button>
-                    )}
-                  </li>
-                ))}
+                          {(member.jobTitle || member.currentCompany) && (
+                            <small>
+                              {[member.jobTitle, member.currentCompany]
+                                .filter(Boolean)
+                                .join(" · ")}
+                            </small>
+                          )}
+                          {(member.isAlumni || member.hasResume) && (
+                            <small className="flex flex-wrap gap-1.5">
+                              {member.isAlumni && (
+                                <span className="csc-directory-badge">
+                                  Alumni
+                                </span>
+                              )}
+                              {member.hasResume && (
+                                <span className="csc-directory-badge">
+                                  Resume
+                                </span>
+                              )}
+                            </small>
+                          )}
+                        </span>
+                      </MemberLink>
+                    </li>
+                  );
+                })}
               </ul>
             )}
             {result.total > result.pageSize && (

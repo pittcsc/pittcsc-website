@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -30,15 +31,19 @@ const completeMemberSQL = `p.first_name is not null and p.last_name is not null
 const DisplayNameSQL = `concat_ws(' ', coalesce(p.preferred_name, p.first_name), p.last_name)`
 
 type DirectoryMember struct {
-	ID             string   `json:"id"`
-	Name           string   `json:"name"`
-	GraduationYear *int     `json:"graduationYear"`
-	Majors         []string `json:"majors"`
-	HasAvatar      bool     `json:"hasAvatar"`
-	HasResume      bool     `json:"hasResume"`
-	IsAlumni       bool     `json:"isAlumni"`
-	CurrentCompany *string  `json:"currentCompany"`
-	JobTitle       *string  `json:"jobTitle"`
+	ID             string     `json:"id"`
+	Name           string     `json:"name"`
+	GraduationYear *int       `json:"graduationYear"`
+	Majors         []string   `json:"majors"`
+	HasAvatar      bool       `json:"hasAvatar"`
+	HasResume      bool       `json:"hasResume"`
+	IsAlumni       bool       `json:"isAlumni"`
+	CurrentCompany *string    `json:"currentCompany"`
+	JobTitle       *string    `json:"jobTitle"`
+	Bio            *string    `json:"bio,omitempty"`
+	ReviewCount    int        `json:"reviewCount,omitempty"`
+	CommentCount   int        `json:"commentCount,omitempty"`
+	LastActivityAt *time.Time `json:"lastActivityAt,omitempty"`
 }
 
 type PublicMember struct {
@@ -47,7 +52,6 @@ type PublicMember struct {
 	LeetCodeUsername        *string `json:"leetcodeUsername"`
 	LinkedInUsername        *string `json:"linkedinUsername"`
 	Location                *string `json:"location"`
-	Bio                     *string `json:"bio"`
 	PersonalWebsite         *string `json:"personalWebsite"`
 	ContactEmail            *string `json:"contactEmail"`
 	OffersCoffee            bool    `json:"offersCoffee"`
@@ -123,15 +127,31 @@ func (s Store) Directory(ctx context.Context, search DirectorySearch) (Directory
 		on u.id = p.auth_user_id where `+where, search.Name, search.Company, search.Alumni, search.HasResume).Scan(&result.Total); err != nil {
 		return DirectoryPage{}, err
 	}
+	orderBy := `lower(` + DisplayNameSQL + `), p.auth_user_id`
+	if search.HasResume {
+		orderBy = `stats.last_activity_at desc nulls last, lower(` + DisplayNameSQL + `), p.auth_user_id`
+	}
 	rows, err := s.DB.Query(ctx, `select p.auth_user_id::text, `+DisplayNameSQL+`,
 		p.graduation_year, p.majors, p.details_shared and p.avatar_asset_id is not null,
 		p.details_shared and p.resume_asset_id is not null,
 		exists(select 1 from csc.user_roles r where r.auth_user_id = p.auth_user_id and r.role = 'alumni')
 		and p.graduation_year <= extract(year from statement_timestamp() at time zone 'America/New_York')::integer,
 		case when p.details_shared then p.current_company end,
-		case when p.details_shared then p.job_title end
+		case when p.details_shared then p.job_title end,
+		case when $4 and p.details_shared then p.bio end,
+		coalesce(stats.review_count, 0),
+		coalesce(stats.comment_count, 0),
+		stats.last_activity_at
 		from csc.profiles p join auth.users u on u.id = p.auth_user_id
-		where `+where+` order by lower(`+DisplayNameSQL+`), p.auth_user_id
+		left join lateral (
+			select
+				count(*)::integer as review_count,
+				coalesce(sum(case when jsonb_typeof(rr.annotations_json->'comments') = 'array' then jsonb_array_length(rr.annotations_json->'comments') else 0 end), 0)::integer as comment_count,
+				coalesce(max(rr.updated_at), (select pa.created_at from csc.profile_assets pa where pa.id = p.resume_asset_id)) as last_activity_at
+			from csc.resume_reviews rr
+			where $4 and rr.candidate_user_id = p.auth_user_id and rr.resume_asset_id = p.resume_asset_id
+		) stats on $4
+		where `+where+` order by `+orderBy+`
 		limit $5 offset $6`, search.Name, search.Company, search.Alumni, search.HasResume, DirectoryPageSize, (search.Page-1)*DirectoryPageSize)
 	if err != nil {
 		return DirectoryPage{}, err
@@ -140,7 +160,9 @@ func (s Store) Directory(ctx context.Context, search DirectorySearch) (Directory
 	for rows.Next() {
 		var member DirectoryMember
 		if err := rows.Scan(&member.ID, &member.Name, &member.GraduationYear,
-			&member.Majors, &member.HasAvatar, &member.HasResume, &member.IsAlumni, &member.CurrentCompany, &member.JobTitle); err != nil {
+			&member.Majors, &member.HasAvatar, &member.HasResume, &member.IsAlumni,
+			&member.CurrentCompany, &member.JobTitle, &member.Bio,
+			&member.ReviewCount, &member.CommentCount, &member.LastActivityAt); err != nil {
 			return DirectoryPage{}, err
 		}
 		result.Members = append(result.Members, member)
