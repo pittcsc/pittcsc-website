@@ -146,9 +146,21 @@ export default function MemberDirectory({ identity, resumeMode = false }) {
         <div>
           <h1>{resumeMode ? "Resume Reviews" : "Members"}</h1>
           <p>
-            {resumeMode
-              ? "Browse members who shared a resume and leave highlights, comments, or rewrite suggestions."
-              : "Find CSC members by name, current company, or alumni status."}
+            {resumeMode ? (
+              <>
+                Browse members who shared a resume and leave highlights, comments, or rewrite suggestions. Please review the{" "}
+                <a
+                  href="https://pittcs.wiki/guides/zero-to-offer/resume"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  PittCSC Resume Guide
+                </a>{" "}
+                before submitting.
+              </>
+            ) : (
+              "Find CSC members by name, current company, or alumni status."
+            )}
           </p>
         </div>
         {resumeMode && (
