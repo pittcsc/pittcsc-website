@@ -80,7 +80,12 @@ func run() error {
 	eventStore := events.Store{DB: pool, Calendar: calendar, CalendarID: envOr("GOOGLE_CALENDAR_ID", events.ClubCalendarID)}
 
 	// A local default keeps existing local env files usable without rewriting them.
-	verifier, err := auth.NewVerifier(envOr("SUPABASE_AUTH_URL", "http://127.0.0.1:54321/auth/v1"), auth.PostgresSessions{DB: pool})
+	authURL := envOr("SUPABASE_AUTH_URL", "http://127.0.0.1:54321/auth/v1")
+	verifier, err := auth.NewVerifier(authURL, auth.PostgresSessions{DB: pool})
+	if err != nil {
+		return err
+	}
+	devLogin, err := devLoginConfig(host, frontendOrigin, authURL)
 	if err != nil {
 		return err
 	}
@@ -89,7 +94,7 @@ func run() error {
 	defer stop()
 	api := &http.Server{
 		Addr:              net.JoinHostPort(host, port),
-		Handler:           server.NewHandler(pool, frontendOrigin, verifier, profile.Store{DB: pool}, roles.Store{DB: pool}, eventStore, points.Store{DB: pool}),
+		Handler:           server.NewHandlerWithDevLogin(pool, frontendOrigin, verifier, profile.Store{DB: pool}, roles.Store{DB: pool}, eventStore, points.Store{DB: pool}, devLogin),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      30 * time.Second,
@@ -138,4 +143,23 @@ func validateFrontendOrigin(bindHost, origin string) error {
 		return errors.New("hosted FRONTEND_ORIGIN must be a public HTTPS origin")
 	}
 	return nil
+}
+
+func devLoginConfig(bindHost, frontendOrigin, authURL string) (server.DevLoginConfig, error) {
+	if os.Getenv("ALLOW_LOCAL_DEV_LOGIN") != "1" {
+		return server.DevLoginConfig{}, nil
+	}
+	localBind := bindHost == "127.0.0.1" || bindHost == "localhost" || bindHost == "::1"
+	if !localBind || !server.IsLoopbackOrigin(frontendOrigin) || !server.IsLoopbackOrigin(authURL) {
+		return server.DevLoginConfig{}, errors.New("ALLOW_LOCAL_DEV_LOGIN=1 requires loopback HOST, FRONTEND_ORIGIN, and SUPABASE_AUTH_URL")
+	}
+	key := strings.TrimSpace(os.Getenv("LOCAL_DEV_AUTH_KEY"))
+	if key == "" {
+		return server.DevLoginConfig{}, errors.New("LOCAL_DEV_AUTH_KEY is required when ALLOW_LOCAL_DEV_LOGIN=1")
+	}
+	return server.DevLoginConfig{
+		Enabled:        true,
+		AuthURL:        authURL,
+		ServiceRoleKey: key,
+	}, nil
 }

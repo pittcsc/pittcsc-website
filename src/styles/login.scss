@@ -439,6 +439,86 @@
   color: $acc-error;
 }
 
+.csc-login-dev {
+  margin-top: 1.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px dashed rgba(33, 63, 157, 0.2);
+}
+
+.csc-login-dev-header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.35rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: #4b5563;
+}
+
+.csc-login-dev-hint {
+  margin: 0 0 0.75rem;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: #64748b;
+
+  code {
+    padding: 0.05rem 0.3rem;
+    border-radius: 4px;
+    background: rgba(15, 23, 42, 0.06);
+    font-size: 0.72rem;
+  }
+}
+
+.csc-login-dev-badge {
+  padding: 0.125rem 0.45rem;
+  border-radius: 999px;
+  background: rgba(33, 63, 157, 0.1);
+  color: #213f9d;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.csc-login-dev-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+  gap: 0.5rem;
+}
+
+.csc-login-dev-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.125rem;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  border-radius: 8px;
+  background: #f8fafc;
+  color: #0f172a;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+
+  &:hover:not(:disabled) {
+    border-color: #213f9d;
+    background: #eef2ff;
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+}
+
+.csc-login-dev-label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.csc-login-dev-meta {
+  font-size: 0.7rem;
+  color: #64748b;
+}
+
 /* ----------------------------------------------------------- responsive --- */
 
 @media (max-width: 900px) {

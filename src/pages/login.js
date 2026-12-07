@@ -4,7 +4,13 @@ import { motion, useReducedMotion } from "framer-motion";
 import SessionStatus from "../components/auth/SessionStatus";
 import { useAuth } from "../components/auth/AuthProvider";
 import { warmApi } from "../lib/auth/client";
-import { RESEND_SECONDS, safeReturnTo } from "../lib/auth/policy.mjs";
+import {
+  LOCAL_DEV_PERSONAS,
+  RESEND_SECONDS,
+  isLocalDevLoginEnabled,
+  resolveDevPersona,
+  safeReturnTo,
+} from "../lib/auth/policy.mjs";
 import logo from "../images/hero_image.png";
 import "../styles/login.scss";
 
@@ -124,17 +130,27 @@ export default function Login({ location }) {
   const [notice, setNotice] = useState("");
   const [retryAt, setRetryAt] = useState(0);
   const [now, setNow] = useState(0);
+  const [devLoginReady, setDevLoginReady] = useState(false);
+  const autoDevAttempted = useRef(false);
   const inputRef = useRef(null);
   const inFlight = useRef(false);
   const mounted = useRef(true);
   const cooldowns = useRef(new Map());
-  const destination = safeReturnTo(
-    new URLSearchParams(location.search).get("returnTo"),
-  );
+  const searchParams = new URLSearchParams(location.search);
+  const destination = safeReturnTo(searchParams.get("returnTo"));
+  const devPersonaParam = searchParams.get("dev");
   const remaining = Math.max(0, Math.ceil((retryAt - now) / 1000));
 
   useEffect(() => {
     mounted.current = true;
+    setDevLoginReady(
+      isLocalDevLoginEnabled({
+        nodeEnv: process.env.NODE_ENV,
+        apiUrl: process.env.GATSBY_API_URL,
+        supabaseUrl: process.env.GATSBY_SUPABASE_URL,
+        hostname: window.location.hostname,
+      }),
+    );
     return () => {
       mounted.current = false;
     };
@@ -147,6 +163,19 @@ export default function Login({ location }) {
     if (auth.status === "signedOut") warmApi();
   }, [auth.status]);
   useEffect(() => {
+    if (
+      process.env.NODE_ENV !== "development" ||
+      !devLoginReady ||
+      auth.status !== "signedOut" ||
+      autoDevAttempted.current
+    )
+      return;
+    const persona = resolveDevPersona(devPersonaParam);
+    if (!persona) return;
+    autoDevAttempted.current = true;
+    void quickDevLogin(persona.email);
+  }, [auth.status, devLoginReady, devPersonaParam]);
+  useEffect(() => {
     setNow(Date.now());
     if (!retryAt) return undefined;
     const timer = setInterval(() => setNow(Date.now()), 1000);
@@ -155,6 +184,25 @@ export default function Login({ location }) {
   useEffect(() => {
     inputRef.current?.focus();
   }, [sentEmail]);
+
+  async function quickDevLogin(personaEmail) {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setAction("dev");
+    setError(null);
+    setNotice(`Signing in as ${personaEmail}…`);
+    try {
+      const result = await auth.devSignIn(personaEmail);
+      if (!mounted.current) return;
+      if (result.error) {
+        setNotice("");
+        setError(result.error);
+      }
+    } finally {
+      inFlight.current = false;
+      if (mounted.current) setAction(null);
+    }
+  }
 
   async function sendCode(event) {
     event?.preventDefault();
@@ -403,6 +451,36 @@ export default function Login({ location }) {
             )}
           </div>
         </form>
+        {process.env.NODE_ENV === "development" && devLoginReady && (
+          <section
+            className="csc-login-dev"
+            aria-label="Local development quick login"
+          >
+            <div className="csc-login-dev-header">
+              <span className="csc-login-dev-badge">Local dev</span>
+              <span>Quick sign-in (no OTP)</span>
+            </div>
+            <p className="csc-login-dev-hint">
+              Click a persona to sign in instantly. Run{" "}
+              <code>mise run seed</code> if profiles are empty.
+            </p>
+            <div className="csc-login-dev-grid">
+              {LOCAL_DEV_PERSONAS.map((persona) => (
+                <button
+                  key={persona.id}
+                  type="button"
+                  className="csc-login-dev-btn"
+                  disabled={busy}
+                  title={`${persona.email} — ${persona.summary}`}
+                  onClick={() => void quickDevLogin(persona.email)}
+                >
+                  <span className="csc-login-dev-label">{persona.label}</span>
+                  <span className="csc-login-dev-meta">{persona.summary}</span>
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
       </>
     );
   }
