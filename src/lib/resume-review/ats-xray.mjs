@@ -279,6 +279,62 @@ export function analyzeAtsPage({
   };
 }
 
+const STRONG_VERBS = new Set([
+  "accelerated",
+  "achieved",
+  "architected",
+  "automated",
+  "built",
+  "created",
+  "cut",
+  "decreased",
+  "delivered",
+  "deployed",
+  "designed",
+  "developed",
+  "engineered",
+  "established",
+  "expanded",
+  "implemented",
+  "improved",
+  "increased",
+  "integrated",
+  "launched",
+  "led",
+  "managed",
+  "mentored",
+  "migrated",
+  "optimized",
+  "pioneered",
+  "reduced",
+  "refactored",
+  "redesigned",
+  "scaled",
+  "shipped",
+  "spearheaded",
+  "streamlined",
+  "taught",
+  "tested",
+]);
+
+const WEAK_OPENER_REGEX =
+  /^(?:[•\-*▪◦–—]\s*)?(?:helped|assisted|worked\s+with|worked\s+on|collaborated|participated|responsible\s+for|tasked\s+with|aided|supported)\b/i;
+const BULLET_LINE_REGEX = /^[•\-*▪◦–—]\s+(.+)/;
+const METRIC_REGEX =
+  /(?:\d+(?:\.\d+)?\s*(?:%|\+|x|k|m|b|ms|s|gb|mb|tb|hrs?|hours?|days?|weeks?|users?|clients?|students?|requests?)|\$\s*\d+|\b\d{2,}\b)/i;
+const VAGUE_QUANTIFIER_REGEX = /\b(?:many|various|several|numerous|multiple)\b/i;
+const EMAIL_REGEX = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i;
+const GITHUB_URL_REGEX = /github\.com\/[A-Za-z0-9_-]+/i;
+const LINKEDIN_URL_REGEX = /linkedin\.com\/in\/[A-Za-z0-9_-]+/i;
+const C_CPP_COMBINED_REGEX = /\bC\s*\/\s*C\+\+/i;
+const OBVIOUS_FILLER_REGEX =
+  /\b(?:microsoft\s+word|ms\s+word|powerpoint|vs\s*code|visual\s+studio\s+code|notepad\+\+)\b/i;
+const COURSE_CODE_REGEX =
+  /\b(?:CS|MATH|STAT|CMPINF|COE|ECE|INFSCI)\s*0?\d{3,4}\b/;
+const HIGH_SCHOOL_REGEX = /\bhigh\s+school\b/i;
+const GPA_VALUE_REGEX = /\bGPA\s*[:\-]?\s*([0-4]\.\d{1,2})\b/i;
+const FIRST_PERSON_REGEX = /\b(?:my|me|we|our|ours)\b/i;
+
 export function analyzeAtsDocument(pages = []) {
   const pageList = Array.isArray(pages) ? pages : [pages];
   const analyzedPages = pageList.map((p, idx) =>
@@ -289,6 +345,11 @@ export function analyzeAtsDocument(pages = []) {
   const allSections = [];
   const warnings = [];
   let globalLineIndex = 1;
+  let hasEmptyPage = false;
+  let hasMultiColumn = false;
+  let hasPua = false;
+  let hasUnmapped = false;
+  let hasTiny = false;
 
   for (const page of analyzedPages) {
     for (const line of page.lines) {
@@ -297,6 +358,7 @@ export function analyzeAtsDocument(pages = []) {
     allSections.push(...page.sections);
 
     if (page.lines.length === 0) {
+      hasEmptyPage = true;
       warnings.push({
         code: "EMPTY_OR_SCANNED_PAGE",
         severity: "high",
@@ -306,6 +368,7 @@ export function analyzeAtsDocument(pages = []) {
     }
 
     if (page.diagnostics.columnGapLineCount >= 3) {
+      hasMultiColumn = true;
       warnings.push({
         code: "MULTI_COLUMN_RISK",
         severity: "high",
@@ -315,6 +378,7 @@ export function analyzeAtsDocument(pages = []) {
     }
 
     if (page.diagnostics.puaCount > 0) {
+      hasPua = true;
       warnings.push({
         code: "PUA_ICON_GLYPHS",
         severity: "medium",
@@ -324,6 +388,7 @@ export function analyzeAtsDocument(pages = []) {
     }
 
     if (page.diagnostics.replacementCount > 0) {
+      hasUnmapped = true;
       warnings.push({
         code: "UNMAPPED_GLYPHS",
         severity: "high",
@@ -333,6 +398,7 @@ export function analyzeAtsDocument(pages = []) {
     }
 
     if (page.diagnostics.tinyCount > 0) {
+      hasTiny = true;
       warnings.push({
         code: "TINY_OR_HIDDEN_TEXT",
         severity: "low",
@@ -342,6 +408,32 @@ export function analyzeAtsDocument(pages = []) {
     }
   }
 
+  const rawText = analyzedPages
+    .map((p) => p.rawText)
+    .filter(Boolean)
+    .join("\n\n");
+
+  // 1. Parseability & Layout (30 pts)
+  let parseabilityScore = 0;
+  if (analyzedPages.length === 1) {
+    parseabilityScore += 10;
+  } else if (analyzedPages.length > 1) {
+    warnings.push({
+      code: "MULTI_PAGE_RESUME",
+      severity: "medium",
+      pageNumber: 2,
+      message: `Resume spans ${analyzedPages.length} pages. Keep undergrad resumes to 1 concise page.`,
+    });
+  }
+  if (!hasMultiColumn) parseabilityScore += 10;
+  let glyphPoints = 10;
+  if (hasEmptyPage) glyphPoints -= 10;
+  if (hasUnmapped) glyphPoints -= 5;
+  if (hasPua) glyphPoints -= 3;
+  if (hasTiny) glyphPoints -= 2;
+  parseabilityScore += Math.max(0, glyphPoints);
+
+  // 2. Structure & Section Rules (25 pts)
   const detectedSectionNames = new Set(allSections.map((s) => s.name));
   const coreSections = ["Experience", "Education", "Skills"];
   const missingCore = coreSections.filter((s) => !detectedSectionNames.has(s));
@@ -355,19 +447,175 @@ export function analyzeAtsDocument(pages = []) {
     });
   }
 
-  let score = 100;
-  for (const w of warnings) {
-    if (w.severity === "high") score -= 20;
-    else if (w.severity === "medium") score -= 10;
-    else score -= 5;
+  let sectionPoints = 0;
+  for (const sec of ["Education", "Experience", "Projects", "Skills"]) {
+    if (detectedSectionNames.has(sec)) sectionPoints += 3;
   }
-  score = Math.max(0, Math.min(100, score));
+
+  let linkPoints = 0;
+  if (EMAIL_REGEX.test(rawText)) linkPoints += 3;
+  if (GITHUB_URL_REGEX.test(rawText)) linkPoints += 2;
+  if (LINKEDIN_URL_REGEX.test(rawText)) linkPoints += 2;
+  if (allLines.length > 0 && linkPoints < 7) {
+    const missingLinks = [];
+    if (!EMAIL_REGEX.test(rawText)) missingLinks.push("email");
+    if (!GITHUB_URL_REGEX.test(rawText)) missingLinks.push("github.com/username");
+    if (!LINKEDIN_URL_REGEX.test(rawText)) {
+      missingLinks.push("linkedin.com/in/username");
+    }
+    warnings.push({
+      code: "MISSING_SPELLED_OUT_LINKS",
+      severity: "low",
+      pageNumber: 1,
+      message: `Spell out header contact info in plain text (${missingLinks.join(", ")}) so portals and printed copies preserve links.`,
+    });
+  }
+
+  let skillsPoints = detectedSectionNames.has("Skills") ? 6 : 0;
+  if (C_CPP_COMBINED_REGEX.test(rawText)) {
+    skillsPoints = Math.max(0, skillsPoints - 3);
+    warnings.push({
+      code: "C_CPP_COMBINED",
+      severity: "low",
+      pageNumber: 1,
+      message: `Separate "C" and "C++" in Skills instead of writing "C/C++".`,
+    });
+  }
+  if (OBVIOUS_FILLER_REGEX.test(rawText)) {
+    skillsPoints = Math.max(0, skillsPoints - 3);
+    warnings.push({
+      code: "OBVIOUS_SKILLS_FILLER",
+      severity: "low",
+      pageNumber: 1,
+      message: `Remove IDEs/editors or obvious tools (e.g. VS Code, Microsoft Word) from Skills.`,
+    });
+  }
+  const structureScore = sectionPoints + linkPoints + skillsPoints;
+
+  // 3. Bullet Impact & Google XYZ (30 pts)
+  const bulletLines = allLines
+    .map((l) => {
+      const m = BULLET_LINE_REGEX.exec(l.text.trim());
+      return m ? m[1].trim() : null;
+    })
+    .filter(Boolean);
+
+  let impactScore = 0;
+  if (bulletLines.length === 0) {
+    if (allLines.length > 0) {
+      warnings.push({
+        code: "NO_ACTION_BULLETS",
+        severity: "medium",
+        pageNumber: 1,
+        message: `No bullet points detected. Use concise action bullets with the Google XYZ formula (Accomplished X, measured by Y, by doing Z).`,
+      });
+    }
+  } else {
+    const metricCount = bulletLines.filter((b) => METRIC_REGEX.test(b)).length;
+    const metricRatio = metricCount / bulletLines.length;
+    const metricPoints = Math.round(15 * Math.min(1, metricRatio / 0.6));
+    if (metricRatio < 0.4) {
+      warnings.push({
+        code: "LOW_METRIC_DENSITY",
+        severity: "medium",
+        pageNumber: 1,
+        message: `Only ${metricCount} of ${bulletLines.length} bullets include numbers or scale. Quantify impact (%, users, latency, dataset size).`,
+      });
+    }
+
+    const strongCount = bulletLines.filter((b) => {
+      const firstWord = b.split(/\s+/)[0]?.toLowerCase().replace(/[^a-z]/g, "");
+      return STRONG_VERBS.has(firstWord);
+    }).length;
+    const weakCount = bulletLines.filter((b) =>
+      WEAK_OPENER_REGEX.test(b),
+    ).length;
+    const verbPoints = Math.max(
+      0,
+      Math.round(10 * (strongCount / bulletLines.length)) - weakCount * 2,
+    );
+    if (weakCount > 0) {
+      warnings.push({
+        code: "PASSIVE_BULLET_OPENERS",
+        severity: "low",
+        pageNumber: 1,
+        message: `Found ${weakCount} passive bullet opener(s) (e.g. "Helped", "Worked with"). Lead with strong action verbs like Built, Implemented, or Reduced.`,
+      });
+    }
+
+    let disciplinePoints = 5;
+    if (bulletLines.some((b) => VAGUE_QUANTIFIER_REGEX.test(b))) {
+      disciplinePoints -= 2;
+    }
+    if (detectedSectionNames.has("Summary")) {
+      disciplinePoints -= 3;
+      warnings.push({
+        code: "SUMMARY_SECTION_PRESENT",
+        severity: "low",
+        pageNumber: 1,
+        message: `Skip Summary/Objective paragraphs on student resumes unless pivoting fields; use that space for Projects or Experience.`,
+      });
+    }
+    impactScore = metricPoints + verbPoints + Math.max(0, disciplinePoints);
+  }
+
+  // 4. PittCSC Hygiene (15 pts)
+  let hygieneScore = allLines.length > 0 ? 15 : 0;
+  if (COURSE_CODE_REGEX.test(rawText)) {
+    hygieneScore -= 5;
+    warnings.push({
+      code: "RAW_COURSE_CODES",
+      severity: "low",
+      pageNumber: 1,
+      message: `Use readable course names (e.g. "Data Structures & Algorithms") instead of raw course codes.`,
+    });
+  }
+  if (detectedSectionNames.has("Education") && HIGH_SCHOOL_REGEX.test(rawText)) {
+    hygieneScore -= 3;
+    warnings.push({
+      code: "HIGH_SCHOOL_LISTED",
+      severity: "low",
+      pageNumber: 1,
+      message: `Drop high school activities once you have college coursework and projects.`,
+    });
+  }
+  const gpaMatch = GPA_VALUE_REGEX.exec(rawText);
+  if (gpaMatch && Number.parseFloat(gpaMatch[1]) < 3.5) {
+    hygieneScore -= 2;
+    warnings.push({
+      code: "LOW_GPA_LISTED",
+      severity: "low",
+      pageNumber: 1,
+      message: `Consider omitting GPAs below 3.50/4.00 and focusing on technical projects and experience.`,
+    });
+  }
+  if (FIRST_PERSON_REGEX.test(rawText)) {
+    hygieneScore -= 5;
+    warnings.push({
+      code: "FIRST_PERSON_PRONOUNS",
+      severity: "low",
+      pageNumber: 1,
+      message: `Avoid first-person pronouns (me, my, we, our) in resume bullets.`,
+    });
+  }
+  hygieneScore = Math.max(0, hygieneScore);
+
+  const score = Math.max(
+    0,
+    Math.min(100, parseabilityScore + structureScore + impactScore + hygieneScore),
+  );
 
   return {
-    rawText: analyzedPages.map((p) => p.rawText).filter(Boolean).join("\n\n"),
+    rawText,
     lines: allLines,
     sections: allSections,
     warnings,
     score,
+    breakdown: {
+      parseability: { label: "Parseability & layout", score: parseabilityScore, max: 30 },
+      structure: { label: "Structure & links", score: structureScore, max: 25 },
+      impact: { label: "Bullet impact (XYZ)", score: impactScore, max: 30 },
+      hygiene: { label: "PittCSC hygiene", score: hygieneScore, max: 15 },
+    },
   };
 }

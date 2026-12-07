@@ -56,6 +56,29 @@ export default function AtsXrayPanel({ xrayMode, onToggleXrayMode, analysis }) {
 
       {analysis ? (
         <>
+          {analysis.breakdown && (
+            <div className="csc-rr-section">
+              <div className="csc-rr-section-head">
+                <span>PittCSC Rubric Breakdown</span>
+              </div>
+              <div className="flex flex-col gap-1.5 text-xs">
+                {Object.values(analysis.breakdown).map((cat) => (
+                  <div
+                    key={cat.label}
+                    className="flex items-center justify-between gap-2"
+                  >
+                    <span style={{ color: "var(--rr-muted)" }}>
+                      {cat.label}
+                    </span>
+                    <span style={{ fontWeight: 600 }}>
+                      {cat.score}/{cat.max}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           <div className="csc-rr-section">
             <div className="csc-rr-section-head">
               <span>Diagnostics</span>

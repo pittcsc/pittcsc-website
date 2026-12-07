@@ -310,20 +310,24 @@ test("ats-xray: reading order, section detection, and multi-column/PUA warnings"
     fBold: { fontFamily: "Helvetica-Bold" },
   };
 
-  // Single-column clean resume
+  // Single-column clean resume following PittCSC Z2O guide
   const rawCleanPage = {
     pageWidth: 612,
     pageHeight: 792,
     styles,
     items: [
       pdfItem("Jordan Lee", 50, 740, { height: 16, fontName: "fBold" }),
+      pdfItem("jordan@pitt.edu | github.com/jordanlee | linkedin.com/in/jordanlee", 50, 722),
       pdfItem("Education", 50, 700, { height: 12, fontName: "fBold" }),
-      pdfItem("University of Pittsburgh - B.S. Computer Science", 50, 682),
+      pdfItem("University of Pittsburgh - B.S. Computer Science | GPA 3.85", 50, 682),
       pdfItem("Experience", 50, 640, { height: 12, fontName: "fBold" }),
       pdfItem("Software Engineering Intern", 50, 622, { fontName: "fBold" }),
-      pdfItem("Projects", 50, 580, { height: 12, fontName: "fBold" }),
-      pdfItem("Skills", 50, 540, { height: 12, fontName: "fBold" }),
-      pdfItem("TypeScript, Go, PostgreSQL", 50, 522),
+      pdfItem("- Reduced API p95 latency by 34% across 120k daily requests using Redis caching.", 50, 606),
+      pdfItem("- Built automated CI test suite covering 45+ endpoints.", 50, 590),
+      pdfItem("Projects", 50, 560, { height: 12, fontName: "fBold" }),
+      pdfItem("- Engineered distributed log compactor handling 18k writes/sec.", 50, 544),
+      pdfItem("Skills", 50, 510, { height: 12, fontName: "fBold" }),
+      pdfItem("TypeScript, Go, PostgreSQL", 50, 492),
     ],
   };
 
@@ -337,6 +341,40 @@ test("ats-xray: reading order, section detection, and multi-column/PUA warnings"
   const cleanDoc = analyzeAtsDocument([rawCleanPage]);
   assert.equal(cleanDoc.score, 100);
   assert.equal(cleanDoc.warnings.length, 0);
+  assert.equal(cleanDoc.breakdown.parseability.score, 30);
+  assert.equal(cleanDoc.breakdown.structure.score, 25);
+  assert.equal(cleanDoc.breakdown.impact.score, 30);
+  assert.equal(cleanDoc.breakdown.hygiene.score, 15);
+
+  // PittCSC guide rule checks (C/C++, passive opener, raw course code, 2 pages)
+  const guideIssueDoc = analyzeAtsDocument([
+    {
+      pageWidth: 612,
+      pageHeight: 792,
+      styles,
+      items: [
+        pdfItem("Education", 50, 700, { fontName: "fBold" }),
+        pdfItem("Coursework: MATH0240, CS0445", 50, 682),
+        pdfItem("Experience", 50, 650, { fontName: "fBold" }),
+        pdfItem("- Helped team with backend tasks", 50, 634),
+        pdfItem("Skills", 50, 600, { fontName: "fBold" }),
+        pdfItem("C/C++, Python, VS Code", 50, 582),
+      ],
+    },
+    {
+      pageWidth: 612,
+      pageHeight: 792,
+      styles,
+      items: [pdfItem("Additional Projects", 50, 700)],
+    },
+  ]);
+  const guideCodes = guideIssueDoc.warnings.map((w) => w.code);
+  assert.ok(guideCodes.includes("MULTI_PAGE_RESUME"));
+  assert.ok(guideCodes.includes("C_CPP_COMBINED"));
+  assert.ok(guideCodes.includes("OBVIOUS_SKILLS_FILLER"));
+  assert.ok(guideCodes.includes("PASSIVE_BULLET_OPENERS"));
+  assert.ok(guideCodes.includes("RAW_COURSE_CODES"));
+  assert.ok(guideIssueDoc.score < 70);
 
   // Two-column + PUA icon glyph resume
   const messyDoc = analyzeAtsDocument([
