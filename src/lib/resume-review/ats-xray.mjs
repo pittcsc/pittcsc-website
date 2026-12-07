@@ -259,10 +259,19 @@ export function analyzeAtsPage({
     }
   }
 
+const RIGHT_ALIGNED_META_REGEX =
+  /^(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\s+\d{4}|(?:spring|summer|fall|winter)\s+\d{4}|\d{4}\s*[-–—]|expected\s+|present$|remote$|hybrid$|[A-Za-z .'-]+,\s*[A-Z]{2}$|GPA\b)/i;
   const puaCount = extracted.filter((i) => i.hasPua).length;
   const replacementCount = extracted.filter((i) => i.hasReplacement).length;
   const tinyCount = extracted.filter((i) => i.isTiny).length;
-  const columnGapLines = lines.filter((l) => l.hasColumnGap);
+  const columnGapLines = lines.filter((l) => {
+    if (!l.hasColumnGap) return false;
+    const parts = l.text.split(" | ");
+    if (parts.length === 2 && RIGHT_ALIGNED_META_REGEX.test(parts[1].trim())) {
+      return false;
+    }
+    return true;
+  });
 
   return {
     pageNumber,
@@ -282,9 +291,12 @@ export function analyzeAtsPage({
 const STRONG_VERBS = new Set([
   "accelerated",
   "achieved",
+  "aggregated",
+  "analyzed",
   "architected",
   "automated",
   "built",
+  "conducted",
   "created",
   "cut",
   "decreased",
@@ -295,6 +307,8 @@ const STRONG_VERBS = new Set([
   "engineered",
   "established",
   "expanded",
+  "exploited",
+  "hardened",
   "implemented",
   "improved",
   "increased",
@@ -306,6 +320,7 @@ const STRONG_VERBS = new Set([
   "migrated",
   "optimized",
   "pioneered",
+  "redteamed",
   "reduced",
   "refactored",
   "redesigned",
@@ -313,6 +328,7 @@ const STRONG_VERBS = new Set([
   "shipped",
   "spearheaded",
   "streamlined",
+  "surfaced",
   "taught",
   "tested",
 ]);
