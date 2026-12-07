@@ -8,6 +8,7 @@ import React, {
 import { createPortal } from "react-dom";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
+  faArrowLeft,
   faCheck,
   faCommentMedical,
   faLock,
@@ -108,6 +109,7 @@ export default function ResumeReviewModal({
   identity,
   defaultTheme = "dark",
   initialOpenShare = false,
+  backLabel = "",
 }) {
   if (!open || typeof document === "undefined") return null;
 
@@ -120,6 +122,7 @@ export default function ResumeReviewModal({
       identity={identity}
       defaultTheme={defaultTheme}
       initialOpenShare={initialOpenShare}
+      backLabel={backLabel}
     />,
     document.body,
   );
@@ -133,6 +136,7 @@ function ResumeReviewDialog({
   identity,
   defaultTheme,
   initialOpenShare,
+  backLabel,
 }) {
   const isSharedMode = Boolean(shareToken);
   const request = useMemo(
@@ -976,6 +980,17 @@ function ResumeReviewDialog({
       >
         <header className="csc-rr-header">
           <div className="csc-rr-header-left">
+            {backLabel && (
+              <button
+                type="button"
+                className="csc-rr-btn"
+                style={{ height: 30, fontSize: "0.8rem" }}
+                onClick={() => void handleClose()}
+              >
+                <FontAwesomeIcon icon={faArrowLeft} />
+                {backLabel}
+              </button>
+            )}
             <h2 className="csc-rr-title">
               Resume Review: {candidateDisplayName}
             </h2>

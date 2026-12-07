@@ -397,7 +397,7 @@ export default function ResumeReviewsBoard({ identity }) {
               />
               <input
                 type="search"
-                className="csc-rrb-search-input"
+                className="csc-rrb-search-input csc-field-bare"
                 aria-label="Search resumes"
                 placeholder="Search resumes..."
                 value={input}
@@ -438,7 +438,7 @@ export default function ResumeReviewsBoard({ identity }) {
                   <input
                     id="rrb-company"
                     type="search"
-                    className="csc-rrb-filter-input"
+                    className="csc-rrb-filter-input csc-field-bare"
                     value={companyInput}
                     maxLength={160}
                     placeholder="e.g. Google"
@@ -669,6 +669,7 @@ export default function ResumeReviewsBoard({ identity }) {
           memberName={reviewTarget.name}
           identity={identity}
           defaultTheme="light"
+          backLabel="Resume Reviews"
         />
       )}
     </section>
