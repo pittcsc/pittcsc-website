@@ -309,8 +309,49 @@ const GITHUB_URL_REGEX = /github\.com\/[A-Za-z0-9_-]+/i;
 const LINKEDIN_URL_REGEX = /linkedin\.com\/in\/[A-Za-z0-9_-]+/i;
 const STANDARD_SECTION_NAMES = new Set(SECTION_PATTERNS.map((p) => p.name));
 const HEADER_LINE_LIMIT = 8;
-const CONTACT_LINE_REGEX =
-  /@|github|linkedin|\bin\/[\w-]+|\(?\d{3}\)?[-.\s]\d{3}[-.\s]\d{4}/i;
+const CONTACT_URL_REGEX = /(?:github|linkedin)\.com|\bin\/[\w-]+/i;
+// A contact label opens the line or one of its "|" parts: "LinkedIn",
+// "GitHub: jordanlee". "Built a pipeline with GitHub Actions" is not one.
+const CONTACT_LABEL_REGEX =
+  /^(?:linkedin|github|e-?mail|phone|mobile|portfolio|website)\b/i;
+const PHONE_CANDIDATE_REGEX = /\+?\d[\d\s().-]{6,}\d/g;
+const YEAR_RANGE_REGEX = /^\d{4}\s*[-.]\s*\d{4}$/;
+
+// Covers "+44 20 7946 0958" as well as "724-555-0100". The digit count keeps
+// years, GPAs, and ZIP codes out.
+function hasPhoneNumber(text) {
+  return (text.match(PHONE_CANDIDATE_REGEX) || []).some((candidate) => {
+    const digits = candidate.replace(/\D/g, "").length;
+    return digits >= 7 && digits <= 15 && !YEAR_RANGE_REGEX.test(candidate.trim());
+  });
+}
+
+function isContactLine(line) {
+  if (line.bullet) return false;
+  return (
+    EMAIL_REGEX.test(line.text) ||
+    CONTACT_URL_REGEX.test(line.text) ||
+    hasPhoneNumber(line.text) ||
+    line.text.split(/\s*[|•·]\s*/).some((part) => CONTACT_LABEL_REGEX.test(part))
+  );
+}
+
+// The header runs from the top of page 1 to the first body section. A bold
+// tagline under the name reads as a custom heading, so a custom heading ends
+// the header only after the contact details. A bold "LINKEDIN" label also
+// reads as a heading, so contact lines are recognised before headings are.
+function headerContactLines(lines) {
+  const found = [];
+  for (const line of lines.slice(0, HEADER_LINE_LIMIT)) {
+    if (isContactLine(line)) {
+      found.push(line);
+      continue;
+    }
+    if (!line.isSectionHeading) continue;
+    if (STANDARD_SECTION_NAMES.has(line.section) || found.length > 0) break;
+  }
+  return found;
+}
 const C_CPP_COMBINED_REGEX = /\bC\s*\/\s*C\+\+/i;
 // Only tools every applicant is assumed to have. Specialised tools (CLion,
 // GDB, CMake, Jira) show real experience and are not filler.
@@ -946,17 +987,7 @@ export function analyzeAtsDocument(pages = []) {
     }
     // A missing link has no line of its own, so point at the contact line
     // where the reader has to add it.
-    // The header ends at the first standard section. A bold tagline under
-    // the name reads as a custom heading, so a line's own section cannot be
-    // used to tell whether it is still in the header.
-    const firstPageLines = analyzedPages[0]?.lines || [];
-    const headerEnd = firstPageLines.findIndex(
-      (l) => l.isSectionHeading && STANDARD_SECTION_NAMES.has(l.section),
-    );
-    const contactLines = firstPageLines
-      .slice(0, headerEnd === -1 ? HEADER_LINE_LIMIT : headerEnd)
-      .slice(0, HEADER_LINE_LIMIT)
-      .filter((l) => !l.isSectionHeading && CONTACT_LINE_REGEX.test(l.text));
+    const contactLines = headerContactLines(analyzedPages[0]?.lines || []);
     warnings.push({
       code: "MISSING_SPELLED_OUT_LINKS",
       severity: "low",

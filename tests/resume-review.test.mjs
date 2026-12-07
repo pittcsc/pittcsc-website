@@ -879,6 +879,64 @@ test("ats-xray: a missing contact link points at the header contact line", () =>
     assert.deepEqual(find(styled).lines, [{ pageNumber: 1, index: line.index }]);
   }
 
+  const lines = (items) =>
+    find(
+      analyzeAtsDocument([{ pageWidth: 612, pageHeight: 792, styles, items }]),
+    ).lines.map((l) => l.index);
+  const name = pdfItem("Jordan Lee", 50, 740, { height: 16, fontName: "fBold" });
+  const education = [
+    pdfItem("Education", 50, 640, { height: 12, fontName: "fBold" }),
+    pdfItem("University of Pittsburgh", 50, 624),
+  ];
+
+  // The header ends at a custom body section: a bullet that names GitHub
+  // under "SELECTED WORK" is not contact info.
+  assert.deepEqual(
+    lines([
+      name,
+      pdfItem("jordan@pitt.edu | in/jordan-lee", 50, 722),
+      pdfItem("SELECTED WORK", 50, 700, { fontName: "fBold" }),
+      pdfItem("- Built a CI pipeline with GitHub Actions", 50, 684),
+      ...education,
+    ]),
+    [2],
+  );
+  // The same bullet with no contact line above it is still not contact info.
+  assert.deepEqual(
+    lines([
+      name,
+      pdfItem("SELECTED WORK", 50, 700, { fontName: "fBold" }),
+      pdfItem("Built a CI pipeline with GitHub Actions", 50, 684),
+      ...education,
+    ]),
+    [],
+  );
+  // A standalone bold label reads as a heading and is still a contact line.
+  assert.deepEqual(
+    lines([
+      name,
+      pdfItem("jordan@pitt.edu", 50, 722),
+      pdfItem("LINKEDIN", 50, 706, { fontName: "fBold" }),
+      ...education,
+    ]),
+    [2, 3],
+  );
+  // "@" in a job title is not an email. An international number is a phone.
+  assert.deepEqual(
+    lines([
+      name,
+      pdfItem("Software Engineer @ Acme", 50, 722),
+      pdfItem("+44 20 7946 0958", 50, 706),
+      ...education,
+    ]),
+    [3],
+  );
+  // A year range is not a phone number.
+  assert.deepEqual(
+    lines([name, pdfItem("2025 - 2026", 50, 722), ...education]),
+    [],
+  );
+
   // With no contact line there is nothing to point at.
   const bare = find(analyze(null));
   assert.deepEqual(bare.lines, []);

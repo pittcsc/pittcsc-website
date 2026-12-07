@@ -454,8 +454,9 @@ const PdfPage = React.memo(function PdfPage({
           if (!xrayMode && !focused) return null;
           // A located line takes the colour of its suggestion: a line with no
           // finding of its own (a contact line missing a link) is not "clean".
+          // The rest of the overlay keeps each line's own status.
           const tone =
-            (!xrayMode && (previewed ? xrayPreview : xrayFocus)?.tone) ||
+            (focused && (previewed ? xrayPreview : xrayFocus)?.tone) ||
             line.status ||
             "clean";
           return (
