@@ -102,8 +102,39 @@
     border: 1px solid $acc-hairline;
     border-radius: 0.75rem;
   }
-  .csc-points-form select {
-    appearance: auto;
+  .csc-points-activity-select {
+    position: relative;
+    margin-top: 0.5rem;
+
+    select {
+      display: block;
+      appearance: none;
+      margin-top: 0;
+      padding-inline-end: 2.5rem;
+    }
+
+    &::after {
+      content: "";
+      position: absolute;
+      top: 50%;
+      inset-inline-end: 1rem;
+      width: 0.45rem;
+      height: 0.45rem;
+      border-right: 1.5px solid $acc-ink;
+      border-bottom: 1.5px solid $acc-ink;
+      transform: translateY(-75%) rotate(45deg);
+      pointer-events: none;
+    }
+
+    @media (forced-colors: active) {
+      select {
+        appearance: auto;
+        padding-inline-end: 1rem;
+      }
+      &::after {
+        content: none;
+      }
+    }
   }
   .csc-points-form .csc-points-submit {
     align-self: flex-end;

@@ -296,18 +296,20 @@ export default function PointsProfile({
                 <div className="csc-points-form-row">
                   <div>
                     <label htmlFor="point-category">Activity</label>
-                    <select
-                      id="point-category"
-                      value={category}
-                      onChange={(event) => setCategory(event.target.value)}
-                      required
-                    >
-                      {categories.map((item) => (
-                        <option key={item.code} value={item.code}>
-                          {item.label} · {item.points} points
-                        </option>
-                      ))}
-                    </select>
+                    <div className="csc-points-activity-select">
+                      <select
+                        id="point-category"
+                        value={category}
+                        onChange={(event) => setCategory(event.target.value)}
+                        required
+                      >
+                        {categories.map((item) => (
+                          <option key={item.code} value={item.code}>
+                            {item.label} · {item.points} points
+                          </option>
+                        ))}
+                      </select>
+                    </div>
                   </div>
                   <div>
                     <label htmlFor="point-url">
@@ -369,8 +371,9 @@ export default function PointsProfile({
                     required
                   />
                   <div className="csc-points-summary-details">
-                    <p style={{fontStyle: "italic" }} id="point-summary-help">
-                      Other signed-in members can see this on your profile if leaderboard sharing is on.
+                    <p style={{ fontStyle: "italic" }} id="point-summary-help">
+                      Other signed-in members can see this on your profile if
+                      leaderboard sharing is on.
                     </p>
                     {showSummaryCount && (
                       <p
@@ -380,7 +383,6 @@ export default function PointsProfile({
                         }
                       >
                         {summaryLength}/{MAX_POINT_SUMMARY_LENGTH} characters
-                        {summaryTooLong && " — over the limit"}
                       </p>
                     )}
                   </div>
