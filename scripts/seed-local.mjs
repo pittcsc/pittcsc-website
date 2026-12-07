@@ -14,10 +14,70 @@ import { localServiceRoleKey } from "./local-dev.mjs";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const OPERATOR = "local-seed";
 
-const SAMPLE_PDF = Buffer.from(
-  "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Count 1/Kids[3 0 R]>>endobj\n3 0 obj<</Type/Page/MediaBox[0 0 612 792]/Parent 2 0 R/Resources<</Font<</F1 4 0 R>>>>/Contents 5 0 R>>endobj\n4 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\n5 0 obj<</Length 58>>stream\nBT /F1 18 Tf 72 720 Td (PittCSC Local Demo Resume) Tj ET\nendstream\nendobj\nxref\n0 6\n0000000000 65535 f \n0000000009 00000 n \n0000000056 00000 n \n0000000111 00000 n \n0000000238 00000 n \n0000000306 00000 n \ntrailer<</Size 6/Root 1 0 R>>\nstartxref\n413\n%%EOF\n",
-  "utf8",
-);
+// The sample resume has one line for each ATS X-Ray line check (clean, guide
+// tip, and ATS risk), so the seeded review shows every overlay state.
+// Each row is [text, x, y, size, bold].
+const SAMPLE_RESUME_LINES = [
+  ["Jordan Lee", 50, 740, 18, true],
+  ["jordan@pitt.edu | github.com/jordanlee | linkedin.com/in/jordanlee", 50, 722, 10],
+  ["Education", 50, 696, 12, true],
+  ["University of Pittsburgh, B.S. Computer Science", 50, 680, 10, true],
+  ["Expected May 2027", 470, 680, 10],
+  ["GPA: 3.20/4.00", 50, 666, 10],
+  ["Coursework: CS 0445, MATH0240, Operating Systems", 50, 652, 10],
+  ["Central High School, National Honor Society", 50, 638, 10],
+  ["Experience", 50, 612, 12, true],
+  ["Software Engineering Intern, Example Corp", 50, 596, 10, true],
+  ["May 2026 - Aug 2026", 462, 596, 10],
+  ["- Reduced API p95 latency by 34% across 120k daily requests using Redis caching.", 50, 582, 10],
+  ["- Built a dashboard for the operations team that tracks deploy health and", 50, 568, 10],
+  ["serves 1,200 weekly users.", 58, 556, 10],
+  ["- Helped the team with backend tasks and code reviews.", 50, 542, 10],
+  ["- Implemented a new onboarding flow for the mobile app.", 50, 528, 10],
+  ["Projects", 50, 502, 12, true],
+  ["Log Compactor", 50, 486, 10, true],
+  ["- Engineered a distributed log compactor handling 18k writes/sec.", 50, 472, 10],
+  ["- Wrote my own parser because we needed custom syntax.", 50, 458, 10],
+  ["Skills", 50, 432, 12, true],
+  ["Languages: C/C++, Python, Go, TypeScript", 50, 416, 10],
+  ["Tools: VS Code, IntelliJ, Microsoft Word, Team player", 50, 402, 10],
+  ["Frameworks: React, PostgreSQL, Docker", 50, 388, 10],
+  ["Interests", 50, 362, 10],
+  ["Open source, hackathons", 330, 362, 10],
+  ["python java kubernetes aws react keyword stuffing", 50, 340, 5],
+];
+
+function buildSamplePdf(rows) {
+  const content = rows
+    .map(([text, x, y, size, bold]) => {
+      const escaped = text.replace(/[\\()]/g, "\\$&");
+      return `BT /${bold ? "F2" : "F1"} ${size} Tf ${x} ${y} Td (${escaped}) Tj ET`;
+    })
+    .join("\n");
+  const objects = [
+    "<</Type/Catalog/Pages 2 0 R>>",
+    "<</Type/Pages/Count 1/Kids[3 0 R]>>",
+    "<</Type/Page/MediaBox[0 0 612 792]/Parent 2 0 R/Resources<</Font<</F1 4 0 R/F2 5 0 R>>>>/Contents 6 0 R>>",
+    "<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>",
+    "<</Type/Font/Subtype/Type1/BaseFont/Helvetica-Bold>>",
+    `<</Length ${content.length}>>stream\n${content}\nendstream`,
+  ];
+  let pdf = "%PDF-1.4\n";
+  const offsets = objects.map((body, idx) => {
+    const offset = pdf.length;
+    pdf += `${idx + 1} 0 obj${body}endobj\n`;
+    return offset;
+  });
+  const xrefStart = pdf.length;
+  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  for (const offset of offsets) {
+    pdf += `${String(offset).padStart(10, "0")} 00000 n \n`;
+  }
+  pdf += `trailer<</Size ${objects.length + 1}/Root 1 0 R>>\nstartxref\n${xrefStart}\n%%EOF\n`;
+  return Buffer.from(pdf, "latin1");
+}
+
+const SAMPLE_PDF = buildSamplePdf(SAMPLE_RESUME_LINES);
 
 export const SEED_PERSONAS = [
   {
