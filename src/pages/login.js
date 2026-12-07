@@ -8,6 +8,7 @@ import {
   LOCAL_DEV_PERSONAS,
   RESEND_SECONDS,
   isLocalDevLoginEnabled,
+  resolveDevPersona,
   safeReturnTo,
 } from "../lib/auth/policy.mjs";
 import logo from "../images/hero_image.png";
@@ -130,13 +131,14 @@ export default function Login({ location }) {
   const [retryAt, setRetryAt] = useState(0);
   const [now, setNow] = useState(0);
   const [devLoginReady, setDevLoginReady] = useState(false);
+  const autoDevAttempted = useRef(false);
   const inputRef = useRef(null);
   const inFlight = useRef(false);
   const mounted = useRef(true);
   const cooldowns = useRef(new Map());
-  const destination = safeReturnTo(
-    new URLSearchParams(location.search).get("returnTo"),
-  );
+  const searchParams = new URLSearchParams(location.search);
+  const destination = safeReturnTo(searchParams.get("returnTo"));
+  const devPersonaParam = searchParams.get("dev");
   const remaining = Math.max(0, Math.ceil((retryAt - now) / 1000));
 
   useEffect(() => {
@@ -160,6 +162,19 @@ export default function Login({ location }) {
   useEffect(() => {
     if (auth.status === "signedOut") warmApi();
   }, [auth.status]);
+  useEffect(() => {
+    if (
+      process.env.NODE_ENV !== "development" ||
+      !devLoginReady ||
+      auth.status !== "signedOut" ||
+      autoDevAttempted.current
+    )
+      return;
+    const persona = resolveDevPersona(devPersonaParam);
+    if (!persona) return;
+    autoDevAttempted.current = true;
+    void quickDevLogin(persona.email);
+  }, [auth.status, devLoginReady, devPersonaParam]);
   useEffect(() => {
     setNow(Date.now());
     if (!retryAt) return undefined;
@@ -445,6 +460,10 @@ export default function Login({ location }) {
               <span className="csc-login-dev-badge">Local dev</span>
               <span>Quick sign-in (no OTP)</span>
             </div>
+            <p className="csc-login-dev-hint">
+              Click a persona to sign in instantly. Run{" "}
+              <code>mise run seed</code> if profiles are empty.
+            </p>
             <div className="csc-login-dev-grid">
               {LOCAL_DEV_PERSONAS.map((persona) => (
                 <button

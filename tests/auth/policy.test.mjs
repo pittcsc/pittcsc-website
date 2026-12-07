@@ -6,6 +6,7 @@ import {
   loginURL,
   isLoopbackOrigin,
   isLocalDevLoginEnabled,
+  resolveDevPersona,
 } from "../../src/lib/auth/policy.mjs";
 
 test("Pitt email UX validation accepts only the exact domain", () => {
@@ -85,4 +86,7 @@ test("local dev quick login only activates in development on loopback", () => {
     }),
     false,
   );
+  assert.equal(resolveDevPersona("foundry")?.email, "csc-demo-foundry@pitt.edu");
+  assert.equal(resolveDevPersona("  STAFF ")?.id, "staff");
+  assert.equal(resolveDevPersona("unknown"), null);
 });

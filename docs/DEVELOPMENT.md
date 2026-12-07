@@ -247,10 +247,14 @@ API started here receives the matching `FRONTEND_ORIGIN` through its environment
 rather than an edit to `backend/.env`. An API that is already running has to
 allow that origin already; the command stops and says so when it does not.
 
-To open one of the views, go to `/login` in a new private window and click one
-of the **Local dev** quick sign-in buttons (enabled only in local development
-when started with `mise run dev` or `mise run demo`), or enter the address,
-click "Send code", and read the code from Mailpit:
+To open one of the views, go to `/login` (or `/login?dev=member`,
+`/login?dev=foundry`, `/login?dev=staff`, `/login?dev=alumni`,
+`/login?dev=incomplete`) in a new private window and click one of the **Local
+dev** quick sign-in buttons (enabled only in local development when started with
+`mise run dev` or `mise run demo`). On `/dashboard/*`, a dev-only **Persona**
+switcher pill in the bottom-right corner lets you switch personas in one click.
+You can also enter the address, click "Send code", and read the code from
+Mailpit:
 
 ```sh
 mise run demo:code csc-demo-member@pitt.edu

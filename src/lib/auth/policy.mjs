@@ -64,6 +64,18 @@ export function isLocalDevLoginEnabled({
   return ["127.0.0.1", "localhost", "::1", "[::1]"].includes(host);
 }
 
+export function resolveDevPersona(value) {
+  const key = String(value ?? "")
+    .trim()
+    .toLowerCase();
+  if (!key) return null;
+  return (
+    LOCAL_DEV_PERSONAS.find(
+      (persona) => persona.id === key || persona.email === key,
+    ) || null
+  );
+}
+
 export function normalizePittEmail(value) {
   const email = String(value ?? "")
     .trim()

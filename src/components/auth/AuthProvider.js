@@ -11,6 +11,7 @@ import {
   fetchIdentity,
   requestDevTokenHash,
 } from "../../lib/auth/client";
+import DevPersonaSwitcher from "./DevPersonaSwitcher";
 
 const AuthContext = createContext(null);
 
@@ -26,7 +27,12 @@ export function AuthProvider({ children }) {
     void store.start();
     return () => store.stop();
   }, [store]);
-  return <AuthContext.Provider value={store}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={store}>
+      {children}
+      {process.env.NODE_ENV === "development" && <DevPersonaSwitcher />}
+    </AuthContext.Provider>
+  );
 }
 
 export function useAuth() {
