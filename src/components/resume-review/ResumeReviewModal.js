@@ -107,6 +107,7 @@ export default function ResumeReviewModal({
   shareToken,
   identity,
   defaultTheme = "dark",
+  initialOpenShare = false,
 }) {
   if (!open || typeof document === "undefined") return null;
 
@@ -118,6 +119,7 @@ export default function ResumeReviewModal({
       shareToken={shareToken}
       identity={identity}
       defaultTheme={defaultTheme}
+      initialOpenShare={initialOpenShare}
     />,
     document.body,
   );
@@ -130,6 +132,7 @@ function ResumeReviewDialog({
   shareToken,
   identity,
   defaultTheme,
+  initialOpenShare,
 }) {
   const isSharedMode = Boolean(shareToken);
   const request = useMemo(
@@ -1079,6 +1082,7 @@ function ResumeReviewDialog({
               sharePermission={reviewMeta?.sharePermission || "none"}
               shareToken={reviewMeta?.shareToken || ""}
               onUpdateShare={handleUpdateShare}
+              initialOpenShare={initialOpenShare}
             />
             <button
               type="button"

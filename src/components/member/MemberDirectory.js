@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "gatsby";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faComment, faFilePdf } from "@fortawesome/free-regular-svg-icons";
+import { faArrowUpFromBracket, faShareNodes } from "@fortawesome/free-solid-svg-icons";
 import { getAuthClient } from "../../lib/auth/client";
 import { createAccountClient } from "../../lib/account/client.mjs";
 import MemberLink from "./MemberLink";
@@ -166,8 +167,23 @@ export default function MemberDirectory({ identity, resumeMode = false }) {
               Your resume
             </button>
             <Link className="csc-profile-edit" to="/dashboard/account">
-              Upload / share resume
+              <FontAwesomeIcon icon={faArrowUpFromBracket} />
+              Upload resume
             </Link>
+            <button
+              type="button"
+              className="csc-profile-edit"
+              onClick={() =>
+                setReviewTarget({
+                  id: identity.id,
+                  name: identity.name || "Your resume",
+                  initialOpenShare: true,
+                })
+              }
+            >
+              <FontAwesomeIcon icon={faShareNodes} />
+              Share review
+            </button>
           </div>
         )}
       </div>
@@ -461,6 +477,7 @@ export default function MemberDirectory({ identity, resumeMode = false }) {
           memberName={reviewTarget.name}
           identity={identity}
           defaultTheme="light"
+          initialOpenShare={Boolean(reviewTarget.initialOpenShare)}
         />
       )}
     </section>

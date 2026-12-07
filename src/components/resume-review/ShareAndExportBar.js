@@ -44,8 +44,18 @@ export default function ShareAndExportBar({
   sharePermission,
   shareToken,
   onUpdateShare,
+  initialOpenShare = false,
 }) {
-  const [openMenu, setOpenMenu] = useState(null);
+  const [openMenu, setOpenMenu] = useState(
+    initialOpenShare && canManageShare ? "share" : null,
+  );
+  const autoOpenedRef = useRef(false);
+  useEffect(() => {
+    if (initialOpenShare && canManageShare && !autoOpenedRef.current) {
+      autoOpenedRef.current = true;
+      setOpenMenu("share");
+    }
+  }, [initialOpenShare, canManageShare]);
   const [exporting, setExporting] = useState(false);
   const [shareBusy, setShareBusy] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
