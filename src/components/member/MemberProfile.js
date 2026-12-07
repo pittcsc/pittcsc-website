@@ -251,7 +251,7 @@ export default function MemberProfile({ identity, memberID }) {
                   {member.offersCoffee && <li>Coffee chats</li>}
                   {member.offersMentorship && <li>Mentorship</li>}
                   {member.offersReferrals && <li>Referrals</li>}
-                  {member.offersResumeReview && <li>Résumé reviews</li>}
+                  {member.offersResumeReview && <li>Resume reviews</li>}
                 </ul>
               </section>
             )}

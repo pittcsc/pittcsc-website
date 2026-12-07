@@ -42,7 +42,7 @@ func receiptImage(t *testing.T, kind string, w, h int) []byte {
 
 func TestRenderBudgetPDF(t *testing.T) {
 	start := time.Date(2027, 1, 15, 23, 0, 0, 0, time.UTC)
-	p := BudgetPackage{Event: Event{Title: "Résumé Workshop", Location: "Sennott Square", StartsAt: start, EndsAt: start.Add(time.Hour)}}
+	p := BudgetPackage{Event: Event{Title: "Resume Workshop", Location: "Sennott Square", StartsAt: start, EndsAt: start.Add(time.Hour)}}
 	// Enough rows to span several pages, plus names the core fonts can't fully encode.
 	for i := range 90 {
 		p.Attendees = append(p.Attendees, BudgetAttendee{Name: "Attendee " + strconv.Itoa(i+1), Email: "abc" + strconv.Itoa(i) + "@pitt.edu"})

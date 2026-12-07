@@ -64,7 +64,7 @@ test("staff can use a newly published template, save a draft, reopen it, and pub
     id: "upcoming-event",
     title: "Upcoming workshop",
     location: "Room 1",
-    description: "Bring your résumé.",
+    description: "Bring your resume.",
     foundryEvent: true,
     status: "active",
     startsAt: "2099-01-15T23:00:00Z",

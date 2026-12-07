@@ -202,7 +202,7 @@ const HELP_OFFERS = [
   ["offersCoffee", "Coffee chats"],
   ["offersMentorship", "Mentorship"],
   ["offersReferrals", "Referrals"],
-  ["offersResumeReview", "Résumé reviews"],
+  ["offersResumeReview", "Resume reviews"],
 ];
 
 function CareerFields({ form, change }) {
@@ -667,7 +667,7 @@ export default function MyAccount({ identity, onSaved, onLogout, returnTo }) {
             Your basic member entry remains visible. Sharing includes your
             photo, profile links, career details, bio, website, help offers, and
             contact email if provided. The Members directory never shows your
-            Pitt sign-in email or résumé.
+            Pitt sign-in email or resume.
           </p>
           {JSON.stringify(form) !==
             JSON.stringify(formFromProfile(profile)) && (
