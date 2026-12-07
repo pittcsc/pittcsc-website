@@ -184,12 +184,19 @@ function ResumeReviewDialog({
   latestStateRef.current = reviewState;
   const reviewMetaIdRef = useRef(reviewMeta?.id || "");
   reviewMetaIdRef.current = reviewMeta?.id || "";
+  const latestVersionRef = useRef(reviewMeta?.version);
+  latestVersionRef.current = reviewMeta?.version;
+  const strokeHistoryRef = useRef(strokeHistory);
+  strokeHistoryRef.current = strokeHistory;
   const pendingAnchorRef = useRef(pendingAnchor);
   pendingAnchorRef.current = pendingAnchor;
   const dirtyRef = useRef(false);
   const dirtySummaryRef = useRef("Updated resume review");
   const saveTimerRef = useRef(null);
   const savingPromiseRef = useRef(null);
+  const submittingSharedRef = useRef(false);
+  const respondingCommentRef = useRef(false);
+  const resizerCleanupRef = useRef(null);
 
   const isOwner = Boolean(
     identity?.id && identity.id === (reviewMeta?.candidateUserId || memberId),
@@ -234,7 +241,11 @@ function ResumeReviewDialog({
 
   const flushSave = useCallback(
     async (summaryOverride) => {
-      if (!dirtyRef.current || !canEdit) return true;
+      if (!canEdit) return true;
+      if (savingPromiseRef.current) {
+        await savingPromiseRef.current.catch(() => false);
+      }
+      if (!dirtyRef.current) return true;
       if (saveTimerRef.current) {
         clearTimeout(saveTimerRef.current);
         saveTimerRef.current = null;
@@ -242,8 +253,8 @@ function ResumeReviewDialog({
       const payload = {
         annotationsJson: latestStateRef.current,
         summary: summaryOverride || dirtySummaryRef.current || "Updated review",
-        ...(typeof reviewMeta?.version === "number"
-          ? { expectedVersion: reviewMeta.version }
+        ...(typeof latestVersionRef.current === "number"
+          ? { expectedVersion: latestVersionRef.current }
           : {}),
       };
       dirtyRef.current = false;
@@ -272,6 +283,7 @@ function ResumeReviewDialog({
               body: JSON.stringify(payload),
             });
           }
+          latestVersionRef.current = updated?.version;
           setReviewMeta(updated);
           setSaveStatus("saved");
           return true;
@@ -285,7 +297,13 @@ function ResumeReviewDialog({
 
       const p = run();
       savingPromiseRef.current = p;
-      return await p;
+      try {
+        return await p;
+      } finally {
+        if (savingPromiseRef.current === p) {
+          savingPromiseRef.current = null;
+        }
+      }
     },
     [
       canEdit,
@@ -295,7 +313,6 @@ function ResumeReviewDialog({
       memberId,
       identity?.id,
       selectedReviewId,
-      reviewMeta?.version,
     ],
   );
 
@@ -342,6 +359,15 @@ function ResumeReviewDialog({
     onClose?.();
   }, [flushSave, onClose]);
 
+  const handleCloseRef = useRef(handleClose);
+  handleCloseRef.current = handleClose;
+  const effectiveCanEditRef = useRef(effectiveCanEdit);
+  effectiveCanEditRef.current = effectiveCanEdit;
+  const applyReviewUpdateRef = useRef(applyReviewUpdate);
+  applyReviewUpdateRef.current = applyReviewUpdate;
+  const flushSaveRef = useRef(flushSave);
+  flushSaveRef.current = flushSave;
+
   // Body scroll lock, focus restoration, Escape & Undo/Redo shortcuts
   useEffect(() => {
     const previous = document.activeElement;
@@ -356,11 +382,11 @@ function ResumeReviewDialog({
           setPendingAnchor(null);
           return;
         }
-        void handleClose();
+        void handleCloseRef.current();
         return;
       }
       if (
-        effectiveCanEdit &&
+        effectiveCanEditRef.current &&
         !e.metaKey &&
         !e.ctrlKey &&
         !e.altKey
@@ -385,34 +411,33 @@ function ResumeReviewDialog({
         }
       }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
-        if (!effectiveCanEdit) return;
+        if (!effectiveCanEditRef.current) return;
         const tag = document.activeElement?.tagName;
         if (tag === "INPUT" || tag === "TEXTAREA") return;
         e.preventDefault();
+        const hist = strokeHistoryRef.current;
         if (e.shiftKey) {
-          setStrokeHistory((hist) => {
-            const next = redoStroke(hist);
-            applyReviewUpdate(
-              (prev) => ({ ...prev, strokes: next.present }),
-              "Redo markup",
-            );
-            return next;
-          });
+          if (!hist.future.length) return;
+          const next = redoStroke(hist);
+          setStrokeHistory(next);
+          applyReviewUpdateRef.current(
+            (prev) => ({ ...prev, strokes: next.present }),
+            "Redo markup",
+          );
         } else {
-          setStrokeHistory((hist) => {
-            const next = undoStroke(hist);
-            applyReviewUpdate(
-              (prev) => ({ ...prev, strokes: next.present }),
-              "Undo markup",
-            );
-            return next;
-          });
+          if (!hist.past.length) return;
+          const next = undoStroke(hist);
+          setStrokeHistory(next);
+          applyReviewUpdateRef.current(
+            (prev) => ({ ...prev, strokes: next.present }),
+            "Undo markup",
+          );
         }
       }
     };
 
     const onWindowBlur = () => {
-      if (dirtyRef.current) void flushSave();
+      if (dirtyRef.current) void flushSaveRef.current();
     };
 
     document.addEventListener("keydown", onKeyDown);
@@ -422,9 +447,10 @@ function ResumeReviewDialog({
       window.removeEventListener("blur", onWindowBlur);
       document.body.style.overflow = prevOverflow;
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+      resizerCleanupRef.current?.();
       if (previous?.isConnected) previous.focus();
     };
-  }, [handleClose, effectiveCanEdit, applyReviewUpdate, flushSave]);
+  }, []);
 
   // Load resume PDF + review state
   useEffect(() => {
@@ -519,7 +545,10 @@ function ResumeReviewDialog({
 
   const submitSharedComment = useCallback(
     async (commentPayload) => {
-      if (!canAddSharedComment || !shareToken) return;
+      if (!canAddSharedComment || !shareToken || submittingSharedRef.current) {
+        return;
+      }
+      submittingSharedRef.current = true;
       setSaveStatus("saving");
       setSaveError("");
       try {
@@ -538,6 +567,8 @@ function ResumeReviewDialog({
       } catch (err) {
         setSaveStatus("error");
         setSaveError(err?.message || "Could not add comment.");
+      } finally {
+        submittingSharedRef.current = false;
       }
     },
     [canAddSharedComment, shareToken],
@@ -546,7 +577,10 @@ function ResumeReviewDialog({
   const handleRespondToFeedback = useCallback(
     async (commentId, patch) => {
       const rid = selectedReviewId || reviewMetaIdRef.current || "";
-      if (!canRespondToFeedback || !rid) return;
+      if (!canRespondToFeedback || !rid || respondingCommentRef.current) {
+        return;
+      }
+      respondingCommentRef.current = true;
       setSaveStatus("saving");
       setSaveError("");
       try {
@@ -560,12 +594,15 @@ function ResumeReviewDialog({
           },
         );
         const normalized = normalizeReviewState(updated?.annotationsJson);
+        latestVersionRef.current = updated?.version;
         setReviewMeta(updated);
         setReviewState(normalized);
         setSaveStatus("saved");
       } catch (err) {
         setSaveStatus("error");
         setSaveError(err?.message || "Could not save response.");
+      } finally {
+        respondingCommentRef.current = false;
       }
     },
     [canRespondToFeedback, selectedReviewId, request, memberId, identity?.id],
@@ -600,10 +637,8 @@ function ResumeReviewDialog({
       window.getSelection?.()?.removeAllRanges?.();
       return;
     }
-    const nextState = addComment(reviewState, commentInput);
-    const created = nextState.comments[nextState.comments.length - 1];
-    applyReviewUpdate(nextState, "Added comment");
-    setActiveCommentId(created?.id || null);
+    applyReviewUpdate((prev) => addComment(prev, commentInput), "Added comment");
+    setActiveCommentId(null);
     setActiveTab("comments");
     setPendingAnchor(null);
     window.getSelection?.()?.removeAllRanges?.();
@@ -618,14 +653,12 @@ function ResumeReviewDialog({
         authorId: identity?.id || "reviewer",
         createdAt: new Date().toISOString(),
       };
-      setStrokeHistory((hist) => {
-        const next = commitStroke(hist, strokeWithId);
-        applyReviewUpdate(
-          (prev) => ({ ...prev, strokes: next.present }),
-          `Added ${strokeInput.tool} markup`,
-        );
-        return next;
-      });
+      const next = commitStroke(strokeHistoryRef.current, strokeWithId);
+      setStrokeHistory(next);
+      applyReviewUpdate(
+        (prev) => ({ ...prev, strokes: next.present }),
+        `Added ${strokeInput.tool} markup`,
+      );
       setPendingAnchor({
         pageNumber: strokeInput.pageNumber || 1,
         rects: [strokeToNormalizedRect(strokeInput)],
@@ -644,44 +677,52 @@ function ResumeReviewDialog({
   const handleDeleteStroke = useCallback(
     (strokeId) => {
       if (!canEdit) return;
-      setStrokeHistory((hist) => {
-        const nextStrokes = deleteStroke(
-          { ...latestStateRef.current, strokes: hist.present },
-          strokeId,
-        ).strokes;
-        const nextHist = {
-          past: [...hist.past, hist.present],
-          present: nextStrokes,
-          future: [],
-        };
-        applyReviewUpdate(
-          (prev) => ({ ...prev, strokes: nextStrokes }),
-          "Removed markup",
-        );
-        return nextHist;
+      const hist = strokeHistoryRef.current;
+      const nextStrokes = deleteStroke(
+        { ...latestStateRef.current, strokes: hist.present },
+        strokeId,
+      ).strokes;
+      setStrokeHistory({
+        past: [...hist.past, hist.present],
+        present: nextStrokes,
+        future: [],
       });
+      applyReviewUpdate(
+        (prev) => ({ ...prev, strokes: nextStrokes }),
+        "Removed markup",
+      );
     },
     [canEdit, applyReviewUpdate],
   );
 
   const handleClearStrokes = useCallback(() => {
     if (!canEdit) return;
-    setStrokeHistory((hist) => {
-      const nextHist = {
-        past: [...hist.past, hist.present],
-        present: [],
-        future: [],
-      };
-      applyReviewUpdate(
-        (prev) => clearStrokes(prev),
-        "Cleared drawings",
-      );
-      return nextHist;
+    const hist = strokeHistoryRef.current;
+    setStrokeHistory({
+      past: [...hist.past, hist.present],
+      present: [],
+      future: [],
     });
+    applyReviewUpdate((prev) => clearStrokes(prev), "Cleared drawings");
   }, [canEdit, applyReviewUpdate]);
 
   const handleRestoreRevision = async (revId) => {
     if (!canEdit || isSharedMode || restoringRevisionId) return;
+    if (dirtyRef.current) {
+      const saved = await flushSave();
+      if (
+        !saved &&
+        !window.confirm(
+          "Your latest changes could not be saved. Discard your unsaved draft and restore this snapshot?",
+        )
+      ) {
+        return;
+      }
+    }
+    if (saveTimerRef.current) {
+      clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
     setRestoringRevisionId(revId);
     try {
       const restored = await request(
@@ -690,6 +731,7 @@ function ResumeReviewDialog({
       );
       const normalized = normalizeReviewState(restored?.annotationsJson);
       dirtyRef.current = false;
+      latestVersionRef.current = restored?.version;
       setReviewMeta(restored);
       setReviewState(normalized);
       setStrokeHistory(createStrokeHistory(normalized.strokes));
@@ -715,12 +757,20 @@ function ResumeReviewDialog({
   };
 
   const applyLoadedReview = (meta) => {
+    if (saveTimerRef.current) {
+      clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
     const normalized = normalizeReviewState(meta?.annotationsJson);
     dirtyRef.current = false;
+    latestVersionRef.current = meta?.version;
     setReviewMeta(meta);
     setSelectedReviewId(meta?.id || "");
     setReviewState(normalized);
     setStrokeHistory(createStrokeHistory(normalized.strokes));
+    setViewingArchivePdf(null);
+    setComparingArchive(null);
+    setExtractedPages({});
     setActiveCommentId(null);
     setPendingAnchor(null);
     setSaveStatus("idle");
@@ -808,6 +858,11 @@ function ResumeReviewDialog({
   const handleDeleteReview = async () => {
     const rid = selectedReviewId || reviewMeta?.id || "";
     if (!canDeleteReview || deletingReview || !rid) return;
+    if (saveTimerRef.current) {
+      clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
+    dirtyRef.current = false;
     setDeletingReview(true);
     try {
       const nextReview = await request(
@@ -885,6 +940,9 @@ function ResumeReviewDialog({
   };
 
   const displayedPdfBytes = viewingArchivePdf?.pdfBytes || pdfBytes;
+  useEffect(() => {
+    setExtractedPages({});
+  }, [displayedPdfBytes]);
   const displayedReviewState = viewingArchivePdf?.annotations || reviewState;
 
   const candidateDisplayName =
@@ -1242,18 +1300,23 @@ function ResumeReviewDialog({
             title="Drag to resize panel"
             onPointerDown={(e) => {
               e.preventDefault();
+              resizerCleanupRef.current?.();
               const startX = e.clientX;
               const startWidth = sidebarWidth;
               const onMove = (ev) => {
                 const delta = sidebarSide === "left" ? ev.clientX - startX : startX - ev.clientX;
                 setSidebarWidth(Math.max(280, Math.min(640, startWidth + delta)));
               };
-              const onUp = () => {
+              const cleanup = () => {
                 window.removeEventListener("pointermove", onMove);
-                window.removeEventListener("pointerup", onUp);
+                window.removeEventListener("pointerup", cleanup);
+                window.removeEventListener("pointercancel", cleanup);
+                resizerCleanupRef.current = null;
               };
+              resizerCleanupRef.current = cleanup;
               window.addEventListener("pointermove", onMove);
-              window.addEventListener("pointerup", onUp);
+              window.addEventListener("pointerup", cleanup);
+              window.addEventListener("pointercancel", cleanup);
             }}
           />
 
@@ -1280,8 +1343,7 @@ function ResumeReviewDialog({
                 void submitSharedComment(payload);
                 return;
               }
-              const next = addComment(reviewState, payload);
-              applyReviewUpdate(next, "Added note");
+              applyReviewUpdate((prev) => addComment(prev, payload), "Added note");
             }}
             onUpdateComment={(id, patch) =>
               applyReviewUpdate(

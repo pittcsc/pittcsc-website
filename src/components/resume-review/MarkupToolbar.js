@@ -36,10 +36,12 @@ export const MARKUP_COLORS = [
 export const ZOOM_OPTIONS = [
   { value: "fit-page", label: "Fit Page" },
   { value: "fit-width", label: "Fit Width" },
+  { value: "0.5", label: "50%" },
   { value: "0.75", label: "75%" },
   { value: "1", label: "100%" },
   { value: "1.25", label: "125%" },
   { value: "1.5", label: "150%" },
+  { value: "1.75", label: "175%" },
   { value: "2", label: "200%" },
 ];
 

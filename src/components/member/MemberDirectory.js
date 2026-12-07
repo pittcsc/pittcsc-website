@@ -57,10 +57,11 @@ export default function MemberDirectory({ identity, resumeMode = false }) {
     Number(Boolean(company)) + Number(alumni) + Number(!resumeMode && hasResume);
 
   useEffect(() => {
+    if (reviewTarget) return undefined;
     const refresh = () => setRetry((value) => value + 1);
     window.addEventListener("focus", refresh);
     return () => window.removeEventListener("focus", refresh);
-  }, []);
+  }, [reviewTarget]);
 
   useEffect(() => {
     if (!filtersOpen) return undefined;

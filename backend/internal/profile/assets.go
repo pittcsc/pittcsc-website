@@ -73,7 +73,10 @@ func archiveReviewedResumeTx(ctx context.Context, tx pgx.Tx, authUserID string, 
 	if oldSum == newSum {
 		return nil
 	}
+	return resetReviewedResumeTx(ctx, tx, authUserID, oldBytes, oldSum)
+}
 
+func resetReviewedResumeTx(ctx context.Context, tx pgx.Tx, authUserID string, oldBytes []byte, oldSum [32]byte) error {
 	type pendingArchive struct {
 		reviewID    string
 		annotations []byte
@@ -85,10 +88,10 @@ func archiveReviewedResumeTx(ctx context.Context, tx pgx.Tx, authUserID string, 
 		from csc.resume_reviews
 		where candidate_user_id = $1::uuid
 		  and (
-			coalesce(jsonb_array_length(annotations_json -> 'comments'), 0) > 0 or
-			coalesce(jsonb_array_length(annotations_json -> 'strokes'), 0) > 0 or
-			coalesce(jsonb_array_length(annotations_json -> 'scanPins'), 0) > 0 or
-			coalesce(jsonb_array_length(annotations_json -> 'scanFlags'), 0) > 0
+			(jsonb_typeof(annotations_json -> 'comments') = 'array' and jsonb_array_length(annotations_json -> 'comments') > 0) or
+			(jsonb_typeof(annotations_json -> 'strokes') = 'array' and jsonb_array_length(annotations_json -> 'strokes') > 0) or
+			(jsonb_typeof(annotations_json -> 'scanPins') = 'array' and jsonb_array_length(annotations_json -> 'scanPins') > 0) or
+			(jsonb_typeof(annotations_json -> 'scanFlags') = 'array' and jsonb_array_length(annotations_json -> 'scanFlags') > 0)
 		  )
 		for update
 	`, authUserID)
@@ -119,30 +122,34 @@ func archiveReviewedResumeTx(ctx context.Context, tx pgx.Tx, authUserID string, 
 			`, item.reviewID, authUserID, oldHash, oldBytes, item.annotations, item.version); err != nil {
 				return err
 			}
-			if _, err := tx.Exec(ctx, `
-				update csc.resume_reviews
-				set annotations_json = '{}'::jsonb,
-				    share_token = null,
-				    share_permission = 'none',
-				    version = version + 1,
-				    updated_by = $2::uuid,
-				    updated_at = now()
-				where id = $1::uuid
-			`, item.reviewID, authUserID); err != nil {
-				return err
-			}
 		}
 	}
 
-	// Revoke any active share links from the previous resume so old links
-	// cannot silently grant access to the newly uploaded PDF.
+	// Clear old-PDF voice notes and revision snapshots so they cannot bleed onto
+	// a replacement PDF (PutAsset reuses profile_assets.id on conflict).
+	if _, err := tx.Exec(ctx, `
+		delete from csc.resume_review_audio
+		where review_id in (select id from csc.resume_reviews where candidate_user_id = $1::uuid)
+	`, authUserID); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `
+		delete from csc.resume_review_revisions
+		where review_id in (select id from csc.resume_reviews where candidate_user_id = $1::uuid)
+	`, authUserID); err != nil {
+		return err
+	}
+
+	// Reset annotations and revoke active share links from the previous resume.
 	_, err = tx.Exec(ctx, `
 		update csc.resume_reviews
-		set share_token = null,
+		set annotations_json = '{}'::jsonb,
+		    share_token = null,
 		    share_permission = 'none',
+		    version = version + 1,
+		    updated_by = $1::uuid,
 		    updated_at = now()
 		where candidate_user_id = $1::uuid
-		  and (share_token is not null or share_permission <> 'none')
 	`, authUserID)
 	return err
 }
@@ -183,14 +190,13 @@ func (s Store) DeleteAsset(ctx context.Context, authUserID, kind string) error {
 		return err
 	}
 	if kind == "resume" {
-		if _, err := tx.Exec(ctx, `
-			update csc.resume_reviews
-			set share_token = null,
-			    share_permission = 'none',
-			    updated_at = now()
-			where candidate_user_id = $1::uuid
-			  and (share_token is not null or share_permission <> 'none')
-		`, authUserID); err != nil {
+		var oldBytes []byte
+		err = tx.QueryRow(ctx, `select bytes from csc.profile_assets where auth_user_id = $1::uuid and kind = 'resume'`, authUserID).Scan(&oldBytes)
+		if err == nil {
+			if err := resetReviewedResumeTx(ctx, tx, authUserID, oldBytes, sha256.Sum256(oldBytes)); err != nil {
+				return err
+			}
+		} else if !errors.Is(err, pgx.ErrNoRows) {
 			return err
 		}
 	}

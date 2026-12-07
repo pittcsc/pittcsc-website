@@ -40,6 +40,9 @@ export function VoiceNotePlayer({ audioNote, shareToken = "" }) {
     if (!audioNote?.id || !process.env.GATSBY_API_URL) return undefined;
     let cancelled = false;
     let objectUrl = "";
+    setSrcUrl("");
+    setError("");
+    setPlaying(false);
 
     async function fetchAudio() {
       try {
@@ -77,7 +80,7 @@ export function VoiceNotePlayer({ audioNote, shareToken = "" }) {
       cancelled = true;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [audioNote?.id]);
+  }, [audioNote?.id, shareToken]);
 
   const onLoadedMetadata = () => {
     const el = audioRef.current;
@@ -101,7 +104,7 @@ export function VoiceNotePlayer({ audioNote, shareToken = "" }) {
     if (playing) {
       el.pause();
     } else {
-      void el.play();
+      void el.play().catch(() => {});
     }
   };
 
@@ -173,10 +176,22 @@ export default function VoiceNoteRecorder({
   const chunksRef = useRef([]);
   const startTimeRef = useRef(0);
   const timerRef = useRef(null);
+  const mountedRef = useRef(true);
 
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
+      mountedRef.current = false;
       if (timerRef.current) clearInterval(timerRef.current);
+      if (recorderRef.current) {
+        recorderRef.current.onstop = null;
+        recorderRef.current.ondataavailable = null;
+        if (recorderRef.current.state !== "inactive") {
+          try {
+            recorderRef.current.stop();
+          } catch {}
+        }
+      }
       streamRef.current?.getTracks?.().forEach((t) => t.stop());
     };
   }, []);
@@ -202,6 +217,10 @@ export default function VoiceNoteRecorder({
     }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!mountedRef.current) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
       streamRef.current = stream;
       const mimeType = getSupportedAudioMimeType();
       const recorder = mimeType

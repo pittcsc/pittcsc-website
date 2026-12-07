@@ -124,7 +124,8 @@ func (s Store) ForkReview(ctx context.Context, candidateID, sourceReviewID, crea
 	var sourceTitle string
 	err = tx.QueryRow(ctx, `select annotations_json, title
 		from csc.resume_reviews
-		where id = $1::uuid and candidate_user_id = $2::uuid`,
+		where id = $1::uuid and candidate_user_id = $2::uuid
+		for update`,
 		sourceReviewID, candidateID).
 		Scan(&sourceAnnotations, &sourceTitle)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -239,13 +240,12 @@ func (s Store) getOrInitReviewTx(ctx context.Context, tx pgx.Tx, candidateID, re
 	var rawAnnotations []byte
 
 	if reviewID != "" {
-		err = tx.QueryRow(ctx, `update csc.resume_reviews
-			set resume_asset_id = $3::uuid
-			where id = $1::uuid and candidate_user_id = $2::uuid
-			returning id::text, candidate_user_id::text, title, created_by::text, created_by_name,
+		err = tx.QueryRow(ctx, `select id::text, candidate_user_id::text, title, created_by::text, created_by_name,
 			  resume_asset_id::text, share_token, share_permission,
-			  annotations_json, version, updated_by::text, updated_at`,
-			reviewID, candidateID, resumeAssetID).
+			  annotations_json, version, updated_by::text, updated_at
+			from csc.resume_reviews
+			where id = $1::uuid and candidate_user_id = $2::uuid`,
+			reviewID, candidateID).
 			Scan(&review.ID, &review.CandidateUserID, &review.Title, &review.CreatedBy, &review.CreatedByName,
 				&review.ResumeAssetID, &review.ShareToken, &review.SharePermission,
 				&rawAnnotations, &review.Version, &review.UpdatedBy, &review.UpdatedAt)
@@ -347,8 +347,8 @@ func loadDetailsTx(ctx context.Context, tx pgx.Tx, review *Review, forShared boo
 		return nil
 	}
 	revListRows, err := tx.Query(ctx, `select id::text, title, created_by::text, created_by_name, version,
-		  coalesce(jsonb_array_length(annotations_json -> 'comments'), 0),
-		  coalesce(jsonb_array_length(annotations_json -> 'strokes'), 0),
+		  case when jsonb_typeof(annotations_json -> 'comments') = 'array' then jsonb_array_length(annotations_json -> 'comments') else 0 end,
+		  case when jsonb_typeof(annotations_json -> 'strokes') = 'array' then jsonb_array_length(annotations_json -> 'strokes') else 0 end,
 		  updated_at
 		from csc.resume_reviews
 		where candidate_user_id = $1::uuid
@@ -375,8 +375,8 @@ func loadDetailsTx(ctx context.Context, tx pgx.Tx, review *Review, forShared boo
 func loadArchivesTx(ctx context.Context, tx pgx.Tx, review *Review) error {
 	review.Archives = []ArchiveSummary{}
 	archRows, err := tx.Query(ctx, `select id::text, review_id::text, version,
-		  coalesce(jsonb_array_length(annotations_json -> 'comments'), 0),
-		  coalesce(jsonb_array_length(annotations_json -> 'strokes'), 0),
+		  case when jsonb_typeof(annotations_json -> 'comments') = 'array' then jsonb_array_length(annotations_json -> 'comments') else 0 end,
+		  case when jsonb_typeof(annotations_json -> 'strokes') = 'array' then jsonb_array_length(annotations_json -> 'strokes') else 0 end,
 		  archived_at
 		from csc.resume_review_archives
 		where candidate_user_id = $1::uuid
@@ -505,7 +505,8 @@ func (s Store) RestoreRevision(ctx context.Context, candidateID, revisionID, edi
 		  and rev.resume_asset_id is not distinct from r.resume_asset_id
 		  and rev.version > coalesce((
 			select max(a.version) from csc.resume_review_archives a where a.review_id = r.id
-		  ), 0)`,
+		  ), 0)
+		for update of r`,
 		candidateID, revisionID).
 		Scan(&reviewID, &createdBy, &resumeAssetID, &restoredVersion, &rawAnnotations)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -621,7 +622,9 @@ func (s Store) GetByShareToken(ctx context.Context, token string) (Review, error
 		where r.share_token = $1
 		  and r.share_permission in ('view', 'comment')
 		  and p.account_status = 'active'
-		  and u.deleted_at is null`, token).
+		  and u.deleted_at is null
+		  and not u.is_anonymous
+		  and (u.banned_until is null or u.banned_until <= now())`, token).
 		Scan(&review.ID, &review.CandidateUserID, &review.CandidateName,
 			&review.Title, &review.CreatedBy, &review.CreatedByName,
 			&review.ResumeAssetID, &review.ShareToken, &review.SharePermission,
@@ -634,7 +637,7 @@ func (s Store) GetByShareToken(ctx context.Context, token string) (Review, error
 	}
 	review.Annotations = json.RawMessage(rawAnnotations)
 
-	if err := loadDetailsTx(ctx, tx, &review, false); err != nil {
+	if err := loadDetailsTx(ctx, tx, &review, true); err != nil {
 		return Review{}, err
 	}
 	if err := tx.Commit(ctx); err != nil {
@@ -694,10 +697,14 @@ func (s Store) AddSharedComment(ctx context.Context, token, editorID, editorName
 	err = tx.QueryRow(ctx, `select r.id::text, r.candidate_user_id::text, r.share_permission, r.annotations_json
 		from csc.resume_reviews r
 		join csc.profiles p on p.auth_user_id = r.candidate_user_id
+		join auth.users u on u.id = p.auth_user_id
 		where r.share_token = $1
 		  and r.share_permission in ('view', 'comment')
 		  and p.account_status = 'active'
-		for update`, token).
+		  and u.deleted_at is null
+		  and not u.is_anonymous
+		  and (u.banned_until is null or u.banned_until <= now())
+		for update of r`, token).
 		Scan(&reviewID, &candidateID, &permission, &rawAnnotations)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Review{}, ErrNotFound
@@ -838,13 +845,19 @@ func (s Store) RespondToReview(ctx context.Context, candidateID, reviewID, actor
 		return Review{}, ErrInvalid
 	}
 
-	if _, err := tx.Exec(ctx, `update csc.resume_reviews
+	var resumeAssetID *string
+	var newVersion int
+	if err := tx.QueryRow(ctx, `update csc.resume_reviews
 		set annotations_json = $2::jsonb,
 		    version = version + 1,
 		    updated_by = $3::uuid,
 		    updated_at = now()
-		where id = $1::uuid and candidate_user_id = $3::uuid`,
-		reviewID, updatedBytes, actorID); err != nil {
+		where id = $1::uuid and candidate_user_id = $3::uuid
+		returning resume_asset_id::text, version`,
+		reviewID, updatedBytes, actorID).Scan(&resumeAssetID, &newVersion); err != nil {
+		return Review{}, err
+	}
+	if err := insertAndPruneRevisionTx(ctx, tx, reviewID, resumeAssetID, newVersion, actorID, "", "Updated feedback status", updatedBytes); err != nil {
 		return Review{}, err
 	}
 
@@ -931,10 +944,14 @@ func (s Store) GetAudioAuthorized(ctx context.Context, audioID, shareToken, view
 			from csc.resume_review_audio a
 			join csc.resume_reviews r on r.id = a.review_id
 			join csc.profiles p on p.auth_user_id = r.candidate_user_id
+			join auth.users u on u.id = p.auth_user_id
 			where a.id = $1::uuid
 			  and r.share_token = $2
 			  and r.share_permission in ('view', 'comment')
 			  and p.account_status = 'active'
+			  and u.deleted_at is null
+			  and not u.is_anonymous
+			  and (u.banned_until is null or u.banned_until <= now())
 		)`, audioID, shareToken).Scan(&allowed)
 		if err != nil {
 			return AudioBlob{}, err
@@ -986,6 +1003,10 @@ func (s Store) GetAudio(ctx context.Context, audioID string) (AudioBlob, error) 
 	return blob, err
 }
 
+func (s Store) CheckCandidateAccess(ctx context.Context, candidateID, viewerID string, isStaff bool) error {
+	return s.canAccessCandidate(ctx, candidateID, viewerID, isStaff)
+}
+
 func (s Store) canAccessCandidate(ctx context.Context, candidateID, viewerID string, isStaff bool) error {
 	if viewerID == "" {
 		return ErrForbidden
@@ -995,11 +1016,6 @@ func (s Store) canAccessCandidate(ctx context.Context, candidateID, viewerID str
 		p.auth_user_id = $2::uuid
 		or $3
 		or p.details_shared
-		or exists(
-			select 1 from csc.resume_reviews rr
-			where rr.candidate_user_id = p.auth_user_id
-			  and rr.share_permission in ('view', 'comment')
-		)
 	)
 	from csc.profiles p
 	join auth.users u on u.id = p.auth_user_id

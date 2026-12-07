@@ -310,6 +310,14 @@ const PdfPage = React.memo(function PdfPage({
     const current = draftStroke;
     setDraftStroke(null);
     if (current.points && current.points.length < 2) return;
+    if (
+      current.start &&
+      current.end &&
+      Math.hypot(current.end.x - current.start.x, current.end.y - current.start.y) <
+        0.005
+    ) {
+      return;
+    }
     const optimized = current.points
       ? { ...current, points: simplifyStrokePoints(current.points) }
       : current;

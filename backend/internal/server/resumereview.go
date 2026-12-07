@@ -59,6 +59,17 @@ type sharedCommentStore interface {
 	AddSharedComment(context.Context, string, string, string, json.RawMessage) (resumereview.Review, error)
 }
 
+type candidateAccessStore interface {
+	CheckCandidateAccess(context.Context, string, string, bool) error
+}
+
+func enforceCandidateAccess(ctx context.Context, store resumeReviewStore, candidateID, viewerID string, isStaff bool) error {
+	if checker, ok := store.(candidateAccessStore); ok {
+		return checker.CheckCandidateAccess(ctx, candidateID, viewerID, isStaff)
+	}
+	return nil
+}
+
 func writeResumeReviewError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, resumereview.ErrNotFound):
@@ -127,8 +138,8 @@ func optionalViewer(ctx context.Context, r *http.Request, authentication authent
 		return "", "Shared Reviewer", false
 	}
 	record, err := profiles.GetOrCreate(ctx, identity.ID)
-	if err != nil {
-		return identity.ID, "Shared Reviewer", false
+	if err != nil || !record.Complete {
+		return "", "Shared Reviewer", false
 	}
 	name := displayNameFromProfile(record)
 	if name == "" {
@@ -148,10 +159,14 @@ func registerResumeReviewRoutes(mux *http.ServeMux, authentication authenticator
 		})
 	}
 
-	mux.HandleFunc("GET /members/{id}/resume-review", member(5*time.Second, func(w http.ResponseWriter, r *http.Request, _ auth.Identity, _ profile.Record) {
+	mux.HandleFunc("GET /members/{id}/resume-review", member(5*time.Second, func(w http.ResponseWriter, r *http.Request, identity auth.Identity, record profile.Record) {
 		candidateID := r.PathValue("id")
 		if !memberIDPattern.MatchString(candidateID) {
 			writeResumeReviewError(w, resumereview.ErrNotFound)
+			return
+		}
+		if err := enforceCandidateAccess(r.Context(), store, candidateID, identity.ID, slices.Contains(record.Roles, "staff")); err != nil {
+			writeResumeReviewError(w, err)
 			return
 		}
 		reviewID := r.URL.Query().Get("reviewId")
@@ -225,6 +240,10 @@ func registerResumeReviewRoutes(mux *http.ServeMux, authentication authenticator
 			writeResumeReviewError(w, resumereview.ErrNotFound)
 			return
 		}
+		if err := enforceCandidateAccess(r.Context(), store, candidateID, identity.ID, slices.Contains(record.Roles, "staff")); err != nil {
+			writeResumeReviewError(w, err)
+			return
+		}
 		multi, ok := store.(multiReviewStore)
 		if !ok {
 			writeResumeReviewError(w, auth.ErrUnavailable)
@@ -253,6 +272,10 @@ func registerResumeReviewRoutes(mux *http.ServeMux, authentication authenticator
 		sourceReviewID := r.PathValue("reviewId")
 		if !memberIDPattern.MatchString(candidateID) || !memberIDPattern.MatchString(sourceReviewID) {
 			writeResumeReviewError(w, resumereview.ErrNotFound)
+			return
+		}
+		if err := enforceCandidateAccess(r.Context(), store, candidateID, identity.ID, slices.Contains(record.Roles, "staff")); err != nil {
+			writeResumeReviewError(w, err)
 			return
 		}
 		forkStore, ok := store.(forkReviewStore)
@@ -332,6 +355,10 @@ func registerResumeReviewRoutes(mux *http.ServeMux, authentication authenticator
 		candidateID := r.PathValue("id")
 		if !memberIDPattern.MatchString(candidateID) {
 			writeResumeReviewError(w, resumereview.ErrNotFound)
+			return
+		}
+		if err := enforceCandidateAccess(r.Context(), store, candidateID, identity.ID, slices.Contains(record.Roles, "staff")); err != nil {
+			writeResumeReviewError(w, err)
 			return
 		}
 		reviewID := r.URL.Query().Get("reviewId")
@@ -425,6 +452,10 @@ func registerResumeReviewRoutes(mux *http.ServeMux, authentication authenticator
 		candidateID := r.PathValue("id")
 		if !memberIDPattern.MatchString(candidateID) {
 			writeResumeReviewError(w, resumereview.ErrNotFound)
+			return
+		}
+		if err := enforceCandidateAccess(r.Context(), store, candidateID, identity.ID, slices.Contains(record.Roles, "staff")); err != nil {
+			writeResumeReviewError(w, err)
 			return
 		}
 		commentID := r.URL.Query().Get("commentId")

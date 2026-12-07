@@ -41,15 +41,16 @@ func (s *resumeDirectoryStub) MemberResume(_ context.Context, targetID, viewerID
 }
 
 type resumeReviewStub struct {
-	review      resumereview.Review
-	audio       map[string]resumereview.AudioBlob
-	pdfBytes    []byte
-	err         error
-	saves       int
-	restores    int
-	shareCalls  int
-	audioCalls  int
-	lastSummary string
+	review         resumereview.Review
+	audio          map[string]resumereview.AudioBlob
+	pdfBytes       []byte
+	err            error
+	detailsPrivate bool
+	saves          int
+	restores       int
+	shareCalls     int
+	audioCalls     int
+	lastSummary    string
 }
 
 func newResumeReviewStub() *resumeReviewStub {
@@ -73,6 +74,13 @@ func newResumeReviewStub() *resumeReviewStub {
 		audio:    map[string]resumereview.AudioBlob{},
 		pdfBytes: []byte("%PDF-1.4\nfixture\n%%EOF"),
 	}
+}
+
+func (s *resumeReviewStub) CheckCandidateAccess(_ context.Context, candidateID, viewerID string, isStaff bool) error {
+	if s.detailsPrivate && viewerID != candidateID && !isStaff {
+		return resumereview.ErrForbidden
+	}
+	return nil
 }
 
 func (s *resumeReviewStub) GetOrInit(_ context.Context, candidateID string) (resumereview.Review, error) {
@@ -561,6 +569,24 @@ func TestResumeReviewOwnershipAndFork(t *testing.T) {
 		w = reviewRequest(profiles, reviews, http.MethodOptions, p, nil, "", "")
 		if w.Code != http.StatusNoContent {
 			t.Fatalf("expected 204 for OPTIONS %s, got %d", p, w.Code)
+		}
+	}
+
+	// Private candidate blocks unrelated members from GET, new, fork, and save
+	reviews.detailsPrivate = true
+	for _, tc := range []struct {
+		method string
+		path   string
+		body   []byte
+	}{
+		{http.MethodGet, "/members/" + fixtureMemberID + "/resume-review", nil},
+		{http.MethodPost, "/members/" + fixtureMemberID + "/resume-review/new", []byte(`{"title":"x"}`)},
+		{http.MethodPost, "/members/" + fixtureMemberID + "/resume-review/fork/" + reviews.review.ID, nil},
+		{http.MethodPut, "/members/" + fixtureMemberID + "/resume-review", []byte(`{"annotationsJson":{"comments":[]},"summary":"Edit"}`)},
+	} {
+		w = reviewRequest(profiles, reviews, tc.method, tc.path, tc.body, "application/json", "valid")
+		if w.Code != 403 {
+			t.Fatalf("expected 403 for private candidate %s %s, got %d", tc.method, tc.path, w.Code)
 		}
 	}
 }
