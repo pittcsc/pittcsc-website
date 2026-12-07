@@ -13,10 +13,44 @@
   background: var(--rr-bg, #111111);
   box-sizing: border-box;
 
+  &[hidden] {
+    display: none;
+  }
+
   *,
   *::before,
   *::after {
     box-sizing: border-box;
+  }
+}
+
+.csc-rr-viewport-dialog {
+  max-width: min(28rem, calc(100% - 2rem));
+  margin: auto;
+  padding: 1.5rem;
+  border: 0;
+  border-radius: 0.75rem;
+  background: #fff;
+  color: #182230;
+  font-family: inherit;
+
+  &::backdrop {
+    background: rgb(17 17 17 / 80%);
+  }
+
+  h2 {
+    margin: 0 0 0.5rem;
+    font-size: 1.25rem;
+    font-weight: 700;
+  }
+
+  button {
+    margin-top: 1rem;
+    padding: 0.5rem 0.875rem;
+    border-radius: 0.375rem;
+    background: #233d91;
+    color: #fff;
+    font-weight: 600;
   }
 }
 
