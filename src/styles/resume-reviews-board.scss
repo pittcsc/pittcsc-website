@@ -7,7 +7,7 @@ $rrb-accent: #233d91;
 $rrb-accent-hover: #1b3073;
 
 .csc-auth--flat {
-  background: $rrb-canvas;
+  background: #fcfcfd;
   padding: 24px 16px 48px;
 }
 
@@ -55,15 +55,20 @@ $rrb-accent-hover: #1b3073;
 }
 
 .csc-auth .csc-rrb-guide-link {
-  color: $rrb-accent;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: $rrb-muted;
+  font-size: 13px;
   font-weight: 500;
-  text-decoration: underline;
-  text-underline-offset: 2px;
+  text-decoration: none;
   white-space: nowrap;
 
   &:hover,
   &:focus-visible {
-    color: $rrb-accent-hover;
+    color: $rrb-accent;
+    text-decoration: underline;
+    text-underline-offset: 2px;
   }
 }
 
@@ -71,6 +76,7 @@ $rrb-accent-hover: #1b3073;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 6px;
   width: auto;
   height: 36px;
   min-height: 36px;
@@ -171,17 +177,35 @@ $rrb-accent-hover: #1b3073;
   flex-wrap: wrap;
 }
 
-.csc-rrb-search-input {
+.csc-rrb-search-wrap {
+  position: relative;
   flex: 1 1 240px;
   min-width: 0;
+}
+
+.csc-rrb-search-icon {
+  position: absolute;
+  left: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 13px;
+  color: $rrb-muted;
+  pointer-events: none;
+}
+
+.csc-auth-layout .csc-rrb input[type="search"].csc-rrb-search-input {
+  width: 100%;
   height: 36px;
-  padding: 0 12px;
+  min-height: 36px;
+  margin: 0;
+  padding: 0 12px 0 34px;
   border: 1px solid $rrb-border;
   border-radius: 6px;
   background: $rrb-surface;
   color: $rrb-text;
   font-family: inherit;
-  font-size: 14px;
+  font-size: 13px;
+  box-sizing: border-box;
 
   &::placeholder {
     color: $rrb-muted;
@@ -248,12 +272,20 @@ $rrb-accent-hover: #1b3073;
   gap: 8px;
 }
 
+.csc-rrb-sort-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  margin: 0;
+}
+
 .csc-auth .csc-rrb-sort-select {
+  appearance: none;
   width: auto;
   height: 36px;
   min-height: 36px;
   margin: 0;
-  padding: 0 10px;
+  padding: 0 28px 0 12px;
   border: 1px solid $rrb-border;
   border-radius: 6px;
   background: $rrb-surface;
@@ -262,6 +294,16 @@ $rrb-accent-hover: #1b3073;
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
+}
+
+.csc-rrb-sort-chevron {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 11px;
+  color: $rrb-muted;
+  pointer-events: none;
 }
 
 .csc-rrb-meta {
@@ -306,7 +348,10 @@ $rrb-accent-hover: #1b3073;
 }
 
 .csc-rrb-row {
-  padding: 16px;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
   border-bottom: 1px solid $rrb-border;
 
   &:last-child {
@@ -319,8 +364,10 @@ $rrb-accent-hover: #1b3073;
 }
 
 .csc-rrb-row-main {
+  flex: 1 1 auto;
+  min-width: 0;
   display: grid;
-  gap: 8px;
+  gap: 4px;
 }
 
 .csc-rrb-row-top {
@@ -330,37 +377,20 @@ $rrb-accent-hover: #1b3073;
   gap: 12px;
 }
 
-.csc-rrb-author {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-}
-
-.csc-rrb .csc-rrb-avatar-link {
+.csc-auth-layout .csc-rrb .csc-rrb-avatar-link {
   display: inline-flex;
-  flex-shrink: 0;
+  flex: 0 0 40px;
   text-decoration: none;
 
   .csc-directory-avatar {
-    width: 36px;
-    height: 36px;
-    min-width: 36px;
-    min-height: 36px;
-    font-size: 13px;
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+    min-height: 40px;
+    flex: 0 0 40px;
+    font-size: 14px;
     border-radius: 999px;
   }
-}
-
-.csc-rrb-author-copy {
-  min-width: 0;
-}
-
-.csc-rrb-name-line {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  flex-wrap: wrap;
 }
 
 .csc-auth .csc-rrb-name-link {
@@ -379,7 +409,9 @@ $rrb-accent-hover: #1b3073;
 }
 
 .csc-rrb-context {
+  margin: 0;
   font-size: 13px;
+  line-height: 1.35;
   color: $rrb-muted;
 }
 
@@ -425,8 +457,7 @@ $rrb-accent-hover: #1b3073;
 }
 
 .csc-rrb-feedback-text {
-  margin: 0;
-  padding-left: 48px;
+  margin: 2px 0 0;
   font-size: 14px;
   font-weight: 400;
   line-height: 1.45;
@@ -442,7 +473,7 @@ $rrb-accent-hover: #1b3073;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding-left: 48px;
+  margin-top: 2px;
   flex-wrap: wrap;
 }
 

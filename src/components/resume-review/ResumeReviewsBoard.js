@@ -1,5 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "gatsby";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import {
+  faArrowUpRightFromSquare,
+  faBookOpen,
+  faChevronDown,
+  faMagnifyingGlass,
+  faPlus,
+  faSliders,
+} from "@fortawesome/free-solid-svg-icons";
 import { getAuthClient } from "../../lib/auth/client";
 import { createAccountClient } from "../../lib/account/client.mjs";
 import { normalizeReviewState } from "../../lib/resume-review/review-state.mjs";
@@ -228,19 +237,22 @@ export default function ResumeReviewsBoard({ identity }) {
         <div className="csc-rrb-header-copy">
           <h1>Resume Reviews</h1>
           <p className="csc-rrb-subtitle">
-            Get feedback on your resume, improve with each revision, and help
-            others do the same.{" "}
+            Share your resume, get feedback, and review resumes from the PittCSC
+            community.{" "}
             <a
               className="csc-rrb-guide-link"
               href="https://pittcs.wiki/guides/zero-to-offer/resume"
               target="_blank"
               rel="noopener noreferrer"
             >
-              Read the resume guide ↗
+              <FontAwesomeIcon icon={faBookOpen} />
+              Resume guide
+              <FontAwesomeIcon icon={faArrowUpRightFromSquare} />
             </a>
           </p>
         </div>
         <Link className="csc-rrb-primary-btn" to="/dashboard/account">
+          <FontAwesomeIcon icon={faPlus} />
           Submit resume
         </Link>
       </header>
@@ -254,7 +266,7 @@ export default function ResumeReviewsBoard({ identity }) {
             setPage(1);
           }}
         >
-          Community resumes
+          Community
         </button>
         <button
           type="button"
@@ -378,15 +390,21 @@ export default function ResumeReviewsBoard({ identity }) {
       ) : (
         <>
           <div className="csc-rrb-toolbar">
-            <input
-              type="search"
-              className="csc-rrb-search-input"
-              aria-label="Search resumes"
-              placeholder="Search resumes..."
-              value={input}
-              maxLength={100}
-              onChange={(event) => setInput(event.target.value)}
-            />
+            <div className="csc-rrb-search-wrap">
+              <FontAwesomeIcon
+                icon={faMagnifyingGlass}
+                className="csc-rrb-search-icon"
+              />
+              <input
+                type="search"
+                className="csc-rrb-search-input"
+                aria-label="Search resumes"
+                placeholder="Search resumes..."
+                value={input}
+                maxLength={100}
+                onChange={(event) => setInput(event.target.value)}
+              />
+            </div>
             <div className="csc-rrb-filter-menu" ref={filtersRef}>
               <button
                 ref={filterButtonRef}
@@ -396,7 +414,8 @@ export default function ResumeReviewsBoard({ identity }) {
                 aria-controls={filtersOpen ? "csc-rrb-filter-panel" : undefined}
                 onClick={() => setFiltersOpen((open) => !open)}
               >
-                Filter
+                <FontAwesomeIcon icon={faSliders} />
+                Filters
                 {activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}
               </button>
               {filtersOpen && (
@@ -450,9 +469,13 @@ export default function ResumeReviewsBoard({ identity }) {
                   setPage(1);
                 }}
               >
-                <option value="needs_feedback">Needs feedback</option>
+                <option value="needs_feedback">Needs feedback first</option>
                 <option value="recent">Most recent</option>
               </select>
+              <FontAwesomeIcon
+                icon={faChevronDown}
+                className="csc-rrb-sort-chevron"
+              />
             </label>
           </div>
 
@@ -525,7 +548,7 @@ export default function ResumeReviewsBoard({ identity }) {
                       );
                     }
                     if (revisionNumber > 1) {
-                      metaParts.push(`Version ${revisionNumber}`);
+                      metaParts.push(`v${revisionNumber}`);
                     }
                     if (relativeTime) {
                       metaParts.push(
@@ -535,36 +558,25 @@ export default function ResumeReviewsBoard({ identity }) {
 
                     return (
                       <li key={member.id} className="csc-rrb-row">
+                        <MemberLink
+                          id={member.id}
+                          className="csc-rrb-avatar-link"
+                          aria-label={`${member.name} profile`}
+                        >
+                          <MemberAvatar
+                            member={member}
+                            request={request}
+                            userID={identity.id}
+                          />
+                        </MemberLink>
                         <div className="csc-rrb-row-main">
                           <div className="csc-rrb-row-top">
-                            <div className="csc-rrb-author">
-                              <MemberLink
-                                id={member.id}
-                                className="csc-rrb-avatar-link"
-                                aria-label={`${member.name} profile`}
-                              >
-                                <MemberAvatar
-                                  member={member}
-                                  request={request}
-                                  userID={identity.id}
-                                />
-                              </MemberLink>
-                              <div className="csc-rrb-author-copy">
-                                <div className="csc-rrb-name-line">
-                                  <MemberLink
-                                    id={member.id}
-                                    className="csc-rrb-name-link"
-                                  >
-                                    {member.name}
-                                  </MemberLink>
-                                  {contextLine && (
-                                    <span className="csc-rrb-context">
-                                      {contextLine}
-                                    </span>
-                                  )}
-                                </div>
-                              </div>
-                            </div>
+                            <MemberLink
+                              id={member.id}
+                              className="csc-rrb-name-link"
+                            >
+                              {member.name}
+                            </MemberLink>
                             {status && (
                               <span
                                 className={`csc-rrb-status is-${status.key}`}
@@ -577,13 +589,14 @@ export default function ResumeReviewsBoard({ identity }) {
                               </span>
                             )}
                           </div>
-
+                          {contextLine && (
+                            <p className="csc-rrb-context">{contextLine}</p>
+                          )}
                           {member.bio && (
                             <p className="csc-rrb-feedback-text">
                               {member.bio}
                             </p>
                           )}
-
                           <div className="csc-rrb-row-footer">
                             <span className="csc-rrb-meta">
                               {metaParts.join(" · ")}
