@@ -3,6 +3,7 @@ import { connect } from "node:net";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { launchTracked, registerProcess } from "./dev-processes.mjs";
+import { localDevApiEnv } from "./local-dev.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -46,8 +47,8 @@ export async function ensureDevelopmentPortsAvailable(
   }
 }
 
-function launch(command, args) {
-  return launchTracked(command, args);
+function launch(command, args, env = {}) {
+  return launchTracked(command, args, env);
 }
 
 function finished(child) {
@@ -94,7 +95,7 @@ export async function supervise({
     }),
   startServers = () => [
     launch("npm", ["run", "develop"]),
-    launch("npm", ["run", "dev:api"]),
+    launch("npm", ["run", "dev:api"], localDevApiEnv()),
   ],
   signals = process,
   terminate = terminateGroup,

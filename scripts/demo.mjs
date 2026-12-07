@@ -13,6 +13,8 @@ import { setTimeout as delay } from "node:timers/promises";
 import { parse } from "dotenv";
 import { createClient } from "@supabase/supabase-js";
 import { launchTracked, registerProcess } from "./dev-processes.mjs";
+import { localDevApiEnv } from "./local-dev.mjs";
+import { seedLocalAccounts } from "./seed-local.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const MAIL_URL = "http://127.0.0.1:54324";
@@ -246,7 +248,10 @@ async function ensureAPI(apiURL, webOrigin, children) {
   }
   console.log(`Starting the API on ${apiURL} for ${webOrigin}...`);
   children.push(
-    launch("npm", ["run", "dev:api"], { FRONTEND_ORIGIN: webOrigin }),
+    launch("npm", ["run", "dev:api"], {
+      FRONTEND_ORIGIN: webOrigin,
+      ...localDevApiEnv(),
+    }),
   );
   await waitFor(
     "The API",
@@ -400,8 +405,8 @@ function report(webOrigin, apiURL, accounts) {
   console.log(`
 To see one of the views:
   1. Open ${webOrigin}/login in a new private window, one window per view.
-  2. Type the address for that view and click "Send code".
-  3. Run  mise run demo:code ${accounts[0].email}  and paste the 6 digits.
+  2. Click a "Local dev" quick sign-in button, or type the address, click
+     "Send code", and run  mise run demo:code ${accounts[0].email}.
 
   The member view has /dashboard and /dashboard/account.
   The staff view adds Staff tools at /dashboard/staff, with
@@ -470,9 +475,7 @@ async function start() {
     await ensureAPI(config.apiURL, webOrigin, children);
 
     stage = "demo accounts";
-    const accounts = [];
-    for (const account of ACCOUNTS)
-      accounts.push(await ensureAccount(account, config));
+    const accounts = await seedLocalAccounts(config);
 
     report(webOrigin, config.apiURL, accounts);
     return await hold(children);

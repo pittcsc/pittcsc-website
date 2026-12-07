@@ -6,13 +6,21 @@ import React, {
   useSyncExternalStore,
 } from "react";
 import { createAuthStore } from "../../lib/auth/store.mjs";
-import { getAuthClient, fetchIdentity } from "../../lib/auth/client";
+import {
+  getAuthClient,
+  fetchIdentity,
+  requestDevTokenHash,
+} from "../../lib/auth/client";
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
   const [store] = useState(() =>
-    createAuthStore({ getClient: getAuthClient, fetchIdentity }),
+    createAuthStore({
+      getClient: getAuthClient,
+      fetchIdentity,
+      requestDevToken: requestDevTokenHash,
+    }),
   );
   useEffect(() => {
     void store.start();
@@ -35,6 +43,7 @@ export function useAuth() {
     signOut: store.signOut,
     requestCode: store.requestCode,
     verifyCode: store.verifyCode,
+    devSignIn: store.devSignIn,
   };
 }
 

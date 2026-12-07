@@ -20,6 +20,15 @@ type authenticator interface {
 
 // NewHandler serves public readiness and private, authenticated account routes.
 func NewHandler(db databasePinger, frontendOrigin string, authentication authenticator, profiles profileStore, roleChanges roleStore, eventRecords eventStore, pointRecords ...pointStore) http.Handler {
+	var pointRecord pointStore
+	if len(pointRecords) > 0 {
+		pointRecord = pointRecords[0]
+	}
+	return NewHandlerWithDevLogin(db, frontendOrigin, authentication, profiles, roleChanges, eventRecords, pointRecord, DevLoginConfig{})
+}
+
+// NewHandlerWithDevLogin builds the API handler and optionally mounts local-only dev routes.
+func NewHandlerWithDevLogin(db databasePinger, frontendOrigin string, authentication authenticator, profiles profileStore, roleChanges roleStore, eventRecords eventStore, pointRecord pointStore, devLogin DevLoginConfig) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
@@ -87,11 +96,8 @@ func NewHandler(db databasePinger, frontendOrigin string, authentication authent
 	registerDirectoryRoutes(mux, authentication, profiles)
 	registerStaffRoutes(mux, authentication, profiles, roleChanges)
 	registerEventRoutes(mux, frontendOrigin, authentication, profiles, eventRecords)
-	var pointRecord pointStore
-	if len(pointRecords) > 0 {
-		pointRecord = pointRecords[0]
-	}
 	registerPointRoutes(mux, authentication, profiles, pointRecord)
+	registerDevRoutes(mux, devLogin)
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Add("Vary", "Origin")

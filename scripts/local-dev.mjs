@@ -55,6 +55,37 @@ export function localValues(status) {
   };
 }
 
+export function localServiceRoleKey() {
+  const supabase = resolve(root, "node_modules/.bin/supabase");
+  if (!existsSync(supabase)) return null;
+  const result = spawnSync(supabase, ["status", "-o", "json"], {
+    cwd: root,
+    stdio: ["ignore", "pipe", "ignore"],
+    encoding: "utf8",
+  });
+  if (result.error || result.status !== 0 || !result.stdout) return null;
+  let status;
+  try {
+    status = JSON.parse(result.stdout);
+  } catch {
+    return null;
+  }
+  // Verify loopback before returning the local service-role key in memory.
+  localValues(status);
+  return typeof status.SERVICE_ROLE_KEY === "string" && status.SERVICE_ROLE_KEY
+    ? status.SERVICE_ROLE_KEY
+    : null;
+}
+
+export function localDevApiEnv() {
+  const key = localServiceRoleKey();
+  if (!key) return {};
+  return {
+    ALLOW_LOCAL_DEV_LOGIN: "1",
+    LOCAL_DEV_AUTH_KEY: key,
+  };
+}
+
 export function createSigningKeys(destination) {
   if (existsSync(destination)) return false;
   const { privateKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });

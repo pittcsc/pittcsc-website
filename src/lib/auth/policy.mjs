@@ -4,6 +4,66 @@ export const RESEND_SECONDS = 60;
 export const VERIFY_TIMEOUT_MS = 30000;
 export const SLOW_NOTICE_MS = 4000;
 
+export const LOCAL_DEV_PERSONAS = Object.freeze([
+  {
+    id: "member",
+    label: "Member",
+    email: "csc-demo-member@pitt.edu",
+    summary: "Complete profile + resume",
+  },
+  {
+    id: "foundry",
+    label: "Foundry",
+    email: "csc-demo-foundry@pitt.edu",
+    summary: "Member + Foundry role",
+  },
+  {
+    id: "staff",
+    label: "Staff",
+    email: "csc-demo-staff@pitt.edu",
+    summary: "Member + Staff tools",
+  },
+  {
+    id: "alumni",
+    label: "Alumni",
+    email: "csc-demo-alumni@pitt.edu",
+    summary: "Shared alumni profile",
+  },
+  {
+    id: "incomplete",
+    label: "Incomplete",
+    email: "csc-demo-incomplete@pitt.edu",
+    summary: "Onboarding redirect",
+  },
+]);
+
+export function isLoopbackOrigin(value) {
+  if (typeof value !== "string" || !value.trim()) return false;
+  try {
+    const url = new URL(value.trim());
+    return (
+      url.protocol === "http:" &&
+      !url.username &&
+      !url.password &&
+      ["127.0.0.1", "localhost", "[::1]"].includes(url.hostname.toLowerCase())
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function isLocalDevLoginEnabled({
+  nodeEnv,
+  apiUrl,
+  supabaseUrl,
+  hostname,
+}) {
+  if (nodeEnv !== "development") return false;
+  if (!isLoopbackOrigin(apiUrl) || !isLoopbackOrigin(supabaseUrl)) return false;
+  const host = String(hostname || "").toLowerCase();
+  return ["127.0.0.1", "localhost", "::1", "[::1]"].includes(host);
+}
+
 export function normalizePittEmail(value) {
   const email = String(value ?? "")
     .trim()

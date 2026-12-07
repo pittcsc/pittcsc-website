@@ -4,7 +4,12 @@ import { motion, useReducedMotion } from "framer-motion";
 import SessionStatus from "../components/auth/SessionStatus";
 import { useAuth } from "../components/auth/AuthProvider";
 import { warmApi } from "../lib/auth/client";
-import { RESEND_SECONDS, safeReturnTo } from "../lib/auth/policy.mjs";
+import {
+  LOCAL_DEV_PERSONAS,
+  RESEND_SECONDS,
+  isLocalDevLoginEnabled,
+  safeReturnTo,
+} from "../lib/auth/policy.mjs";
 import logo from "../images/hero_image.png";
 import "../styles/login.scss";
 
@@ -124,6 +129,7 @@ export default function Login({ location }) {
   const [notice, setNotice] = useState("");
   const [retryAt, setRetryAt] = useState(0);
   const [now, setNow] = useState(0);
+  const [devLoginReady, setDevLoginReady] = useState(false);
   const inputRef = useRef(null);
   const inFlight = useRef(false);
   const mounted = useRef(true);
@@ -135,6 +141,14 @@ export default function Login({ location }) {
 
   useEffect(() => {
     mounted.current = true;
+    setDevLoginReady(
+      isLocalDevLoginEnabled({
+        nodeEnv: process.env.NODE_ENV,
+        apiUrl: process.env.GATSBY_API_URL,
+        supabaseUrl: process.env.GATSBY_SUPABASE_URL,
+        hostname: window.location.hostname,
+      }),
+    );
     return () => {
       mounted.current = false;
     };
@@ -155,6 +169,25 @@ export default function Login({ location }) {
   useEffect(() => {
     inputRef.current?.focus();
   }, [sentEmail]);
+
+  async function quickDevLogin(personaEmail) {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setAction("dev");
+    setError(null);
+    setNotice(`Signing in as ${personaEmail}…`);
+    try {
+      const result = await auth.devSignIn(personaEmail);
+      if (!mounted.current) return;
+      if (result.error) {
+        setNotice("");
+        setError(result.error);
+      }
+    } finally {
+      inFlight.current = false;
+      if (mounted.current) setAction(null);
+    }
+  }
 
   async function sendCode(event) {
     event?.preventDefault();
@@ -403,6 +436,32 @@ export default function Login({ location }) {
             )}
           </div>
         </form>
+        {process.env.NODE_ENV === "development" && devLoginReady && (
+          <section
+            className="csc-login-dev"
+            aria-label="Local development quick login"
+          >
+            <div className="csc-login-dev-header">
+              <span className="csc-login-dev-badge">Local dev</span>
+              <span>Quick sign-in (no OTP)</span>
+            </div>
+            <div className="csc-login-dev-grid">
+              {LOCAL_DEV_PERSONAS.map((persona) => (
+                <button
+                  key={persona.id}
+                  type="button"
+                  className="csc-login-dev-btn"
+                  disabled={busy}
+                  title={`${persona.email} — ${persona.summary}`}
+                  onClick={() => void quickDevLogin(persona.email)}
+                >
+                  <span className="csc-login-dev-label">{persona.label}</span>
+                  <span className="csc-login-dev-meta">{persona.summary}</span>
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
       </>
     );
   }

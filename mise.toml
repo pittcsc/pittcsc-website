@@ -32,6 +32,10 @@ description = "Print the latest local sign-in code for a demo address"
 usage = 'arg "<email>" help="Demo address to read the latest local sign-in code for"'
 run = 'node scripts/demo.mjs code "$usage_email"'
 
+[tasks.seed]
+description = "Seed local demo profiles, roles, and sample resumes (requires local Supabase and API)"
+run = "node scripts/seed-local.mjs"
+
 [tasks."db:start"]
 description = "Start local Supabase and create missing env files; never reset data"
 run = "node scripts/local-dev.mjs start"

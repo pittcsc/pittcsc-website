@@ -10,6 +10,7 @@ export function createAuthStore({
   getClient,
   fetchIdentity,
   verifyTimeoutMs = VERIFY_TIMEOUT_MS,
+  requestDevToken,
 }) {
   const initial = Object.freeze({
     status: "loading",
@@ -274,6 +275,28 @@ export function createAuthStore({
     }
   }
 
+  async function devSignIn(value) {
+    const email = normalizePittEmail(value);
+    if (!email) return { error: "Use a @pitt.edu email address." };
+    if (typeof requestDevToken !== "function") {
+      return { error: "Local dev sign-in is not configured." };
+    }
+    try {
+      const { tokenHash } = await requestDevToken(email);
+      if (!tokenHash) return { error: "Local dev sign-in returned no token." };
+      const sdk = await getClient();
+      const { error } = await sdk.auth.verifyOtp({
+        token_hash: tokenHash,
+        type: "magiclink",
+      });
+      return error ? { error: authErrorMessage(error, "verify") } : {};
+    } catch (error) {
+      return {
+        error: error?.message || "Could not sign in with local dev login.",
+      };
+    }
+  }
+
   return {
     getSnapshot: () => state,
     getServerSnapshot: () => initial,
@@ -289,6 +312,7 @@ export function createAuthStore({
     signOut,
     requestCode,
     verifyCode,
+    devSignIn,
     stop() {
       stopped = true;
       lifecycle++;
