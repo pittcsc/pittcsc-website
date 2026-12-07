@@ -21,6 +21,13 @@ try {
     const snapshot = spawnSync("ps", ["-axo", "pid=,pgid=,stat="], {
       encoding: "utf8",
     });
+    // ps runs in this group, so a stop signal sent to the group ends it too.
+    // That is not a failed inspection: exiting here would leave descendants
+    // that ignore the signal with no leader for dev:stop to verify.
+    if (snapshot.signal) {
+      await delay(100);
+      continue;
+    }
     if (snapshot.error || snapshot.status !== 0)
       throw new Error("Could not inspect development process group.");
     const remaining = snapshot.stdout
