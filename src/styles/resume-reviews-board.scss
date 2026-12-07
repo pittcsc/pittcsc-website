@@ -361,13 +361,21 @@ $rrb-accent-hover: #1b3073;
   gap: 12px;
   padding: 14px 16px;
   border-bottom: 1px solid $rrb-border;
+  cursor: pointer;
+  transition: background 120ms;
 
   &:last-child {
     border-bottom: 0;
   }
 
   &:hover {
-    background: #fcfcfd;
+    background: $rrb-canvas;
+
+    .csc-rrb-text-action {
+      color: $rrb-accent-hover;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
   }
 }
 

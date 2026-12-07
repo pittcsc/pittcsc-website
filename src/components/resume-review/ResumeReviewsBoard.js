@@ -557,7 +557,17 @@ export default function ResumeReviewsBoard({ identity }) {
                     }
 
                     return (
-                      <li key={member.id} className="csc-rrb-row">
+                      <li
+                        key={member.id}
+                        className="csc-rrb-row"
+                        onClick={(event) => {
+                          if (event.target.closest("a, button")) return;
+                          setReviewTarget({
+                            id: member.id,
+                            name: member.name,
+                          });
+                        }}
+                      >
                         <MemberLink
                           id={member.id}
                           className="csc-rrb-avatar-link"
