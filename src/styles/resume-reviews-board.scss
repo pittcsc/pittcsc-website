@@ -72,7 +72,8 @@ $rrb-accent-hover: #1b3073;
   }
 }
 
-.csc-auth .csc-rrb-primary-btn {
+.csc-auth-layout .csc-rrb .csc-rrb-primary-btn,
+.csc-auth-layout .csc-rrb button.csc-rrb-primary-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -94,15 +95,16 @@ $rrb-accent-hover: #1b3073;
   white-space: nowrap;
   cursor: pointer;
 
-  &:hover,
-  &:focus-visible {
+  &:hover:not(:disabled),
+  &:focus-visible:not(:disabled) {
     background: $rrb-accent-hover;
     border-color: $rrb-accent-hover;
     color: #ffffff;
   }
 }
 
-.csc-auth .csc-rrb-control-btn {
+.csc-auth-layout .csc-rrb .csc-rrb-control-btn,
+.csc-auth-layout .csc-rrb button.csc-rrb-control-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -144,7 +146,7 @@ $rrb-accent-hover: #1b3073;
   border-bottom: 1px solid $rrb-border;
 }
 
-.csc-auth .csc-rrb-tab {
+.csc-auth-layout .csc-rrb button.csc-rrb-tab {
   width: auto;
   margin: 0;
   padding: 8px 12px;
@@ -158,7 +160,8 @@ $rrb-accent-hover: #1b3073;
   font-weight: 500;
   cursor: pointer;
 
-  &:hover {
+  &:hover:not(:disabled),
+  &:focus-visible:not(:disabled) {
     background: transparent;
     color: $rrb-text;
   }
@@ -167,6 +170,11 @@ $rrb-accent-hover: #1b3073;
     background: transparent;
     color: $rrb-text;
     border-bottom-color: $rrb-accent;
+
+    &:hover:not(:disabled) {
+      background: transparent;
+      color: $rrb-text;
+    }
   }
 }
 
@@ -477,7 +485,7 @@ $rrb-accent-hover: #1b3073;
   flex-wrap: wrap;
 }
 
-.csc-auth .csc-rrb-text-action {
+.csc-auth-layout .csc-rrb button.csc-rrb-text-action {
   width: auto;
   min-height: 0;
   margin: 0;
@@ -490,8 +498,8 @@ $rrb-accent-hover: #1b3073;
   font-weight: 500;
   cursor: pointer;
 
-  &:hover,
-  &:focus-visible {
+  &:hover:not(:disabled),
+  &:focus-visible:not(:disabled) {
     background: transparent;
     color: $rrb-accent-hover;
     text-decoration: underline;

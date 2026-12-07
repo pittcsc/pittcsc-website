@@ -138,7 +138,7 @@ func (s Store) Directory(ctx context.Context, search DirectorySearch) (Directory
 			and p.graduation_year <= extract(year from statement_timestamp() at time zone 'America/New_York')::integer)
 		and (not $4 or (p.details_shared and p.resume_asset_id is not null))
 		and (not $5 or ($6 <> '' and exists(select 1 from csc.resume_reviews rr2
-			where rr2.candidate_user_id = p.auth_user_id and rr2.created_by = $6::uuid)))`
+			where rr2.candidate_user_id = p.auth_user_id and rr2.created_by = nullif($6, '')::uuid)))`
 	if err := s.DB.QueryRow(ctx, `select count(*) from csc.profiles p join auth.users u
 		on u.id = p.auth_user_id where `+where,
 		search.Name, search.Company, search.Alumni, search.HasResume, search.ReviewedByMe, search.ViewerID).Scan(&result.Total); err != nil {
@@ -168,7 +168,7 @@ func (s Store) Directory(ctx context.Context, search DirectorySearch) (Directory
 		coalesce(stats.comment_count, 0),
 		coalesce(stats.resolved_count, 0),
 		coalesce(arch.archive_count, 0),
-		($4 and $6 <> '' and exists(select 1 from csc.resume_reviews rr2 where rr2.candidate_user_id = p.auth_user_id and rr2.created_by = $6::uuid)),
+		($4 and $6 <> '' and exists(select 1 from csc.resume_reviews rr2 where rr2.candidate_user_id = p.auth_user_id and rr2.created_by = nullif($6, '')::uuid)),
 		stats.last_activity_at
 		from csc.profiles p join auth.users u on u.id = p.auth_user_id
 		left join lateral (
@@ -179,7 +179,7 @@ func (s Store) Directory(ctx context.Context, search DirectorySearch) (Directory
 					select count(*)::integer from jsonb_array_elements(rr.annotations_json->'comments') elem
 					where (elem->>'resolved') = 'true'
 				) else 0 end), 0)::integer as resolved_count,
-				coalesce(max(rr.updated_at), (select pa.created_at from csc.profile_assets pa where pa.id = p.resume_asset_id)) as last_activity_at
+				coalesce(max(rr.updated_at), (select pa.updated_at from csc.profile_assets pa where pa.id = p.resume_asset_id)) as last_activity_at
 			from csc.resume_reviews rr
 			where $4 and rr.candidate_user_id = p.auth_user_id and rr.resume_asset_id = p.resume_asset_id
 		) stats on $4
