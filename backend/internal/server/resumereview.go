@@ -39,12 +39,12 @@ type multiReviewStore interface {
 }
 
 type archiveReviewStore interface {
-	GetArchive(context.Context, string, string) (resumereview.ArchiveDetail, error)
-	GetArchivePDF(context.Context, string, string) ([]byte, error)
+	GetArchive(context.Context, string, string, string, bool) (resumereview.ArchiveDetail, error)
+	GetArchivePDF(context.Context, string, string, string, bool) ([]byte, error)
 }
 
 type authorizedAudioStore interface {
-	GetAudioAuthorized(context.Context, string, string, bool) (resumereview.AudioBlob, error)
+	GetAudioAuthorized(context.Context, string, string, string, bool) (resumereview.AudioBlob, error)
 }
 
 type forkReviewStore interface {
@@ -65,6 +65,8 @@ func writeResumeReviewError(w http.ResponseWriter, err error) {
 		writeJSONError(w, http.StatusNotFound, "This resume review was not found.")
 	case errors.Is(err, resumereview.ErrForbidden):
 		writeJSONError(w, http.StatusForbidden, "You do not have permission to edit this resume review.")
+	case errors.Is(err, resumereview.ErrConflict):
+		writeJSONError(w, http.StatusConflict, "This resume review was updated elsewhere. Reload the latest version before saving.")
 	case errors.Is(err, resumereview.ErrInvalid):
 		writeJSONError(w, http.StatusBadRequest, "Check your resume review payload and try again.")
 	case errors.Is(err, resumereview.ErrAudioTooLarge):
@@ -112,22 +114,27 @@ func decodeSaveInput(w http.ResponseWriter, r *http.Request) (resumereview.SaveI
 }
 
 func optionalEditor(ctx context.Context, r *http.Request, authentication authenticator, profiles profileStore) (string, string) {
+	id, name, _ := optionalViewer(ctx, r, authentication, profiles)
+	return id, name
+}
+
+func optionalViewer(ctx context.Context, r *http.Request, authentication authenticator, profiles profileStore) (string, string, bool) {
 	if authentication == nil || profiles == nil || len(r.Header.Values("Authorization")) != 1 {
-		return "", "Shared Reviewer"
+		return "", "Shared Reviewer", false
 	}
 	identity, err := authentication.Authenticate(ctx, r.Header.Get("Authorization"))
 	if err != nil {
-		return "", "Shared Reviewer"
+		return "", "Shared Reviewer", false
 	}
 	record, err := profiles.GetOrCreate(ctx, identity.ID)
 	if err != nil {
-		return identity.ID, "Shared Reviewer"
+		return identity.ID, "Shared Reviewer", false
 	}
 	name := displayNameFromProfile(record)
 	if name == "" {
 		name = "Shared Reviewer"
 	}
-	return identity.ID, name
+	return identity.ID, name, slices.Contains(record.Roles, "staff")
 }
 
 func registerResumeReviewRoutes(mux *http.ServeMux, authentication authenticator, profiles profileStore, store resumeReviewStore) {
@@ -168,7 +175,7 @@ func registerResumeReviewRoutes(mux *http.ServeMux, authentication authenticator
 		writeJSON(w, review)
 	}))
 
-	mux.HandleFunc("GET /members/{id}/resume-review/archives/{archiveId}", member(5*time.Second, func(w http.ResponseWriter, r *http.Request, _ auth.Identity, _ profile.Record) {
+	mux.HandleFunc("GET /members/{id}/resume-review/archives/{archiveId}", member(5*time.Second, func(w http.ResponseWriter, r *http.Request, identity auth.Identity, record profile.Record) {
 		candidateID := r.PathValue("id")
 		archiveID := r.PathValue("archiveId")
 		if !memberIDPattern.MatchString(candidateID) || !memberIDPattern.MatchString(archiveID) {
@@ -180,7 +187,7 @@ func registerResumeReviewRoutes(mux *http.ServeMux, authentication authenticator
 			writeResumeReviewError(w, auth.ErrUnavailable)
 			return
 		}
-		detail, err := archStore.GetArchive(r.Context(), candidateID, archiveID)
+		detail, err := archStore.GetArchive(r.Context(), candidateID, archiveID, identity.ID, slices.Contains(record.Roles, "staff"))
 		if err != nil {
 			writeResumeReviewError(w, err)
 			return
@@ -188,7 +195,7 @@ func registerResumeReviewRoutes(mux *http.ServeMux, authentication authenticator
 		writeJSON(w, detail)
 	}))
 
-	mux.HandleFunc("GET /members/{id}/resume-review/archives/{archiveId}/pdf", member(10*time.Second, func(w http.ResponseWriter, r *http.Request, _ auth.Identity, _ profile.Record) {
+	mux.HandleFunc("GET /members/{id}/resume-review/archives/{archiveId}/pdf", member(10*time.Second, func(w http.ResponseWriter, r *http.Request, identity auth.Identity, record profile.Record) {
 		candidateID := r.PathValue("id")
 		archiveID := r.PathValue("archiveId")
 		if !memberIDPattern.MatchString(candidateID) || !memberIDPattern.MatchString(archiveID) {
@@ -200,7 +207,7 @@ func registerResumeReviewRoutes(mux *http.ServeMux, authentication authenticator
 			writeResumeReviewError(w, auth.ErrUnavailable)
 			return
 		}
-		pdfBytes, err := archStore.GetArchivePDF(r.Context(), candidateID, archiveID)
+		pdfBytes, err := archStore.GetArchivePDF(r.Context(), candidateID, archiveID, identity.ID, slices.Contains(record.Roles, "staff"))
 		if err != nil {
 			writeResumeReviewError(w, err)
 			return
@@ -559,16 +566,16 @@ func registerResumeReviewRoutes(mux *http.ServeMux, authentication authenticator
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
 		defer cancel()
-		editorID, _ := optionalEditor(ctx, r, authentication, profiles)
+		viewerID, _, isStaff := optionalViewer(ctx, r, authentication, profiles)
 		shareToken := r.URL.Query().Get("token")
 		var (
 			blob resumereview.AudioBlob
 			err  error
 		)
 		if authAudio, ok := store.(authorizedAudioStore); ok {
-			blob, err = authAudio.GetAudioAuthorized(ctx, audioID, shareToken, editorID != "")
+			blob, err = authAudio.GetAudioAuthorized(ctx, audioID, shareToken, viewerID, isStaff)
 		} else {
-			if editorID == "" && shareToken == "" {
+			if viewerID == "" && shareToken == "" {
 				writeResumeReviewError(w, resumereview.ErrForbidden)
 				return
 			}

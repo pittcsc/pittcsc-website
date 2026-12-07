@@ -182,6 +182,18 @@ func (s Store) DeleteAsset(ctx context.Context, authUserID, kind string) error {
 	if err != nil {
 		return err
 	}
+	if kind == "resume" {
+		if _, err := tx.Exec(ctx, `
+			update csc.resume_reviews
+			set share_token = null,
+			    share_permission = 'none',
+			    updated_at = now()
+			where candidate_user_id = $1::uuid
+			  and (share_token is not null or share_permission <> 'none')
+		`, authUserID); err != nil {
+			return err
+		}
+	}
 	_, err = tx.Exec(ctx, `delete from csc.profile_assets where auth_user_id = $1::uuid and kind = $2`, authUserID, kind)
 	if err != nil {
 		return err

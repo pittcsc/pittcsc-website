@@ -90,6 +90,9 @@ func (s *resumeReviewStub) Save(_ context.Context, candidateID, editorID, editor
 	if s.review.CreatedBy == nil || *s.review.CreatedBy != editorID {
 		return resumereview.Review{}, resumereview.ErrForbidden
 	}
+	if input.ExpectedVersion != nil && *input.ExpectedVersion != s.review.Version {
+		return resumereview.Review{}, resumereview.ErrConflict
+	}
 	cleaned, summary, err := resumereview.ValidateSaveInput(input)
 	if err != nil {
 		return resumereview.Review{}, err
@@ -339,10 +342,15 @@ func TestResumeReviewSharingAndAudio(t *testing.T) {
 	if w.Code != 200 || w.Header().Get("Content-Type") != "audio/webm" || w.Body.String() != "webm-audio" {
 		t.Fatalf("audio stream with share token failed: %d %s", w.Code, w.Body.String())
 	}
-	// Authenticated member grants audio playback
+	// Authenticated owner/creator grants audio playback
 	w = reviewRequest(profiles, reviews, http.MethodGet, "/resume-reviews/audio/"+fixtureAudioID, nil, "", "valid")
 	if w.Code != 200 || w.Body.String() != "webm-audio" {
 		t.Fatalf("authenticated audio stream failed: %d %s", w.Code, w.Body.String())
+	}
+	// Stale expectedVersion save returns 409 Conflict
+	w = reviewRequest(profiles, reviews, http.MethodPut, "/members/"+fixtureMemberID+"/resume-review", []byte(`{"annotationsJson":{"comments":[]},"summary":"Stale","expectedVersion":99}`), "application/json", "valid")
+	if w.Code != 409 {
+		t.Fatalf("expected 409 for stale expectedVersion save, got %d %s", w.Code, w.Body.String())
 	}
 
 	// Reject unsupported audio type and oversized audio
@@ -356,9 +364,16 @@ func TestResumeReviewSharingAndAudio(t *testing.T) {
 	}
 }
 
-func (s *resumeReviewStub) GetAudioAuthorized(_ context.Context, audioID, shareToken string, authenticated bool) (resumereview.AudioBlob, error) {
-	if !authenticated {
-		if shareToken == "" || s.review.ShareToken == nil || shareToken != *s.review.ShareToken || s.review.SharePermission == "none" {
+func (s *resumeReviewStub) GetAudioAuthorized(_ context.Context, audioID, shareToken, viewerID string, isStaff bool) (resumereview.AudioBlob, error) {
+	if shareToken != "" {
+		if s.review.ShareToken == nil || shareToken != *s.review.ShareToken || s.review.SharePermission == "none" {
+			return resumereview.AudioBlob{}, resumereview.ErrForbidden
+		}
+	} else {
+		isCreator := s.review.CreatedBy != nil && *s.review.CreatedBy == viewerID
+		isOwner := s.review.CandidateUserID == viewerID
+		isShared := s.review.SharePermission != "none"
+		if viewerID == "" || (!isOwner && !isCreator && !isStaff && !isShared) {
 			return resumereview.AudioBlob{}, resumereview.ErrForbidden
 		}
 	}
@@ -369,7 +384,10 @@ func (s *resumeReviewStub) GetAudioAuthorized(_ context.Context, audioID, shareT
 	return blob, nil
 }
 
-func (s *resumeReviewStub) GetArchive(_ context.Context, candidateID, archiveID string) (resumereview.ArchiveDetail, error) {
+func (s *resumeReviewStub) GetArchive(_ context.Context, candidateID, archiveID, viewerID string, isStaff bool) (resumereview.ArchiveDetail, error) {
+	if viewerID != candidateID && !isStaff && s.review.SharePermission == "none" {
+		return resumereview.ArchiveDetail{}, resumereview.ErrForbidden
+	}
 	if candidateID != s.review.CandidateUserID || archiveID != fixtureArchiveID {
 		return resumereview.ArchiveDetail{}, resumereview.ErrNotFound
 	}
@@ -383,7 +401,10 @@ func (s *resumeReviewStub) GetArchive(_ context.Context, candidateID, archiveID 
 	}, nil
 }
 
-func (s *resumeReviewStub) GetArchivePDF(_ context.Context, candidateID, archiveID string) ([]byte, error) {
+func (s *resumeReviewStub) GetArchivePDF(_ context.Context, candidateID, archiveID, viewerID string, isStaff bool) ([]byte, error) {
+	if viewerID != candidateID && !isStaff && s.review.SharePermission == "none" {
+		return nil, resumereview.ErrForbidden
+	}
 	if candidateID != s.review.CandidateUserID || archiveID != fixtureArchiveID {
 		return nil, resumereview.ErrNotFound
 	}
@@ -427,6 +448,17 @@ func TestResumeReviewArchives(t *testing.T) {
 		if w.Code != http.StatusNoContent {
 			t.Fatalf("expected 204 for OPTIONS %s, got %d", p, w.Code)
 		}
+	}
+
+	// Private candidate archives deny unrelated signed-in viewers
+	reviews.review.SharePermission = "none"
+	w = reviewRequest(profiles, reviews, http.MethodGet, "/members/"+fixtureMemberID+"/resume-review/archives/"+fixtureArchiveID, nil, "", "valid")
+	if w.Code != 403 {
+		t.Fatalf("expected 403 for private archive detail, got %d", w.Code)
+	}
+	w = reviewRequest(profiles, reviews, http.MethodGet, "/members/"+fixtureMemberID+"/resume-review/archives/"+fixtureArchiveID+"/pdf", nil, "", "valid")
+	if w.Code != 403 {
+		t.Fatalf("expected 403 for private archive PDF, got %d", w.Code)
 	}
 }
 

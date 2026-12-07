@@ -15,6 +15,7 @@ import (
 var (
 	ErrNotFound         = errors.New("resume review not found")
 	ErrForbidden        = errors.New("resume review access denied")
+	ErrConflict         = errors.New("resume review version conflict")
 	ErrInvalid          = errors.New("invalid resume review input")
 	ErrAudioTooLarge    = errors.New("voice note exceeds 5 MB limit")
 	ErrUnsupportedAudio = errors.New("unsupported audio media type")
@@ -105,8 +106,9 @@ type ShareSettings struct {
 }
 
 type SaveInput struct {
-	Annotations json.RawMessage `json:"annotationsJson"`
-	Summary     string          `json:"summary"`
+	Annotations     json.RawMessage `json:"annotationsJson"`
+	Summary         string          `json:"summary"`
+	ExpectedVersion *int            `json:"expectedVersion,omitempty"`
 }
 
 type RespondInput struct {

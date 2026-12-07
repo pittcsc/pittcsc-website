@@ -234,7 +234,7 @@ function ResumeReviewDialog({
 
   const flushSave = useCallback(
     async (summaryOverride) => {
-      if (!dirtyRef.current || !canEdit) return;
+      if (!dirtyRef.current || !canEdit) return true;
       if (saveTimerRef.current) {
         clearTimeout(saveTimerRef.current);
         saveTimerRef.current = null;
@@ -242,6 +242,9 @@ function ResumeReviewDialog({
       const payload = {
         annotationsJson: latestStateRef.current,
         summary: summaryOverride || dirtySummaryRef.current || "Updated review",
+        ...(typeof reviewMeta?.version === "number"
+          ? { expectedVersion: reviewMeta.version }
+          : {}),
       };
       dirtyRef.current = false;
       setSaveStatus("saving");
@@ -271,18 +274,29 @@ function ResumeReviewDialog({
           }
           setReviewMeta(updated);
           setSaveStatus("saved");
+          return true;
         } catch (err) {
           dirtyRef.current = true;
           setSaveStatus("error");
           setSaveError(err?.message || "Failed to save.");
+          return false;
         }
       };
 
       const p = run();
       savingPromiseRef.current = p;
-      await p;
+      return await p;
     },
-    [canEdit, isSharedMode, shareToken, request, memberId, identity?.id, selectedReviewId],
+    [
+      canEdit,
+      isSharedMode,
+      shareToken,
+      request,
+      memberId,
+      identity?.id,
+      selectedReviewId,
+      reviewMeta?.version,
+    ],
   );
 
   const scheduleSave = useCallback(
@@ -312,10 +326,18 @@ function ResumeReviewDialog({
 
   const handleClose = useCallback(async () => {
     if (savingPromiseRef.current) {
-      await savingPromiseRef.current.catch(() => {});
+      await savingPromiseRef.current.catch(() => false);
     }
     if (dirtyRef.current) {
-      await flushSave();
+      const saved = await flushSave();
+      if (
+        !saved &&
+        !window.confirm(
+          "Your latest changes could not be saved. Discard your unsaved draft and close?",
+        )
+      ) {
+        return;
+      }
     }
     onClose?.();
   }, [flushSave, onClose]);
@@ -707,7 +729,17 @@ function ResumeReviewDialog({
 
   const handleSelectReview = async (nextReviewId) => {
     if (!nextReviewId || nextReviewId === selectedReviewId || isSharedMode) return;
-    if (dirtyRef.current) await flushSave();
+    if (dirtyRef.current) {
+      const saved = await flushSave();
+      if (
+        !saved &&
+        !window.confirm(
+          "Your latest changes could not be saved. Discard your unsaved draft and switch reviews?",
+        )
+      ) {
+        return;
+      }
+    }
     try {
       const meta = await request(
         `/members/${memberId}/resume-review?reviewId=${encodeURIComponent(nextReviewId)}`,
@@ -722,7 +754,17 @@ function ResumeReviewDialog({
 
   const handleCreateNewReview = async () => {
     if (!identity?.id || isSharedMode || creatingReview) return;
-    if (dirtyRef.current) await flushSave();
+    if (dirtyRef.current) {
+      const saved = await flushSave();
+      if (
+        !saved &&
+        !window.confirm(
+          "Your latest changes could not be saved. Discard your unsaved draft and start a new review?",
+        )
+      ) {
+        return;
+      }
+    }
     setCreatingReview(true);
     try {
       const count = (reviewMeta?.reviews?.length || 0) + 1;

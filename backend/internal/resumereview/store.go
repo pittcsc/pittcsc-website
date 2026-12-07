@@ -168,7 +168,7 @@ func (s Store) ForkReview(ctx context.Context, candidateID, sourceReviewID, crea
 		return Review{}, err
 	}
 
-	if err := insertAndPruneRevisionTx(ctx, tx, review.ID, review.Version, creatorID, creatorName, "Continued from review", rawAnnotations); err != nil {
+	if err := insertAndPruneRevisionTx(ctx, tx, review.ID, review.ResumeAssetID, review.Version, creatorID, creatorName, "Continued from review", rawAnnotations); err != nil {
 		return Review{}, err
 	}
 
@@ -298,8 +298,12 @@ func loadDetailsTx(ctx context.Context, tx pgx.Tx, review *Review, forShared boo
 	rows, err := tx.Query(ctx, `select id::text, version, editor_name, summary, created_at
 		from csc.resume_review_revisions
 		where review_id = $1::uuid
+		  and resume_asset_id is not distinct from $2::uuid
+		  and version > coalesce((
+			select max(a.version) from csc.resume_review_archives a where a.review_id = $1::uuid
+		  ), 0)
 		order by version desc
-		limit 50`, review.ID)
+		limit 50`, review.ID, review.ResumeAssetID)
 	if err != nil {
 		return err
 	}
@@ -438,6 +442,8 @@ func (s Store) SaveReview(ctx context.Context, candidateID, reviewID, editorID, 
 		}
 	} else if review.CreatedBy == nil || *review.CreatedBy != editorID {
 		return Review{}, ErrForbidden
+	} else if input.ExpectedVersion != nil && *input.ExpectedVersion != review.Version {
+		return Review{}, ErrConflict
 	}
 
 	var rawAnnotations []byte
@@ -446,11 +452,16 @@ func (s Store) SaveReview(ctx context.Context, candidateID, reviewID, editorID, 
 		    version = version + 1,
 		    updated_by = $3::uuid,
 		    updated_at = now()
-		where id = $1::uuid and created_by = $3::uuid
+		where id = $1::uuid
+		  and created_by = $3::uuid
+		  and ($4::integer is null or version = $4)
 		returning annotations_json, version, updated_by::text, updated_at`,
-		review.ID, []byte(annotations), editorID).
+		review.ID, []byte(annotations), editorID, input.ExpectedVersion).
 		Scan(&rawAnnotations, &review.Version, &review.UpdatedBy, &review.UpdatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
+		if input.ExpectedVersion != nil {
+			return Review{}, ErrConflict
+		}
 		return Review{}, ErrForbidden
 	}
 	if err != nil {
@@ -458,7 +469,7 @@ func (s Store) SaveReview(ctx context.Context, candidateID, reviewID, editorID, 
 	}
 	review.Annotations = json.RawMessage(rawAnnotations)
 
-	if err := insertAndPruneRevisionTx(ctx, tx, review.ID, review.Version, editorID, editorName, summary, []byte(annotations)); err != nil {
+	if err := insertAndPruneRevisionTx(ctx, tx, review.ID, review.ResumeAssetID, review.Version, editorID, editorName, summary, []byte(annotations)); err != nil {
 		return Review{}, err
 	}
 
@@ -483,14 +494,20 @@ func (s Store) RestoreRevision(ctx context.Context, candidateID, revisionID, edi
 
 	var reviewID string
 	var createdBy *string
+	var resumeAssetID *string
 	var restoredVersion int
 	var rawAnnotations []byte
-	err = tx.QueryRow(ctx, `select r.id::text, r.created_by::text, rev.version, rev.annotations_json
+	err = tx.QueryRow(ctx, `select r.id::text, r.created_by::text, r.resume_asset_id::text, rev.version, rev.annotations_json
 		from csc.resume_reviews r
 		join csc.resume_review_revisions rev on rev.review_id = r.id
-		where r.candidate_user_id = $1::uuid and rev.id = $2::uuid`,
+		where r.candidate_user_id = $1::uuid
+		  and rev.id = $2::uuid
+		  and rev.resume_asset_id is not distinct from r.resume_asset_id
+		  and rev.version > coalesce((
+			select max(a.version) from csc.resume_review_archives a where a.review_id = r.id
+		  ), 0)`,
 		candidateID, revisionID).
-		Scan(&reviewID, &createdBy, &restoredVersion, &rawAnnotations)
+		Scan(&reviewID, &createdBy, &resumeAssetID, &restoredVersion, &rawAnnotations)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Review{}, ErrNotFound
 	}
@@ -518,7 +535,7 @@ func (s Store) RestoreRevision(ctx context.Context, candidateID, revisionID, edi
 	}
 
 	summary := fmt.Sprintf("Restored v%d", restoredVersion)
-	if err := insertAndPruneRevisionTx(ctx, tx, reviewID, newVersion, editorID, editorName, summary, rawAnnotations); err != nil {
+	if err := insertAndPruneRevisionTx(ctx, tx, reviewID, resumeAssetID, newVersion, editorID, editorName, summary, rawAnnotations); err != nil {
 		return Review{}, err
 	}
 
@@ -628,11 +645,11 @@ func (s Store) GetByShareToken(ctx context.Context, token string) (Review, error
 
 const maxRevisionsPerReview = 50
 
-func insertAndPruneRevisionTx(ctx context.Context, tx pgx.Tx, reviewID string, version int, editorID, editorName, summary string, annotations []byte) error {
+func insertAndPruneRevisionTx(ctx context.Context, tx pgx.Tx, reviewID string, resumeAssetID *string, version int, editorID, editorName, summary string, annotations []byte) error {
 	_, err := tx.Exec(ctx, `insert into csc.resume_review_revisions
-		(review_id, version, editor_user_id, editor_name, summary, annotations_json)
-		values ($1::uuid, $2, nullif($3, '')::uuid, $4, $5, $6::jsonb)`,
-		reviewID, version, editorID, editorName, summary, annotations)
+		(review_id, resume_asset_id, version, editor_user_id, editor_name, summary, annotations_json)
+		values ($1::uuid, $2::uuid, $3, nullif($4, '')::uuid, $5, $6, $7::jsonb)`,
+		reviewID, resumeAssetID, version, editorID, editorName, summary, annotations)
 	if err != nil {
 		return err
 	}
@@ -722,6 +739,7 @@ func (s Store) AddSharedComment(ctx context.Context, token, editorID, editorName
 		return Review{}, ErrInvalid
 	}
 
+	var resumeAssetID *string
 	var newVersion int
 	if err := tx.QueryRow(ctx, `update csc.resume_reviews
 		set annotations_json = $2::jsonb,
@@ -729,12 +747,12 @@ func (s Store) AddSharedComment(ctx context.Context, token, editorID, editorName
 		    updated_by = nullif($3, '')::uuid,
 		    updated_at = now()
 		where id = $1::uuid
-		returning version`,
-		reviewID, updatedBytes, editorID).Scan(&newVersion); err != nil {
+		returning resume_asset_id::text, version`,
+		reviewID, updatedBytes, editorID).Scan(&resumeAssetID, &newVersion); err != nil {
 		return Review{}, err
 	}
 
-	if err := insertAndPruneRevisionTx(ctx, tx, reviewID, newVersion, editorID, editorName, "Added shared comment", updatedBytes); err != nil {
+	if err := insertAndPruneRevisionTx(ctx, tx, reviewID, resumeAssetID, newVersion, editorID, editorName, "Added shared comment", updatedBytes); err != nil {
 		return Review{}, err
 	}
 
@@ -822,6 +840,7 @@ func (s Store) RespondToReview(ctx context.Context, candidateID, reviewID, actor
 
 	if _, err := tx.Exec(ctx, `update csc.resume_reviews
 		set annotations_json = $2::jsonb,
+		    version = version + 1,
 		    updated_by = $3::uuid,
 		    updated_at = now()
 		where id = $1::uuid and candidate_user_id = $3::uuid`,
@@ -848,9 +867,11 @@ func (s Store) SharedResumePDF(ctx context.Context, token string) (string, []byt
 	err := s.DB.QueryRow(ctx, `select a.media_type, a.bytes
 		from csc.resume_reviews r
 		join csc.profiles p on p.auth_user_id = r.candidate_user_id
-		join csc.profile_assets a on a.id = p.resume_asset_id and a.auth_user_id = p.auth_user_id
+		join csc.profile_assets a on a.id = r.resume_asset_id and a.auth_user_id = p.auth_user_id
 		where r.share_token = $1
 		  and r.share_permission in ('view', 'comment')
+		  and r.resume_asset_id is not null
+		  and p.resume_asset_id = r.resume_asset_id
 		  and p.account_status = 'active'`, token).
 		Scan(&mediaType, &bytes)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -902,11 +923,8 @@ func (s Store) CreateAudioForReview(ctx context.Context, candidateID, reviewID, 
 	return meta, nil
 }
 
-func (s Store) GetAudioAuthorized(ctx context.Context, audioID, shareToken string, authenticated bool) (AudioBlob, error) {
-	if !authenticated {
-		if shareToken == "" {
-			return AudioBlob{}, ErrForbidden
-		}
+func (s Store) GetAudioAuthorized(ctx context.Context, audioID, shareToken, viewerID string, isStaff bool) (AudioBlob, error) {
+	if shareToken != "" {
 		var allowed bool
 		err := s.DB.QueryRow(ctx, `select exists(
 			select 1
@@ -924,6 +942,34 @@ func (s Store) GetAudioAuthorized(ctx context.Context, audioID, shareToken strin
 		if !allowed {
 			return AudioBlob{}, ErrForbidden
 		}
+		return s.GetAudio(ctx, audioID)
+	}
+	if viewerID == "" {
+		return AudioBlob{}, ErrForbidden
+	}
+	var allowed bool
+	err := s.DB.QueryRow(ctx, `select exists(
+		select 1
+		from csc.resume_review_audio a
+		join csc.resume_reviews r on r.id = a.review_id
+		join csc.profiles p on p.auth_user_id = r.candidate_user_id
+		join auth.users u on u.id = p.auth_user_id
+		where a.id = $1::uuid
+		  and p.account_status = 'active'
+		  and u.deleted_at is null
+		  and (
+			r.candidate_user_id = $2::uuid
+			or r.created_by = $2::uuid
+			or $3
+			or p.details_shared
+			or r.share_permission in ('view', 'comment')
+		  )
+	)`, audioID, viewerID, isStaff).Scan(&allowed)
+	if err != nil {
+		return AudioBlob{}, err
+	}
+	if !allowed {
+		return AudioBlob{}, ErrForbidden
 	}
 	return s.GetAudio(ctx, audioID)
 }
@@ -940,7 +986,44 @@ func (s Store) GetAudio(ctx context.Context, audioID string) (AudioBlob, error) 
 	return blob, err
 }
 
-func (s Store) GetArchive(ctx context.Context, candidateID, archiveID string) (ArchiveDetail, error) {
+func (s Store) canAccessCandidate(ctx context.Context, candidateID, viewerID string, isStaff bool) error {
+	if viewerID == "" {
+		return ErrForbidden
+	}
+	var allowed bool
+	err := s.DB.QueryRow(ctx, `select (
+		p.auth_user_id = $2::uuid
+		or $3
+		or p.details_shared
+		or exists(
+			select 1 from csc.resume_reviews rr
+			where rr.candidate_user_id = p.auth_user_id
+			  and rr.share_permission in ('view', 'comment')
+		)
+	)
+	from csc.profiles p
+	join auth.users u on u.id = p.auth_user_id
+	where p.auth_user_id = $1::uuid
+	  and p.account_status = 'active'
+	  and u.deleted_at is null
+	  and not u.is_anonymous
+	  and (u.banned_until is null or u.banned_until <= now())`, candidateID, viewerID, isStaff).Scan(&allowed)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrNotFound
+	}
+	if err != nil {
+		return err
+	}
+	if !allowed {
+		return ErrForbidden
+	}
+	return nil
+}
+
+func (s Store) GetArchive(ctx context.Context, candidateID, archiveID, viewerID string, isStaff bool) (ArchiveDetail, error) {
+	if err := s.canAccessCandidate(ctx, candidateID, viewerID, isStaff); err != nil {
+		return ArchiveDetail{}, err
+	}
 	var out ArchiveDetail
 	var rawAnnotations []byte
 	err := s.DB.QueryRow(ctx, `select id::text, review_id::text, candidate_user_id::text, version, annotations_json, archived_at
@@ -957,7 +1040,10 @@ func (s Store) GetArchive(ctx context.Context, candidateID, archiveID string) (A
 	return out, nil
 }
 
-func (s Store) GetArchivePDF(ctx context.Context, candidateID, archiveID string) ([]byte, error) {
+func (s Store) GetArchivePDF(ctx context.Context, candidateID, archiveID, viewerID string, isStaff bool) ([]byte, error) {
+	if err := s.canAccessCandidate(ctx, candidateID, viewerID, isStaff); err != nil {
+		return nil, err
+	}
 	var pdfBytes []byte
 	err := s.DB.QueryRow(ctx, `select resume_bytes
 		from csc.resume_review_archives
