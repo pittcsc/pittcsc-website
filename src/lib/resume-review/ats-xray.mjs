@@ -307,6 +307,8 @@ const VAGUE_QUANTIFIER_REGEX = /\b(?:many|various|several|numerous|multiple)\b/i
 const EMAIL_REGEX = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i;
 const GITHUB_URL_REGEX = /github\.com\/[A-Za-z0-9_-]+/i;
 const LINKEDIN_URL_REGEX = /linkedin\.com\/in\/[A-Za-z0-9_-]+/i;
+const STANDARD_SECTION_NAMES = new Set(SECTION_PATTERNS.map((p) => p.name));
+const HEADER_LINE_LIMIT = 8;
 const CONTACT_LINE_REGEX =
   /@|github|linkedin|\bin\/[\w-]+|\(?\d{3}\)?[-.\s]\d{3}[-.\s]\d{4}/i;
 const C_CPP_COMBINED_REGEX = /\bC\s*\/\s*C\+\+/i;
@@ -944,9 +946,17 @@ export function analyzeAtsDocument(pages = []) {
     }
     // A missing link has no line of its own, so point at the contact line
     // where the reader has to add it.
-    const contactLines = (analyzedPages[0]?.lines || []).filter(
-      (l) => !l.section && !l.isSectionHeading && CONTACT_LINE_REGEX.test(l.text),
+    // The header ends at the first standard section. A bold tagline under
+    // the name reads as a custom heading, so a line's own section cannot be
+    // used to tell whether it is still in the header.
+    const firstPageLines = analyzedPages[0]?.lines || [];
+    const headerEnd = firstPageLines.findIndex(
+      (l) => l.isSectionHeading && STANDARD_SECTION_NAMES.has(l.section),
     );
+    const contactLines = firstPageLines
+      .slice(0, headerEnd === -1 ? HEADER_LINE_LIMIT : headerEnd)
+      .slice(0, HEADER_LINE_LIMIT)
+      .filter((l) => !l.isSectionHeading && CONTACT_LINE_REGEX.test(l.text));
     warnings.push({
       code: "MISSING_SPELLED_OUT_LINKS",
       severity: "low",

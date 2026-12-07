@@ -841,7 +841,7 @@ test("export-review: coordinate conversion, real PDF export, Markdown, and diff"
 
 test("ats-xray: a missing contact link points at the header contact line", () => {
   const styles = { f1: { fontFamily: "Helvetica" }, fBold: { fontFamily: "Helvetica-Bold" } };
-  const analyze = (contact) =>
+  const analyze = (contact, { tagline = false, bold = false } = {}) =>
     analyzeAtsDocument([
       {
         pageWidth: 612,
@@ -849,7 +849,12 @@ test("ats-xray: a missing contact link points at the header contact line", () =>
         styles,
         items: [
           pdfItem("Jordan Lee", 50, 740, { height: 16, fontName: "fBold" }),
-          ...(contact ? [pdfItem(contact, 50, 722)] : []),
+          ...(tagline
+            ? [pdfItem("SOFTWARE ENGINEER", 50, 731, { fontName: "fBold" })]
+            : []),
+          ...(contact
+            ? [pdfItem(contact, 50, 722, { fontName: bold ? "fBold" : "f1" })]
+            : []),
           pdfItem("Education", 50, 700, { height: 12, fontName: "fBold" }),
           pdfItem("University of Pittsburgh", 50, 684),
         ],
@@ -865,6 +870,14 @@ test("ats-xray: a missing contact link points at the header contact line", () =>
   assert.equal(suggestion.location, "Header · Contact line");
   assert.match(suggestion.original, /in\/jordan-lee/);
   assert.match(suggestion.detail, /linkedin\.com\/in\/username/);
+
+  // A bold tagline above the contact line reads as a custom heading, and a
+  // bold contact line is still a contact line. Neither hides the line.
+  for (const options of [{ tagline: true }, { bold: true }, { tagline: true, bold: true }]) {
+    const styled = analyze("jordan@pitt.edu | in/jordan-lee | github.com/jordanlee", options);
+    const line = styled.pages[0].lines.find((l) => l.text.includes("in/jordan-lee"));
+    assert.deepEqual(find(styled).lines, [{ pageNumber: 1, index: line.index }]);
+  }
 
   // With no contact line there is nothing to point at.
   const bare = find(analyze(null));
