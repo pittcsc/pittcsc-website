@@ -1,10 +1,14 @@
 # CRM points
 
-Active accounts can submit a category, an HTTPS link, a 100–250 character summary (1–2 sentences), and an affirmation on
-**Points** (`/dashboard/points`). Each accepted link awards 10 points
-immediately. Current categories are a LeetCode submission, a
-research paper read, and a public GitHub PR or standalone commit. A PR and its
-included commits count as one contribution. There is no earning cap.
+Active accounts can submit a category, an HTTPS link, a short summary, and an
+affirmation on **Points** (`/dashboard/points`). The summary asks for one concrete
+detail: the approach used on LeetCode, one takeaway from a research paper, or
+what changed and why in a public GitHub PR or standalone commit. The note must
+not be blank and can be up to 500 characters after trimming surrounding
+whitespace. The form shows a counter for the last 50 characters and beyond.
+
+Each accepted link awards 10 points immediately. A PR and its included commits
+count as one contribution. There is no earning cap.
 
 This first release uses the honor system for authorship, reading, PR/commit
 overlap, and public reachability. The API checks URL format and supported hosts
@@ -114,6 +118,7 @@ entries, and corrections against a **synthetic active local** Auth/profile fixtu
 non-loopback database and skips in the regular check suite when no fixture is
 configured. The test removes its own claim afterward.
 
-Hosted migration and deployment are separate operations. Apply the migration
-to each intended environment only after reviewing it there; do not mix local,
-staging, or production credentials or data.
+Hosted migration and deployment are separate operations. For the summary limit
+change, apply the migration before deploying the API, then deploy the frontend.
+Do not apply hosted migrations without reviewing them for the intended
+environment or mix local, staging, and production credentials or data.

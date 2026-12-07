@@ -13,7 +13,7 @@ import (
 )
 
 var (
-	ErrInvalidSummary     = errors.New("summary must contain 100–250 characters")
+	ErrInvalidSummary     = errors.New("invalid point claim summary")
 	ErrHistoryUnavailable = errors.New("submission history is unavailable")
 	ErrInvalid            = errors.New("invalid point claim")
 	ErrDuplicate          = errors.New("link already claimed")
@@ -21,7 +21,10 @@ var (
 	ErrConflict           = errors.New("point claim conflict")
 )
 
-const PageSize = 20
+const (
+	PageSize         = 20
+	MaxSummaryLength = 500
+)
 
 var (
 	leetcodeSubmissionPath = regexp.MustCompile(`^/problems/[a-z0-9-]+/submissions/[0-9]+(?:/.*)?$`)
@@ -117,8 +120,7 @@ func ParsePage(raw string) (int, error) {
 
 func NormalizeSummary(value string) (string, error) {
 	summary := strings.TrimSpace(value)
-	length := utf8.RuneCountInString(summary)
-	if length < 100 || length > 250 || !utf8.ValidString(summary) || strings.ContainsRune(summary, 0) {
+	if summary == "" || utf8.RuneCountInString(summary) > MaxSummaryLength || !utf8.ValidString(summary) || strings.ContainsRune(summary, 0) {
 		return "", ErrInvalidSummary
 	}
 	return summary, nil
