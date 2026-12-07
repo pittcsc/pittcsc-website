@@ -1,8 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "gatsby";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faComment } from "@fortawesome/free-regular-svg-icons";
-import { faArrowUpRightFromSquare } from "@fortawesome/free-solid-svg-icons";
 import { getAuthClient } from "../../lib/auth/client";
 import { createAccountClient } from "../../lib/account/client.mjs";
 import { normalizeReviewState } from "../../lib/resume-review/review-state.mjs";
@@ -21,10 +18,10 @@ function formatRelativeTime(iso) {
   if (minutes < 1) return "just now";
   if (minutes < 60) return `${minutes}m ago`;
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} ${hours === 1 ? "hour" : "hours"} ago`;
+  if (hours < 24) return `${hours}h ago`;
   const days = Math.floor(hours / 24);
-  if (days === 1) return "1 day ago";
-  if (days < 30) return `${days} days ago`;
+  if (days === 1) return "yesterday";
+  if (days < 30) return `${days}d ago`;
   const months = Math.floor(days / 30);
   if (months < 12) return `${months}mo ago`;
   return `${Math.floor(months / 12)}y ago`;
@@ -36,7 +33,7 @@ function getReviewStatus(member) {
   const resolved = member.resolvedCount ?? 0;
   const archives = member.archiveCount ?? 0;
   if (reviews === 0 && archives === 0) {
-    return { key: "needs-first", label: "Needs first review" };
+    return { key: "awaiting", label: "Awaiting review" };
   }
   if (reviews === 0 && archives > 0) {
     return { key: "new-revision", label: "New revision" };
@@ -44,7 +41,13 @@ function getReviewStatus(member) {
   if (comments > 0 && resolved >= comments) {
     return { key: "addressed", label: "Feedback addressed" };
   }
-  return { key: "reviewed", label: "Reviewed" };
+  return null;
+}
+
+function formatGradYear(year) {
+  if (!year) return "";
+  const s = String(year);
+  return s.length === 4 ? `'${s.slice(2)}` : s;
 }
 
 export default function ResumeReviewsBoard({ identity }) {
@@ -81,7 +84,6 @@ export default function ResumeReviewsBoard({ identity }) {
 
   const activeFilterCount = Number(Boolean(company)) + Number(alumni);
 
-  // Dynamic search debounce (no Submit button needed)
   useEffect(() => {
     const timer = setTimeout(() => {
       const next = normalize(input);
@@ -118,7 +120,6 @@ export default function ResumeReviewsBoard({ identity }) {
     };
   }, [filtersOpen]);
 
-  // Load Community / My Reviews feed
   useEffect(() => {
     if (tab === "my-resume") return undefined;
     let active = true;
@@ -154,7 +155,6 @@ export default function ResumeReviewsBoard({ identity }) {
     };
   }, [tab, query, company, alumni, sort, page, retry, request, identity.id]);
 
-  // Load My Resume summary when tab === "my-resume"
   useEffect(() => {
     if (tab !== "my-resume") return undefined;
     let active = true;
@@ -229,17 +229,16 @@ export default function ResumeReviewsBoard({ identity }) {
           <h1>Resume Reviews</h1>
           <p className="csc-rrb-subtitle">
             Get feedback on your resume, improve with each revision, and help
-            others do the same.
+            others do the same.{" "}
+            <a
+              className="csc-rrb-guide-link"
+              href="https://pittcs.wiki/guides/zero-to-offer/resume"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Read the resume guide ↗
+            </a>
           </p>
-          <a
-            className="csc-rrb-guide-link"
-            href="https://pittcs.wiki/guides/zero-to-offer/resume"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read the resume guide
-            <FontAwesomeIcon icon={faArrowUpRightFromSquare} />
-          </a>
         </div>
         <Link className="csc-rrb-primary-btn" to="/dashboard/account">
           Submit resume
@@ -277,37 +276,35 @@ export default function ResumeReviewsBoard({ identity }) {
       </nav>
 
       {tab === "my-resume" ? (
-        <div className="csc-rrb-my-resume">
+        <div className="csc-rrb-panel">
           {myResumeLoading && !myResumeMeta ? (
-            <p className="csc-rrb-status" role="status">
+            <p className="csc-rrb-meta csc-rrb-pad" role="status">
               Loading your resume…
             </p>
           ) : myResumeError ? (
-            <div className="csc-rrb-card" role="alert">
+            <div className="csc-rrb-pad" role="alert">
               <p className="csc-rrb-body">{myResumeError}</p>
               <button
                 type="button"
-                className="csc-rrb-secondary-btn"
+                className="csc-rrb-control-btn"
                 onClick={() => setRetry((n) => n + 1)}
               >
                 Retry
               </button>
             </div>
           ) : !myStats?.hasResume ? (
-            <div className="csc-rrb-card csc-rrb-empty-card">
+            <div className="csc-rrb-pad csc-rrb-empty">
               <h2>No resume uploaded yet</h2>
               <p className="csc-rrb-body">
                 Upload your PDF resume and enable profile sharing in My Account
                 to start receiving peer feedback.
               </p>
-              <div>
-                <Link className="csc-rrb-primary-btn" to="/dashboard/account">
-                  Submit resume
-                </Link>
-              </div>
+              <Link className="csc-rrb-primary-btn" to="/dashboard/account">
+                Submit resume
+              </Link>
             </div>
           ) : (
-            <div className="csc-rrb-card csc-rrb-my-card">
+            <div className="csc-rrb-my-body">
               <div className="csc-rrb-my-head">
                 <div>
                   <h2>Your resume</h2>
@@ -318,31 +315,25 @@ export default function ResumeReviewsBoard({ identity }) {
                       : ""}
                   </p>
                 </div>
-                <Link className="csc-rrb-secondary-btn" to="/dashboard/account">
+                <Link className="csc-rrb-control-btn" to="/dashboard/account">
                   Upload revision
                 </Link>
               </div>
 
-              <div className="csc-rrb-stats-grid">
-                <div className="csc-rrb-stat-box">
-                  <span className="csc-rrb-stat-label">Reviews received</span>
-                  <strong className="csc-rrb-stat-value">
-                    {myStats.reviewsReceived}
-                  </strong>
+              <div className="csc-rrb-stats-row">
+                <div className="csc-rrb-stat-item">
+                  <span className="csc-rrb-meta">Reviews received</span>
+                  <strong>{myStats.reviewsReceived}</strong>
                 </div>
-                <div className="csc-rrb-stat-box">
-                  <span className="csc-rrb-stat-label">
-                    Suggestions addressed
-                  </span>
-                  <strong className="csc-rrb-stat-value">
+                <div className="csc-rrb-stat-item">
+                  <span className="csc-rrb-meta">Suggestions addressed</span>
+                  <strong>
                     {myStats.resolvedCount}/{myStats.totalComments}
                   </strong>
                 </div>
-                <div className="csc-rrb-stat-box">
-                  <span className="csc-rrb-stat-label">Revisions</span>
-                  <strong className="csc-rrb-stat-value">
-                    {myStats.revisionsCount}
-                  </strong>
+                <div className="csc-rrb-stat-item">
+                  <span className="csc-rrb-meta">Revisions</span>
+                  <strong>{myStats.revisionsCount}</strong>
                 </div>
               </div>
 
@@ -357,7 +348,7 @@ export default function ResumeReviewsBoard({ identity }) {
                 <div className="csc-rrb-my-actions">
                   <button
                     type="button"
-                    className="csc-rrb-secondary-btn"
+                    className="csc-rrb-control-btn"
                     onClick={() =>
                       setReviewTarget({
                         id: identity.id,
@@ -387,114 +378,104 @@ export default function ResumeReviewsBoard({ identity }) {
       ) : (
         <>
           <div className="csc-rrb-toolbar">
-            <div className="csc-rrb-search-row">
-              <input
-                type="search"
-                className="csc-rrb-search-input"
-                aria-label="Search resumes"
-                placeholder="Search by name, major, or experience..."
-                value={input}
-                maxLength={100}
-                onChange={(event) => setInput(event.target.value)}
-              />
-              <div className="csc-rrb-filter-menu" ref={filtersRef}>
-                <button
-                  ref={filterButtonRef}
-                  type="button"
-                  className="csc-rrb-secondary-btn"
-                  aria-expanded={filtersOpen}
-                  aria-controls={filtersOpen ? "csc-rrb-filter-panel" : undefined}
-                  onClick={() => setFiltersOpen((open) => !open)}
+            <input
+              type="search"
+              className="csc-rrb-search-input"
+              aria-label="Search resumes"
+              placeholder="Search resumes..."
+              value={input}
+              maxLength={100}
+              onChange={(event) => setInput(event.target.value)}
+            />
+            <div className="csc-rrb-filter-menu" ref={filtersRef}>
+              <button
+                ref={filterButtonRef}
+                type="button"
+                className="csc-rrb-control-btn"
+                aria-expanded={filtersOpen}
+                aria-controls={filtersOpen ? "csc-rrb-filter-panel" : undefined}
+                onClick={() => setFiltersOpen((open) => !open)}
+              >
+                Filter
+                {activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}
+              </button>
+              {filtersOpen && (
+                <form
+                  id="csc-rrb-filter-panel"
+                  className="csc-rrb-filter-panel"
+                  onSubmit={applyFilters}
                 >
-                  Filters
-                  {activeFilterCount > 0 && (
-                    <span className="csc-rrb-filter-count">
-                      {activeFilterCount}
-                    </span>
-                  )}
-                </button>
-                {filtersOpen && (
-                  <form
-                    id="csc-rrb-filter-panel"
-                    className="csc-rrb-filter-panel"
-                    onSubmit={applyFilters}
-                  >
-                    <label className="csc-rrb-checkbox-label">
-                      <input
-                        type="checkbox"
-                        checked={alumniInput}
-                        onChange={(event) =>
-                          setAlumniInput(event.target.checked)
-                        }
-                      />
-                      Alumni only
-                    </label>
-                    <label className="csc-rrb-field-label" htmlFor="rrb-company">
-                      Current company
-                    </label>
+                  <label className="csc-rrb-checkbox-label">
                     <input
-                      id="rrb-company"
-                      type="search"
-                      className="csc-rrb-filter-input"
-                      value={companyInput}
-                      maxLength={160}
-                      placeholder="e.g. Google"
-                      onChange={(event) => setCompanyInput(event.target.value)}
+                      type="checkbox"
+                      checked={alumniInput}
+                      onChange={(event) => setAlumniInput(event.target.checked)}
                     />
-                    <div className="csc-rrb-filter-actions">
-                      <button
-                        type="button"
-                        className="csc-rrb-secondary-btn"
-                        onClick={clearFilters}
-                      >
-                        Clear
-                      </button>
-                      <button type="submit" className="csc-rrb-primary-btn">
-                        Apply
-                      </button>
-                    </div>
-                  </form>
-                )}
-              </div>
+                    Alumni only
+                  </label>
+                  <label className="csc-rrb-field-label" htmlFor="rrb-company">
+                    Current company
+                  </label>
+                  <input
+                    id="rrb-company"
+                    type="search"
+                    className="csc-rrb-filter-input"
+                    value={companyInput}
+                    maxLength={160}
+                    placeholder="e.g. Google"
+                    onChange={(event) => setCompanyInput(event.target.value)}
+                  />
+                  <div className="csc-rrb-filter-actions">
+                    <button
+                      type="button"
+                      className="csc-rrb-control-btn"
+                      onClick={clearFilters}
+                    >
+                      Clear
+                    </button>
+                    <button type="submit" className="csc-rrb-primary-btn">
+                      Apply
+                    </button>
+                  </div>
+                </form>
+              )}
             </div>
-
-            <div className="csc-rrb-subbar">
-              <p className="csc-rrb-meta" role="status">
-                {loading && !result
-                  ? "Loading resumes…"
-                  : loading
-                    ? "Updating…"
-                    : result
-                      ? `${result.total} ${result.total === 1 ? "resume" : "resumes"}${
-                          awaitingCount > 0 && tab === "community"
-                            ? ` · ${awaitingCount} awaiting feedback`
-                            : ""
-                        }`
-                      : ""}
-              </p>
-              <label className="csc-rrb-sort-wrap">
-                <span className="sr-only">Sort resumes</span>
-                <select
-                  className="csc-rrb-sort-select"
-                  value={sort}
-                  onChange={(event) => {
-                    setSort(event.target.value);
-                    setPage(1);
-                  }}
-                >
-                  <option value="needs_feedback">Needs feedback first</option>
-                  <option value="recent">Most recent</option>
-                </select>
-              </label>
-            </div>
+            <label className="csc-rrb-sort-wrap">
+              <span className="sr-only">Sort resumes</span>
+              <select
+                className="csc-rrb-sort-select"
+                value={sort}
+                onChange={(event) => {
+                  setSort(event.target.value);
+                  setPage(1);
+                }}
+              >
+                <option value="needs_feedback">Needs feedback</option>
+                <option value="recent">Most recent</option>
+              </select>
+            </label>
           </div>
 
+          <p className="csc-rrb-meta" role="status">
+            {loading && !result
+              ? "Loading resumes…"
+              : loading
+                ? "Updating…"
+                : result
+                  ? `${result.total} ${result.total === 1 ? "resume" : "resumes"}${
+                      awaitingCount > 0 && tab === "community"
+                        ? ` · ${awaitingCount} awaiting review`
+                        : ""
+                    }`
+                  : ""}
+          </p>
+
           {error && (
-            <div className="csc-rrb-card" role="alert">
+            <div className="csc-rrb-panel csc-rrb-pad" role="alert">
               <p className="csc-rrb-body">{error}</p>
               <button
                 type="button"
-                className="csc-rrb-secondary-btn"
+                className="csc-rrb-control-btn"
                 onClick={() => setRetry((n) => n + 1)}
               >
                 Retry
@@ -505,11 +486,11 @@ export default function ResumeReviewsBoard({ identity }) {
           {!error && result && (
             <>
               {result.members.length === 0 ? (
-                <div className="csc-rrb-card csc-rrb-empty-card">
+                <div className="csc-rrb-panel csc-rrb-pad">
                   <p className="csc-rrb-body">
                     {tab === "my-reviews"
-                      ? "You haven't reviewed any resumes yet. Pick one from Community resumes to get started."
-                      : "No shared resumes match your search yet."}
+                      ? "You haven't reviewed any resumes yet."
+                      : "No shared resumes match your search."}
                   </p>
                 </div>
               ) : (
@@ -522,95 +503,106 @@ export default function ResumeReviewsBoard({ identity }) {
                       member.lastActivityAt,
                     );
                     const status = getReviewStatus(member);
-                    const roleLine = [
-                      member.majors.join(", "),
-                      member.graduationYear ? String(member.graduationYear) : null,
-                    ]
+                    const majorPart = member.majors.join(" & ");
+                    const gradPart = formatGradYear(member.graduationYear);
+                    const eduLine = [majorPart, gradPart]
+                      .filter(Boolean)
+                      .join(" ");
+                    const expPart =
+                      member.jobTitle && member.currentCompany
+                        ? `${member.jobTitle} at ${member.currentCompany}`
+                        : member.jobTitle || member.currentCompany;
+                    const contextLine = [eduLine, expPart]
                       .filter(Boolean)
                       .join(" · ");
-                    const expLine =
-                      member.jobTitle && member.currentCompany
-                        ? `${member.jobTitle} @ ${member.currentCompany}`
-                        : member.jobTitle || member.currentCompany;
+
+                    const metaParts = [];
+                    if (reviewCount === 0) {
+                      metaParts.push("No reviews yet");
+                    } else {
+                      metaParts.push(
+                        `${reviewCount} ${reviewCount === 1 ? "review" : "reviews"} · ${commentCount} ${commentCount === 1 ? "comment" : "comments"}`,
+                      );
+                    }
+                    if (revisionNumber > 1) {
+                      metaParts.push(`Version ${revisionNumber}`);
+                    }
+                    if (relativeTime) {
+                      metaParts.push(
+                        `${reviewCount === 0 ? "Submitted" : "Updated"} ${relativeTime}`,
+                      );
+                    }
 
                     return (
-                      <li key={member.id} className="csc-rrb-card">
-                        <div className="csc-rrb-card-top">
-                          <div className="csc-rrb-author">
-                            <MemberLink
-                              id={member.id}
-                              className="csc-rrb-avatar-link"
-                              aria-label={`${member.name} profile`}
-                            >
-                              <MemberAvatar
-                                member={member}
-                                request={request}
-                                userID={identity.id}
-                              />
-                            </MemberLink>
-                            <div className="csc-rrb-author-info">
-                              <div className="csc-rrb-name-row">
-                                <MemberLink
-                                  id={member.id}
-                                  className="csc-rrb-name-link"
-                                >
-                                  {member.name}
-                                </MemberLink>
-                                {member.isAlumni && (
-                                  <span className="csc-rrb-alumni-tag">
-                                    Alumni
-                                  </span>
-                                )}
+                      <li key={member.id} className="csc-rrb-row">
+                        <div className="csc-rrb-row-main">
+                          <div className="csc-rrb-row-top">
+                            <div className="csc-rrb-author">
+                              <MemberLink
+                                id={member.id}
+                                className="csc-rrb-avatar-link"
+                                aria-label={`${member.name} profile`}
+                              >
+                                <MemberAvatar
+                                  member={member}
+                                  request={request}
+                                  userID={identity.id}
+                                />
+                              </MemberLink>
+                              <div className="csc-rrb-author-copy">
+                                <div className="csc-rrb-name-line">
+                                  <MemberLink
+                                    id={member.id}
+                                    className="csc-rrb-name-link"
+                                  >
+                                    {member.name}
+                                  </MemberLink>
+                                  {contextLine && (
+                                    <span className="csc-rrb-context">
+                                      {contextLine}
+                                    </span>
+                                  )}
+                                </div>
                               </div>
-                              <p className="csc-rrb-context">
-                                {roleLine}
-                                {expLine ? (roleLine ? ` · ${expLine}` : expLine) : ""}
-                              </p>
                             </div>
+                            {status && (
+                              <span
+                                className={`csc-rrb-status is-${status.key}`}
+                              >
+                                <span
+                                  className="csc-rrb-status-dot"
+                                  aria-hidden="true"
+                                />
+                                {status.label}
+                              </span>
+                            )}
                           </div>
-                          <span className={`csc-rrb-status-pill is-${status.key}`}>
-                            {status.label}
-                          </span>
-                        </div>
 
-                        {member.bio && (
-                          <div className="csc-rrb-feedback-box">
-                            <span className="csc-rrb-feedback-label">
-                              Looking for feedback on
-                            </span>
-                            <p className="csc-rrb-feedback-text">{member.bio}</p>
-                          </div>
-                        )}
+                          {member.bio && (
+                            <p className="csc-rrb-feedback-text">
+                              {member.bio}
+                            </p>
+                          )}
 
-                        <div className="csc-rrb-card-footer">
-                          <div className="csc-rrb-footer-meta">
-                            <span className="csc-rrb-footer-stat">
-                              <FontAwesomeIcon icon={faComment} />
-                              {reviewCount}{" "}
-                              {reviewCount === 1 ? "review" : "reviews"} ·{" "}
-                              {commentCount}{" "}
-                              {commentCount === 1 ? "comment" : "comments"}
+                          <div className="csc-rrb-row-footer">
+                            <span className="csc-rrb-meta">
+                              {metaParts.join(" · ")}
                             </span>
-                            <span className="csc-rrb-footer-dot">·</span>
-                            <span>
-                              Version {revisionNumber}
-                              {relativeTime
-                                ? ` · ${reviewCount === 0 ? "Submitted" : "Updated"} ${relativeTime}`
-                                : ""}
-                            </span>
+                            <button
+                              type="button"
+                              className="csc-rrb-text-action"
+                              onClick={() =>
+                                setReviewTarget({
+                                  id: member.id,
+                                  name: member.name,
+                                })
+                              }
+                            >
+                              {reviewCount === 0
+                                ? "Review resume →"
+                                : "View resume →"}
+                            </button>
                           </div>
-                          <button
-                            type="button"
-                            className="csc-rrb-secondary-btn"
-                            onClick={() =>
-                              setReviewTarget({
-                                id: member.id,
-                                name: member.name,
-                              })
-                            }
-                          >
-                            {reviewCount === 0 ? "Review resume" : "View resume"}
-                          </button>
                         </div>
                       </li>
                     );
@@ -622,7 +614,7 @@ export default function ResumeReviewsBoard({ identity }) {
                 <nav className="csc-rrb-pages" aria-label="Resume pages">
                   <button
                     type="button"
-                    className="csc-rrb-secondary-btn"
+                    className="csc-rrb-control-btn"
                     disabled={page <= 1}
                     onClick={() => setPage(page - 1)}
                   >
@@ -633,7 +625,7 @@ export default function ResumeReviewsBoard({ identity }) {
                   </span>
                   <button
                     type="button"
-                    className="csc-rrb-secondary-btn"
+                    className="csc-rrb-control-btn"
                     disabled={page * result.pageSize >= result.total}
                     onClick={() => setPage(page + 1)}
                   >
