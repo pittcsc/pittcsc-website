@@ -31,6 +31,11 @@
   cleanup; stop only your own additions. Report cleanup failures or services the
   user explicitly asked you to leave running. See
   [development cleanup](docs/DEVELOPMENT.md#development-cleanup).
+- Use `mise run seed` (while the local stack is running) or `mise run demo` to
+  seed the five local demo personas (`member`, `foundry`, `staff`, `alumni`,
+  `incomplete`), and use the localhost-only **Local dev** quick sign-in buttons
+  on `/login` instead of waiting on Mailpit OTPs. See
+  [demo the signed-in site](docs/DEVELOPMENT.md#demo-the-signed-in-site).
 - Use npm and the existing `package-lock.json`; do not introduce another package
   manager or regenerate lockfiles as unrelated cleanup.
 - Keep changes scoped to the requested issue. Preserve unrelated worktree changes.
