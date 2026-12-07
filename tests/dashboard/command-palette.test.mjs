@@ -16,6 +16,7 @@ const memberPages = [
   "Upcoming Events",
   "Points",
   "Members",
+  "Resume Reviews",
   "Foundry",
   "My account",
   "Your submissions",

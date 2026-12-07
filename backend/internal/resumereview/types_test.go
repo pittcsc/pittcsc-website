@@ -1,0 +1,90 @@
+package resumereview
+
+import (
+	"encoding/json"
+	"errors"
+	"strings"
+	"testing"
+)
+
+func TestValidateSaveInput(t *testing.T) {
+	validJSON := json.RawMessage(` {"comments":[],"strokes":[]} `)
+	cleaned, summary, err := ValidateSaveInput(SaveInput{
+		Annotations: validJSON,
+		Summary:     "  Added metric suggestions  ",
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if string(cleaned) != `{"comments":[],"strokes":[]}` {
+		t.Fatalf("unexpected cleaned json: %s", cleaned)
+	}
+	if summary != "Added metric suggestions" {
+		t.Fatalf("unexpected summary: %q", summary)
+	}
+
+	for _, bad := range []SaveInput{
+		{Annotations: json.RawMessage(`[]`)},
+		{Annotations: json.RawMessage(`not json`)},
+		{Annotations: json.RawMessage(``)},
+		{Annotations: json.RawMessage(`{"a":"` + strings.Repeat("x", MaxAnnotationsBytes) + `"}`)},
+		{Annotations: json.RawMessage(`{}`), Summary: strings.Repeat("s", MaxSummaryLength+1)},
+	} {
+		if _, _, err := ValidateSaveInput(bad); !errors.Is(err, ErrInvalid) {
+			t.Fatalf("expected ErrInvalid for %+v, got %v", bad, err)
+		}
+	}
+}
+
+func TestValidateSharePermission(t *testing.T) {
+	for _, perm := range []string{"none", "view", "comment"} {
+		if err := ValidateSharePermission(perm); err != nil {
+			t.Fatalf("expected %q valid, got %v", perm, err)
+		}
+	}
+	for _, perm := range []string{"", "edit", "admin"} {
+		if err := ValidateSharePermission(perm); !errors.Is(err, ErrInvalid) {
+			t.Fatalf("expected ErrInvalid for %q, got %v", perm, err)
+		}
+	}
+}
+
+func TestValidateAudio(t *testing.T) {
+	cid, media, err := ValidateAudio("  c-123 ", "audio/webm; codecs=opus", 4200, []byte("webm-data"))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if cid != "c-123" || media != "audio/webm" {
+		t.Fatalf("unexpected normalized values: %q %q", cid, media)
+	}
+
+	if _, _, err := ValidateAudio("", "audio/webm", 100, []byte("data")); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("expected ErrInvalid for empty commentId, got %v", err)
+	}
+	if _, _, err := ValidateAudio("c-1", "audio/mpeg", 100, []byte("data")); !errors.Is(err, ErrUnsupportedAudio) {
+		t.Fatalf("expected ErrUnsupportedAudio, got %v", err)
+	}
+	if _, _, err := ValidateAudio("c-1", "audio/mp4", 100, nil); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("expected ErrInvalid for empty bytes, got %v", err)
+	}
+	if _, _, err := ValidateAudio("c-1", "audio/ogg", 100, make([]byte, MaxAudioBytes+1)); !errors.Is(err, ErrAudioTooLarge) {
+		t.Fatalf("expected ErrAudioTooLarge, got %v", err)
+	}
+	if _, _, err := ValidateAudio("c-1", "audio/webm", MaxDurationMS+1, []byte("data")); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("expected ErrInvalid for excessive duration, got %v", err)
+	}
+}
+
+func TestGenerateShareToken(t *testing.T) {
+	t1, err := GenerateShareToken()
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	t2, err := GenerateShareToken()
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(t1) != 32 || t1 == t2 {
+		t.Fatalf("unexpected tokens: %q %q", t1, t2)
+	}
+}

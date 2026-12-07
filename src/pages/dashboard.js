@@ -14,9 +14,15 @@ import PointsProfile from "../components/points/PointsProfile";
 import MemberDirectory from "../components/member/MemberDirectory";
 import MemberProfile from "../components/member/MemberProfile";
 import Foundry from "../components/member/Foundry";
+import ResumeReviewModal from "../components/resume-review/ResumeReviewModal";
+import ResumeReviewsBoard from "../components/resume-review/ResumeReviewsBoard";
 
 export default function Dashboard({ location }) {
   const auth = useAuth();
+  const sharedReviewToken =
+    /^\/dashboard\/resume-review\/([A-Za-z0-9_-]+)\/?$/.exec(
+      location.pathname,
+    )?.[1];
   useEffect(() => {
     void auth.revalidate();
     const recheck = () => {
@@ -33,19 +39,25 @@ export default function Dashboard({ location }) {
     };
   }, [location.pathname, auth.revalidate]);
   useEffect(() => {
-    if (auth.status === "signedOut") {
+    if (auth.status === "signedOut" && !sharedReviewToken) {
       void navigate(
         loginURL(location.pathname + location.search + location.hash),
         { replace: true },
       );
     }
-  }, [auth.status, location.pathname, location.search, location.hash]);
+  }, [
+    auth.status,
+    sharedReviewToken,
+    location.pathname,
+    location.search,
+    location.hash,
+  ]);
 
   const authenticated = auth.status === "authenticated";
   const account = /^\/dashboard\/account\/?$/.test(location.pathname);
 
   useEffect(() => {
-    if (authenticated && !auth.identity.complete && !account) {
+    if (authenticated && !auth.identity.complete && !account && !sharedReviewToken) {
       const returnTo = safeReturnTo(
         location.pathname + location.search + location.hash,
       );
@@ -57,6 +69,7 @@ export default function Dashboard({ location }) {
     authenticated,
     auth.identity?.complete,
     account,
+    sharedReviewToken,
     location.pathname,
     location.search,
     location.hash,
@@ -69,11 +82,19 @@ export default function Dashboard({ location }) {
     location.pathname,
   )?.[1];
 
+  const isResumeReviews = /^\/dashboard\/resume-reviews\/?$/.test(
+    location.pathname,
+  );
+
   // My Account offers the website link; status screens keep it so users are
   // never stuck. The account editor controls when logout is available.
   return (
-    <AuthFrame dashboard websiteLink={!authenticated || account}>
-      {authenticated && !auth.identity.complete && !account ? (
+    <AuthFrame
+      dashboard
+      websiteLink={!authenticated || account}
+      flat={authenticated && isResumeReviews}
+    >
+      {authenticated && !auth.identity.complete && !account && !sharedReviewToken ? (
         <p role="status">Taking you to profile setup…</p>
       ) : authenticated ? (
         <>
@@ -101,6 +122,19 @@ export default function Dashboard({ location }) {
             />
           ) : /^\/dashboard\/members\/?$/.test(location.pathname) ? (
             <MemberDirectory key={auth.identity.id} identity={auth.identity} />
+          ) : isResumeReviews ? (
+            <ResumeReviewsBoard
+              key={auth.identity.id}
+              identity={auth.identity}
+            />
+          ) : sharedReviewToken ? (
+            <ResumeReviewModal
+              open
+              shareToken={sharedReviewToken}
+              identity={auth.identity}
+              onClose={() => void navigate("/dashboard/foundry")}
+              defaultTheme="dark"
+            />
           ) : /^\/dashboard\/foundry\/?$/.test(location.pathname) ? (
             <Foundry key={auth.identity.id} identity={auth.identity} />
           ) : /^\/dashboard\/points\/submissions\/?$/.test(
@@ -124,6 +158,14 @@ export default function Dashboard({ location }) {
             />
           )}
         </>
+      ) : sharedReviewToken ? (
+        <ResumeReviewModal
+          open
+          shareToken={sharedReviewToken}
+          identity={null}
+          onClose={() => void navigate("/")}
+          defaultTheme="dark"
+        />
       ) : auth.status === "signedOut" ? (
         <p role="status">Taking you to sign-in…</p>
       ) : (
@@ -138,7 +180,11 @@ export const Head = ({ location }) => (
     <title>
       {/^\/dashboard\/?$/.test(location.pathname)
         ? "Upcoming Events | PittCSC"
-        : "Your account | PittCSC"}
+        : /^\/dashboard\/resume-reviews\/?$/.test(location.pathname)
+          ? "Resume Reviews | PittCSC"
+          : /^\/dashboard\/resume-review\//.test(location.pathname)
+            ? "Resume Review | PittCSC"
+            : "Your account | PittCSC"}
     </title>
     <meta name="robots" content="noindex" />
   </>

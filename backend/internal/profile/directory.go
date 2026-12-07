@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -30,14 +31,22 @@ const completeMemberSQL = `p.first_name is not null and p.last_name is not null
 const DisplayNameSQL = `concat_ws(' ', coalesce(p.preferred_name, p.first_name), p.last_name)`
 
 type DirectoryMember struct {
-	ID             string   `json:"id"`
-	Name           string   `json:"name"`
-	GraduationYear *int     `json:"graduationYear"`
-	Majors         []string `json:"majors"`
-	HasAvatar      bool     `json:"hasAvatar"`
-	IsAlumni       bool     `json:"isAlumni"`
-	CurrentCompany *string  `json:"currentCompany"`
-	JobTitle       *string  `json:"jobTitle"`
+	ID             string     `json:"id"`
+	Name           string     `json:"name"`
+	GraduationYear *int       `json:"graduationYear"`
+	Majors         []string   `json:"majors"`
+	HasAvatar      bool       `json:"hasAvatar"`
+	HasResume      bool       `json:"hasResume"`
+	IsAlumni       bool       `json:"isAlumni"`
+	CurrentCompany *string    `json:"currentCompany"`
+	JobTitle       *string    `json:"jobTitle"`
+	Bio            *string    `json:"bio,omitempty"`
+	ReviewCount    int        `json:"reviewCount,omitempty"`
+	CommentCount   int        `json:"commentCount,omitempty"`
+	ResolvedCount  int        `json:"resolvedCount,omitempty"`
+	ArchiveCount   int        `json:"archiveCount,omitempty"`
+	ReviewedByMe   bool       `json:"reviewedByMe,omitempty"`
+	LastActivityAt *time.Time `json:"lastActivityAt,omitempty"`
 }
 
 type PublicMember struct {
@@ -46,7 +55,6 @@ type PublicMember struct {
 	LeetCodeUsername        *string `json:"leetcodeUsername"`
 	LinkedInUsername        *string `json:"linkedinUsername"`
 	Location                *string `json:"location"`
-	Bio                     *string `json:"bio"`
 	PersonalWebsite         *string `json:"personalWebsite"`
 	ContactEmail            *string `json:"contactEmail"`
 	OffersCoffee            bool    `json:"offersCoffee"`
@@ -67,13 +75,21 @@ type DirectoryPage struct {
 }
 
 type DirectorySearch struct {
-	Name    string
-	Company string
-	Alumni  bool
-	Page    int
+	Name         string
+	Company      string
+	Alumni       bool
+	HasResume    bool
+	ReviewedByMe bool
+	Sort         string
+	ViewerID     string
+	Page         int
 }
 
 func ParseDirectorySearch(query, company, alumni, rawPage string) (DirectorySearch, error) {
+	return ParseDirectorySearchFilters(query, company, alumni, "", rawPage)
+}
+
+func ParseDirectorySearchFilters(query, company, alumni, hasResume, rawPage string) (DirectorySearch, error) {
 	unsafe := func(value string) bool {
 		return !utf8.ValidString(value) || strings.ContainsFunc(value, func(character rune) bool {
 			return unicode.IsControl(character) && character != '\t'
@@ -82,9 +98,15 @@ func ParseDirectorySearch(query, company, alumni, rawPage string) (DirectorySear
 	if unsafe(query) || unsafe(company) {
 		return DirectorySearch{}, ErrInvalidSearch
 	}
-	search := DirectorySearch{Name: strings.Join(strings.Fields(query), " "), Company: strings.Join(strings.Fields(company), " "), Alumni: alumni == "1", Page: 1}
+	search := DirectorySearch{
+		Name:      strings.Join(strings.Fields(query), " "),
+		Company:   strings.Join(strings.Fields(company), " "),
+		Alumni:    alumni == "1",
+		HasResume: hasResume == "1",
+		Page:      1,
+	}
 	if utf8.RuneCountInString(search.Name) > 100 || utf8.RuneCountInString(search.Company) > 160 ||
-		(alumni != "" && alumni != "1") {
+		(alumni != "" && alumni != "1") || (hasResume != "" && hasResume != "1") {
 		return DirectorySearch{}, ErrInvalidSearch
 	}
 	if rawPage != "" {
@@ -101,24 +123,73 @@ func (s Store) Directory(ctx context.Context, search DirectorySearch) (Directory
 	result := DirectoryPage{Members: []DirectoryMember{}, Page: search.Page, PageSize: DirectoryPageSize}
 	where := activeMemberSQL + ` and ` + completeMemberSQL + ` and
 		($1 = '' or strpos(lower(concat_ws(' ', p.first_name, p.last_name)), lower($1)) > 0
-		or strpos(lower(concat_ws(' ', p.preferred_name, p.last_name)), lower($1)) > 0)
+		or strpos(lower(concat_ws(' ', p.preferred_name, p.last_name)), lower($1)) > 0
+		or ($4 and (
+			strpos(lower(array_to_string(p.majors, ' ')), lower($1)) > 0
+			or (p.details_shared and (
+				strpos(lower(coalesce(p.current_company, '')), lower($1)) > 0
+				or strpos(lower(coalesce(p.job_title, '')), lower($1)) > 0
+				or strpos(lower(coalesce(p.bio, '')), lower($1)) > 0
+			))
+		)))
 		and ($2 = '' or (p.details_shared and strpos(lower(coalesce(p.current_company, '')), lower($2)) > 0))
 		and (not $3 or exists(select 1 from csc.user_roles r
 			where r.auth_user_id = p.auth_user_id and r.role = 'alumni')
-			and p.graduation_year <= extract(year from statement_timestamp() at time zone 'America/New_York')::integer)`
+			and p.graduation_year <= extract(year from statement_timestamp() at time zone 'America/New_York')::integer)
+		and (not $4 or (p.details_shared and p.resume_asset_id is not null))
+		and (not $5 or ($6 <> '' and exists(select 1 from csc.resume_reviews rr2
+			where rr2.candidate_user_id = p.auth_user_id and rr2.created_by = nullif($6, '')::uuid)))`
 	if err := s.DB.QueryRow(ctx, `select count(*) from csc.profiles p join auth.users u
-		on u.id = p.auth_user_id where `+where, search.Name, search.Company, search.Alumni).Scan(&result.Total); err != nil {
+		on u.id = p.auth_user_id where `+where,
+		search.Name, search.Company, search.Alumni, search.HasResume, search.ReviewedByMe, search.ViewerID).Scan(&result.Total); err != nil {
 		return DirectoryPage{}, err
+	}
+	orderBy := `lower(` + DisplayNameSQL + `), p.auth_user_id`
+	if search.HasResume {
+		if search.Sort == "recent" {
+			orderBy = `stats.last_activity_at desc nulls last, lower(` + DisplayNameSQL + `), p.auth_user_id`
+		} else {
+			orderBy = `case
+				when coalesce(stats.review_count, 0) = 0 and coalesce(arch.archive_count, 0) = 0 then 0
+				when coalesce(stats.review_count, 0) = 0 and coalesce(arch.archive_count, 0) > 0 then 1
+				else 2
+			end asc, stats.last_activity_at desc nulls last, lower(` + DisplayNameSQL + `), p.auth_user_id`
+		}
 	}
 	rows, err := s.DB.Query(ctx, `select p.auth_user_id::text, `+DisplayNameSQL+`,
 		p.graduation_year, p.majors, p.details_shared and p.avatar_asset_id is not null,
+		p.details_shared and p.resume_asset_id is not null,
 		exists(select 1 from csc.user_roles r where r.auth_user_id = p.auth_user_id and r.role = 'alumni')
 		and p.graduation_year <= extract(year from statement_timestamp() at time zone 'America/New_York')::integer,
 		case when p.details_shared then p.current_company end,
-		case when p.details_shared then p.job_title end
+		case when p.details_shared then p.job_title end,
+		case when $4 and p.details_shared then p.bio end,
+		coalesce(stats.review_count, 0),
+		coalesce(stats.comment_count, 0),
+		coalesce(stats.resolved_count, 0),
+		coalesce(arch.archive_count, 0),
+		($4 and $6 <> '' and exists(select 1 from csc.resume_reviews rr2 where rr2.candidate_user_id = p.auth_user_id and rr2.created_by = nullif($6, '')::uuid)),
+		stats.last_activity_at
 		from csc.profiles p join auth.users u on u.id = p.auth_user_id
-		where `+where+` order by lower(`+DisplayNameSQL+`), p.auth_user_id
-		limit $4 offset $5`, search.Name, search.Company, search.Alumni, DirectoryPageSize, (search.Page-1)*DirectoryPageSize)
+		left join lateral (
+			select
+				count(*)::integer as review_count,
+				coalesce(sum(case when jsonb_typeof(rr.annotations_json->'comments') = 'array' then jsonb_array_length(rr.annotations_json->'comments') else 0 end), 0)::integer as comment_count,
+				coalesce(sum(case when jsonb_typeof(rr.annotations_json->'comments') = 'array' then (
+					select count(*)::integer from jsonb_array_elements(rr.annotations_json->'comments') elem
+					where (elem->>'resolved') = 'true'
+				) else 0 end), 0)::integer as resolved_count,
+				coalesce(max(rr.updated_at), (select pa.updated_at from csc.profile_assets pa where pa.id = p.resume_asset_id)) as last_activity_at
+			from csc.resume_reviews rr
+			where $4 and rr.candidate_user_id = p.auth_user_id and rr.resume_asset_id = p.resume_asset_id
+		) stats on $4
+		left join lateral (
+			select count(distinct a.resume_sha256)::integer as archive_count
+			from csc.resume_review_archives a
+			where $4 and a.candidate_user_id = p.auth_user_id
+		) arch on $4
+		where `+where+` order by `+orderBy+`
+		limit $7 offset $8`, search.Name, search.Company, search.Alumni, search.HasResume, search.ReviewedByMe, search.ViewerID, DirectoryPageSize, (search.Page-1)*DirectoryPageSize)
 	if err != nil {
 		return DirectoryPage{}, err
 	}
@@ -126,7 +197,10 @@ func (s Store) Directory(ctx context.Context, search DirectorySearch) (Directory
 	for rows.Next() {
 		var member DirectoryMember
 		if err := rows.Scan(&member.ID, &member.Name, &member.GraduationYear,
-			&member.Majors, &member.HasAvatar, &member.IsAlumni, &member.CurrentCompany, &member.JobTitle); err != nil {
+			&member.Majors, &member.HasAvatar, &member.HasResume, &member.IsAlumni,
+			&member.CurrentCompany, &member.JobTitle, &member.Bio,
+			&member.ReviewCount, &member.CommentCount, &member.ResolvedCount,
+			&member.ArchiveCount, &member.ReviewedByMe, &member.LastActivityAt); err != nil {
 			return DirectoryPage{}, err
 		}
 		result.Members = append(result.Members, member)
@@ -139,6 +213,7 @@ func (s Store) PublicMember(ctx context.Context, memberID string, staff bool) (P
 	var result PublicMember
 	err := s.DB.QueryRow(ctx, `select p.auth_user_id::text, `+DisplayNameSQL+`,
 		p.graduation_year, p.majors, p.details_shared and p.avatar_asset_id is not null,
+		($2 or p.details_shared) and p.resume_asset_id is not null,
 		exists(select 1 from csc.user_roles r where r.auth_user_id = p.auth_user_id and r.role = 'alumni')
 		and p.graduation_year <= extract(year from statement_timestamp() at time zone 'America/New_York')::integer,
 		case when p.details_shared then p.current_company end,
@@ -160,7 +235,7 @@ func (s Store) PublicMember(ctx context.Context, memberID string, staff bool) (P
 		where p.auth_user_id = $1::uuid and `+activeMemberSQL+`
 		and ($2 or (`+completeMemberSQL+`))`, memberID, staff).
 		Scan(&result.ID, &result.Name, &result.GraduationYear, &result.Majors,
-			&result.HasAvatar, &result.IsAlumni, &result.CurrentCompany, &result.JobTitle,
+			&result.HasAvatar, &result.HasResume, &result.IsAlumni, &result.CurrentCompany, &result.JobTitle,
 			&result.GitHubUsername, &result.LeetCodeUsername, &result.LinkedInUsername,
 			&result.Location, &result.Bio, &result.PersonalWebsite, &result.ContactEmail,
 			&result.OffersCoffee, &result.OffersMentorship, &result.OffersReferrals, &result.OffersResumeReview,
@@ -203,6 +278,32 @@ func (s Store) MemberAvatar(ctx context.Context, memberID string, staff bool) (A
 		join csc.profile_assets a on a.id = p.avatar_asset_id and a.auth_user_id = p.auth_user_id
 		where p.auth_user_id = $1::uuid and `+activeMemberSQL+`
 		and p.details_shared and ($2 or (`+completeMemberSQL+`))`, memberID, staff).
+		Scan(&asset.MediaType, &asset.Bytes, &asset.UpdatedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Asset{}, ErrMemberNotFound
+	}
+	return asset, err
+}
+
+// MemberResume returns a member's uploaded PDF resume if the viewer is the owner,
+// staff, the member has shared profile details, or an explicitly shared resume review exists.
+func (s Store) MemberResume(ctx context.Context, memberID, viewerID string, staff bool) (Asset, error) {
+	var asset Asset
+	err := s.DB.QueryRow(ctx, `select a.media_type, a.bytes, a.updated_at
+		from csc.profiles p join auth.users u on u.id = p.auth_user_id
+		join csc.profile_assets a on a.id = p.resume_asset_id and a.auth_user_id = p.auth_user_id
+		where p.auth_user_id = $1::uuid and `+activeMemberSQL+`
+		and (
+			p.auth_user_id = $2::uuid
+			or $3
+			or p.details_shared
+			or exists(
+				select 1 from csc.resume_reviews rr
+				where rr.candidate_user_id = p.auth_user_id
+				  and rr.share_permission in ('view', 'comment')
+			)
+		)
+		and ($3 or p.auth_user_id = $2::uuid or (`+completeMemberSQL+`))`, memberID, viewerID, staff).
 		Scan(&asset.MediaType, &asset.Bytes, &asset.UpdatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Asset{}, ErrMemberNotFound

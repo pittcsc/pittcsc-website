@@ -4,7 +4,13 @@ import { dashboardLinks } from "../../src/lib/auth/navigation.mjs";
 
 const labels = (identity, dashboard = true) =>
   dashboardLinks(identity, dashboard).map((link) => link.label);
-const memberLinks = ["Upcoming Events", "Points", "Members", "Foundry"];
+const memberLinks = [
+  "Upcoming Events",
+  "Points",
+  "Members",
+  "Resume Reviews",
+  "Foundry",
+];
 
 test("incomplete accounts and non-dashboard pages have no header links", () => {
   assert.deepEqual(labels({ complete: false, roles: ["member", "staff"] }), []);

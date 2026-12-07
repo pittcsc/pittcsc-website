@@ -7,7 +7,9 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/pittcsc/pittcsc-website/backend/internal/auth"
+	"github.com/pittcsc/pittcsc-website/backend/internal/resumereview"
 )
 
 type databasePinger interface {
@@ -29,6 +31,14 @@ func NewHandler(db databasePinger, frontendOrigin string, authentication authent
 
 // NewHandlerWithDevLogin builds the API handler and optionally mounts local-only dev routes.
 func NewHandlerWithDevLogin(db databasePinger, frontendOrigin string, authentication authenticator, profiles profileStore, roleChanges roleStore, eventRecords eventStore, pointRecord pointStore, devLogin DevLoginConfig) http.Handler {
+	var reviewRecord resumeReviewStore
+	if pool, ok := db.(*pgxpool.Pool); ok && pool != nil {
+		reviewRecord = resumereview.Store{DB: pool}
+	}
+	return newHandler(db, frontendOrigin, authentication, profiles, roleChanges, eventRecords, pointRecord, reviewRecord, devLogin)
+}
+
+func newHandler(db databasePinger, frontendOrigin string, authentication authenticator, profiles profileStore, roleChanges roleStore, eventRecords eventStore, pointRecord pointStore, reviewRecord resumeReviewStore, devLogin ...DevLoginConfig) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
@@ -97,7 +107,10 @@ func NewHandlerWithDevLogin(db databasePinger, frontendOrigin string, authentica
 	registerStaffRoutes(mux, authentication, profiles, roleChanges)
 	registerEventRoutes(mux, frontendOrigin, authentication, profiles, eventRecords)
 	registerPointRoutes(mux, authentication, profiles, pointRecord)
-	registerDevRoutes(mux, devLogin)
+	registerResumeReviewRoutes(mux, authentication, profiles, reviewRecord)
+	if len(devLogin) > 0 {
+		registerDevRoutes(mux, devLogin[0])
+	}
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Add("Vary", "Origin")
