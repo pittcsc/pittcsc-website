@@ -45,6 +45,8 @@ import {
 import {
   analyzeAtsPage,
   analyzeAtsDocument,
+  applyDismissals,
+  groupSuggestions,
 } from "../src/lib/resume-review/ats-xray.mjs";
 
 import {
@@ -399,6 +401,326 @@ test("ats-xray: reading order, section detection, and multi-column/PUA warnings"
   assert.ok(codes.includes("PUA_ICON_GLYPHS"));
   assert.ok(codes.includes("MISSING_STANDARD_SECTIONS"));
   assert.ok(messyDoc.score < 70);
+});
+
+test("ats-xray: line-level guide inspector tags each line with status, reason, and fix", () => {
+  const styles = {
+    f1: { fontFamily: "Helvetica" },
+    fBold: { fontFamily: "Helvetica-Bold" },
+  };
+  const page = analyzeAtsPage({
+    pageWidth: 612,
+    pageHeight: 792,
+    styles,
+    items: [
+      pdfItem("Education", 50, 740, { height: 12, fontName: "fBold" }),
+      pdfItem("University of Pittsburgh, GPA: 3.20", 50, 722),
+      pdfItem("Coursework: CS 0445, Calculus I", 50, 706),
+      pdfItem("Central High School, Portland, ME", 50, 690),
+      pdfItem("Experience", 50, 660, { height: 12, fontName: "fBold" }),
+      pdfItem("- Reduced API p95 latency by 34% using Redis caching.", 50, 642),
+      pdfItem("- Helped the team with backend tasks", 50, 626),
+      pdfItem("- Built a dashboard for the operations team that", 50, 610),
+      pdfItem("serves 1,200 weekly users.", 58, 598),
+      pdfItem("- Built my own compiler; I wrote the parser.", 50, 582),
+      pdfItem("Built a VS Code extension", 50, 566),
+      pdfItem("Skills", 50, 540, { height: 12, fontName: "fBold" }),
+      pdfItem("C/C++, Python, IntelliJ, Team player", 50, 522),
+      pdfItem("\uE001 hidden keywords", 50, 500, { height: 5 }),
+      pdfItem("Left column", 50, 480),
+      pdfItem("Right column", 400, 480),
+      pdfItem("Software Engineer", 50, 460),
+      pdfItem("May 2026", 500, 460),
+    ],
+  });
+
+  const byText = (needle) => page.lines.find((l) => l.text.includes(needle));
+  const codes = (needle) => byText(needle).issues.map((i) => i.code);
+
+  assert.equal(byText("Education").status, "clean");
+  assert.deepEqual(codes("GPA: 3.20"), ["LOW_GPA"]);
+  // "Calculus I" is a course name, not a first-person pronoun.
+  assert.deepEqual(codes("CS 0445"), ["COURSE_CODE"]);
+  // "ME" is a state abbreviation, not a first-person pronoun.
+  assert.deepEqual(codes("High School"), ["HIGH_SCHOOL"]);
+
+  const strong = byText("Reduced API");
+  assert.equal(strong.status, "clean");
+  assert.match(strong.note, /Strong quantified bullet/);
+
+  assert.deepEqual(codes("Helped the team"), [
+    "UNQUANTIFIED_BULLET",
+    "PASSIVE_OPENER",
+  ]);
+  assert.equal(byText("Helped the team").status, "tip");
+
+  // The metric is on the wrapped line, so the whole bullet is quantified.
+  assert.equal(byText("Built a dashboard").status, "clean");
+  assert.equal(byText("serves 1,200").status, "clean");
+  assert.match(byText("serves 1,200").note, /Strong quantified bullet/);
+
+  assert.deepEqual(codes("my own compiler"), [
+    "FIRST_PERSON",
+    "UNQUANTIFIED_BULLET",
+  ]);
+  // An editor named outside the Skills section is project content, not filler.
+  assert.equal(byText("VS Code extension").status, "clean");
+  assert.deepEqual(codes("C/C++"), ["C_CPP_COMBINED", "SKILLS_FILLER"]);
+
+  const hidden = byText("hidden keywords");
+  assert.equal(hidden.status, "risk");
+  assert.deepEqual(
+    hidden.issues.map((i) => i.code),
+    ["UNMAPPED_GLYPH", "TINY_TEXT"],
+  );
+  assert.deepEqual(codes("Left column"), ["COLUMN_GAP"]);
+  assert.equal(byText("Left column").status, "risk");
+  // A right-aligned date is a normal resume header, not a second column.
+  assert.equal(byText("Software Engineer").status, "clean");
+  // Abbreviated months with a period ("Sep. 2025") are dates too.
+  const abbreviated = analyzeAtsPage({
+    pageWidth: 612,
+    pageHeight: 792,
+    items: [pdfItem("Acme Corp", 50, 700), pdfItem("Sep. 2025 – Jan. 2026", 470, 700)],
+  });
+  assert.equal(abbreviated.lines[0].status, "clean");
+
+  for (const line of page.lines) {
+    for (const issue of line.issues) {
+      assert.ok(issue.message && issue.fix, `${issue.code} needs a reason and a fix`);
+      assert.ok(["risk", "tip"].includes(issue.severity));
+    }
+  }
+});
+
+test("ats-xray: diagnostics reference the offending lines", () => {
+  const styles = { f1: { fontFamily: "Helvetica" } };
+  const doc = analyzeAtsDocument([
+    {
+      pageWidth: 612,
+      pageHeight: 792,
+      styles,
+      items: [
+        pdfItem("Experience", 50, 700),
+        pdfItem("- Helped team with backend tasks", 50, 682),
+        pdfItem("- Reduced latency by 30%", 50, 666),
+      ],
+    },
+    {
+      pageWidth: 612,
+      pageHeight: 792,
+      styles,
+      items: [
+        pdfItem("Skills", 50, 700),
+        pdfItem("C/C++, Go", 50, 682),
+        pdfItem("\uE001 icon", 50, 660),
+      ],
+    },
+  ]);
+  const refs = (code) => doc.warnings.find((w) => w.code === code)?.lines;
+
+  assert.deepEqual(refs("PASSIVE_BULLET_OPENERS"), [{ pageNumber: 1, index: 2 }]);
+  assert.deepEqual(refs("C_CPP_COMBINED"), [{ pageNumber: 2, index: 2 }]);
+  assert.deepEqual(refs("PUA_ICON_GLYPHS"), [{ pageNumber: 2, index: 3 }]);
+  // Document-level findings have no single offending line.
+  assert.equal(refs("MULTI_PAGE_RESUME"), undefined);
+  assert.equal(doc.pages[1].lines[1].status, "tip");
+});
+
+test("ats-xray: suggestions are per issue, located, grouped, and dismissible", () => {
+  const styles = { f1: { fontFamily: "Helvetica" } };
+  const doc = analyzeAtsDocument([
+    {
+      pageWidth: 612,
+      pageHeight: 792,
+      styles,
+      items: [
+        pdfItem("jordan@pitt.edu | github.com/jordan | linkedin.com/in/jordan", 50, 740),
+        pdfItem("Education", 50, 720),
+        pdfItem("GPA: 3.20", 50, 704),
+        pdfItem("Experience", 50, 680),
+        pdfItem("- Reduced latency by 30%", 50, 664),
+        pdfItem("- Helped the team with backend tasks and", 50, 648),
+        pdfItem("code reviews.", 58, 636),
+        pdfItem("Skills", 50, 610),
+        pdfItem("Languages: C/C++, Go", 50, 594),
+      ],
+    },
+  ]);
+  const find = (code) => doc.suggestions.filter((s) => s.code === code);
+
+  const [passive] = find("PASSIVE_OPENER");
+  assert.equal(passive.title, "Use stronger action verbs");
+  assert.equal(passive.category, "content");
+  assert.equal(passive.location, "Experience · Bullet 2");
+  assert.equal(passive.original, "Helped the team with backend tasks and code reviews.");
+  assert.match(passive.detail, /Replace "Helped"/);
+  // A wrapped bullet is one suggestion that covers both of its lines.
+  assert.deepEqual(passive.lines, [
+    { pageNumber: 1, index: 6 },
+    { pageNumber: 1, index: 7 },
+  ]);
+  assert.equal(find("UNQUANTIFIED_BULLET").length, 1);
+
+  const [cpp] = find("C_CPP_COMBINED");
+  assert.equal(cpp.location, "Skills · Languages");
+  assert.equal(cpp.suggestedText, "Languages: C, C++, Go");
+  assert.equal(find("LOW_GPA")[0].location, "Education · GPA");
+
+  // Aggregate warnings that map to lines are replaced by the per-line suggestions.
+  assert.equal(find("PASSIVE_BULLET_OPENERS").length, 0);
+  const categories = doc.suggestions.map((s) => s.category);
+  assert.deepEqual(categories, [...categories].sort(
+    (a, b) =>
+      ["parsing", "structure", "content", "practices"].indexOf(a) -
+      ["parsing", "structure", "content", "practices"].indexOf(b),
+  ));
+
+  const view = applyDismissals(doc, [passive.id]);
+  assert.equal(view.dismissedCount, 1);
+  assert.equal(view.suggestions.some((s) => s.id === passive.id), false);
+  // The bullet keeps its other open suggestion, so it stays amber.
+  assert.deepEqual(
+    view.pages[0].lines[5].issues.map((i) => i.code),
+    ["UNQUANTIFIED_BULLET"],
+  );
+  const allClear = applyDismissals(doc, doc.suggestions.map((s) => s.id));
+  assert.ok(allClear.pages[0].lines.every((l) => l.status === "clean"));
+  assert.equal(doc.pages[0].lines[5].issues.length, 2, "dismissal must not mutate the analysis");
+});
+
+test("ats-xray: findings with no single line become document-level suggestions", () => {
+  const doc = analyzeAtsDocument([
+    { pageWidth: 612, pageHeight: 792, items: [pdfItem("Experience", 50, 700)] },
+    { pageWidth: 612, pageHeight: 792, items: [pdfItem("More", 50, 700)] },
+  ]);
+  const multiPage = doc.suggestions.find((s) => s.code === "MULTI_PAGE_RESUME");
+  assert.equal(multiPage.title, "Keep the resume to one page");
+  assert.deepEqual(multiPage.lines, []);
+  assert.equal(multiPage.location, "Page 2");
+});
+
+test("ats-xray: ATS compatibility is scored apart from resume advice", () => {
+  const styles = { f1: { fontFamily: "Helvetica" }, fBold: { fontFamily: "Helvetica-Bold" } };
+  const doc = analyzeAtsDocument([
+    {
+      pageWidth: 612,
+      pageHeight: 792,
+      styles,
+      items: [
+        pdfItem("Jordan Lee", 50, 740, { height: 16, fontName: "fBold" }),
+        pdfItem("jordan@pitt.edu | github.com/jordan | linkedin.com/in/jordan", 50, 722),
+        pdfItem("Education", 50, 700, { height: 12, fontName: "fBold" }),
+        pdfItem("University of Pittsburgh, GPA: 3.10", 50, 684),
+        pdfItem("Experience", 50, 660, { height: 12, fontName: "fBold" }),
+        pdfItem("- Helped with tasks", 50, 644),
+        pdfItem("- Worked on features", 50, 628),
+        pdfItem("- Assisted the team", 50, 612),
+        pdfItem("Skills", 50, 590, { height: 12, fontName: "fBold" }),
+        pdfItem("C/C++, VS Code", 50, 574),
+      ],
+    },
+  ]);
+  // Weak content and filler skills do not make a resume hard to parse.
+  assert.equal(doc.atsScore, 100);
+  assert.ok(doc.qualityScore < 60, `quality ${doc.qualityScore}`);
+  assert.ok(doc.suggestions.every((s) => s.kind === "advice"));
+
+  const groups = groupSuggestions(doc.suggestions);
+  const quantify = groups.find((g) => g.title === "Quantify your impact");
+  assert.equal(quantify.occurrences.length, 3);
+  assert.equal(quantify.summary, "Experience · 3 occurrences");
+  const cpp = groups.find((g) => g.title === "Separate C and C++");
+  assert.equal(cpp.summary, "Skills");
+  assert.equal(
+    groups.reduce((n, g) => n + g.occurrences.length, 0),
+    doc.suggestions.length,
+  );
+  assert.ok(!JSON.stringify(doc).includes("Google"));
+});
+
+test("ats-xray: lines under an unlisted heading are not attributed to the section before it", () => {
+  const styles = { f1: { fontFamily: "Helvetica" }, fBold: { fontFamily: "Helvetica-Bold" } };
+  const page = analyzeAtsPage({
+    pageWidth: 612,
+    pageHeight: 792,
+    styles,
+    items: [
+      pdfItem("Jordan Lee", 50, 740, { height: 16, fontName: "fBold" }),
+      pdfItem("Skills", 50, 700, { height: 12, fontName: "fBold" }),
+      pdfItem("Languages: Go", 50, 684),
+      pdfItem("Software Engineer", 50, 668, { fontName: "fBold" }),
+      pdfItem("TEACHING", 50, 650, { fontName: "fBold" }),
+      pdfItem("- Helped students in office hours", 50, 634),
+      pdfItem("Interests", 50, 610),
+      pdfItem("Open source, hackathons", 330, 610),
+      pdfItem("tiny footer text", 50, 590, { height: 5 }),
+    ],
+  });
+  const section = (needle) => page.lines.find((l) => l.text.includes(needle)).section;
+  // The name, a labelled line, and a bold job title are not headings.
+  assert.deepEqual(page.sections.map((s) => s.name), ["Skills", "Teaching", "Interests"]);
+  assert.equal(section("Languages: Go"), "Skills");
+  assert.equal(section("Software Engineer"), "Skills");
+  assert.equal(section("Helped students"), "Teaching");
+  assert.equal(section("tiny footer"), "Interests");
+});
+
+test("ats-xray: list bullets, participle verbs, and spelled-out numbers are not flagged", () => {
+  const styles = { f1: { fontFamily: "Helvetica" }, fBold: { fontFamily: "Helvetica-Bold" } };
+  const page = analyzeAtsPage({
+    pageWidth: 612,
+    pageHeight: 792,
+    styles,
+    items: [
+      pdfItem("Jordan Lee", 50, 740, { height: 16, fontName: "fBold" }),
+      pdfItem("Education", 50, 700, { height: 12, fontName: "fBold" }),
+      pdfItem("- Courses: Data Structures, Discrete Math, Linear Algebra", 50, 684),
+      pdfItem("- Dean's list every semester", 50, 668),
+      pdfItem("Experience", 50, 640, { height: 12, fontName: "fBold" }),
+      pdfItem("- Activities: Robotics Club, Chess Club", 50, 624),
+      pdfItem("- Leading weekly lab sessions across four courses", 50, 608),
+      pdfItem("- Designing an abstraction layer for player input", 50, 592),
+    ],
+  });
+  const line = (needle) => page.lines.find((l) => l.text.includes(needle));
+  assert.equal(line("Courses:").status, "clean");
+  assert.equal(line("Dean's list").status, "clean");
+  assert.equal(line("Activities:").status, "clean");
+  // "four courses" is scale, and "Leading" is the participle of a strong verb.
+  assert.equal(line("Leading weekly").status, "clean");
+  assert.match(line("Leading weekly").note, /Strong quantified bullet/);
+  assert.deepEqual(
+    line("Designing an").issues.map((i) => i.code),
+    ["UNQUANTIFIED_BULLET"],
+  );
+  // Only the two accomplishment bullets feed the bullet score.
+  assert.equal(page.bullets.length, 2);
+  assert.equal(line("Designing an").bullet.number, 2);
+});
+
+test("ats-xray: only assumed tools count as filler, and the suggestion names them", () => {
+  const skills = (text) =>
+    analyzeAtsDocument([
+      {
+        pageWidth: 612,
+        pageHeight: 792,
+        items: [pdfItem("Skills", 50, 700), pdfItem(text, 50, 684)],
+      },
+    ]).suggestions.find((s) => s.code === "SKILLS_FILLER");
+
+  // Specialised IDEs, debuggers, and build tools are real experience.
+  assert.equal(skills("Tools: Git/GitHub, CLion, GDB, CMake, NeoVim, IntelliJ, Jira"), undefined);
+  assert.equal(skills("Tools: Visual Studio, PyCharm, Eclipse"), undefined);
+
+  const mixed = skills("Tools: Git/GitHub, VSCode, CLion, GDB, MS Office.");
+  assert.match(mixed.detail, /^Remove "VSCode" and "MS Office"\./);
+  assert.equal(mixed.suggestedText, "Tools: Git/GitHub, CLion, GDB");
+  assert.equal(mixed.original, "Tools: Git/GitHub, VSCode, CLion, GDB, MS Office.");
+
+  const only = skills("Visual Studio Code");
+  assert.match(only.detail, /^Remove "Visual Studio Code"\./);
+  assert.equal(only.suggestedText, null);
 });
 
 // ---------------------------------------------------------------------------
