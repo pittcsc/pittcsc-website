@@ -307,6 +307,8 @@ const VAGUE_QUANTIFIER_REGEX = /\b(?:many|various|several|numerous|multiple)\b/i
 const EMAIL_REGEX = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i;
 const GITHUB_URL_REGEX = /github\.com\/[A-Za-z0-9_-]+/i;
 const LINKEDIN_URL_REGEX = /linkedin\.com\/in\/[A-Za-z0-9_-]+/i;
+const CONTACT_LINE_REGEX =
+  /@|github|linkedin|\bin\/[\w-]+|\(?\d{3}\)?[-.\s]\d{3}[-.\s]\d{4}/i;
 const C_CPP_COMBINED_REGEX = /\bC\s*\/\s*C\+\+/i;
 // Only tools every applicant is assumed to have. Specialised tools (CLion,
 // GDB, CMake, Jira) show real experience and are not filler.
@@ -721,11 +723,15 @@ function buildSuggestions(analyzedPages, warnings) {
       category: "practices",
       title: w.code,
       ...SUGGESTION_META[w.code],
-      location: w.pageNumber > 1 ? `Page ${w.pageNumber}` : "Whole resume",
+      location: w.anchorLines?.length
+        ? "Header · Contact line"
+        : w.pageNumber > 1
+          ? `Page ${w.pageNumber}`
+          : "Whole resume",
       detail: w.message,
-      original: null,
+      original: w.anchorText || null,
       suggestedText: null,
-      lines: [],
+      lines: w.anchorLines || [],
     });
   });
   const order = SUGGESTION_CATEGORIES.map((c) => c.id);
@@ -936,10 +942,20 @@ export function analyzeAtsDocument(pages = []) {
     if (!LINKEDIN_URL_REGEX.test(rawText)) {
       missingLinks.push("linkedin.com/in/username");
     }
+    // A missing link has no line of its own, so point at the contact line
+    // where the reader has to add it.
+    const contactLines = (analyzedPages[0]?.lines || []).filter(
+      (l) => !l.section && !l.isSectionHeading && CONTACT_LINE_REGEX.test(l.text),
+    );
     warnings.push({
       code: "MISSING_SPELLED_OUT_LINKS",
       severity: "low",
       pageNumber: 1,
+      anchorLines: contactLines.map((l) => ({
+        pageNumber: analyzedPages[0].pageNumber,
+        index: l.index,
+      })),
+      anchorText: contactLines.map((l) => l.text).join(" ") || null,
       message: `Spell out header contact info in plain text (${missingLinks.join(", ")}) so portals and printed copies preserve links.`,
     });
   }

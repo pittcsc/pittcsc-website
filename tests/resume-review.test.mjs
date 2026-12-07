@@ -838,3 +838,36 @@ test("export-review: coordinate conversion, real PDF export, Markdown, and diff"
   assert.ok(diff.includes("Built API endpoints"));
   assert.ok(diff.includes("Architected 12 REST API endpoints serving 50k req/day"));
 });
+
+test("ats-xray: a missing contact link points at the header contact line", () => {
+  const styles = { f1: { fontFamily: "Helvetica" }, fBold: { fontFamily: "Helvetica-Bold" } };
+  const analyze = (contact) =>
+    analyzeAtsDocument([
+      {
+        pageWidth: 612,
+        pageHeight: 792,
+        styles,
+        items: [
+          pdfItem("Jordan Lee", 50, 740, { height: 16, fontName: "fBold" }),
+          ...(contact ? [pdfItem(contact, 50, 722)] : []),
+          pdfItem("Education", 50, 700, { height: 12, fontName: "fBold" }),
+          pdfItem("University of Pittsburgh", 50, 684),
+        ],
+      },
+    ]);
+  const find = (doc) => doc.suggestions.find((s) => s.code === "MISSING_SPELLED_OUT_LINKS");
+
+  // "in/jordan-lee" is not a spelled-out LinkedIn link.
+  const doc = analyze("724-555-0100 | jordan@pitt.edu | in/jordan-lee | github.com/jordanlee");
+  const suggestion = find(doc);
+  const contact = doc.pages[0].lines.find((l) => l.text.includes("in/jordan-lee"));
+  assert.deepEqual(suggestion.lines, [{ pageNumber: 1, index: contact.index }]);
+  assert.equal(suggestion.location, "Header · Contact line");
+  assert.match(suggestion.original, /in\/jordan-lee/);
+  assert.match(suggestion.detail, /linkedin\.com\/in\/username/);
+
+  // With no contact line there is nothing to point at.
+  const bare = find(analyze(null));
+  assert.deepEqual(bare.lines, []);
+  assert.equal(bare.location, "Whole resume");
+});

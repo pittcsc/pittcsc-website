@@ -20,6 +20,7 @@ const LEGEND = [
 function focusFor(suggestion) {
   return {
     id: suggestion.id,
+    tone: suggestion.severity,
     keys: suggestion.lines.map((l) => `${l.pageNumber}:${l.index}`),
   };
 }
