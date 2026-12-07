@@ -10,7 +10,12 @@ import "../../styles/staff/dashboard.scss";
 
 // Guards every staff page with the API access check, then shows the staff home
 // or the tool for this path. Each tool's API routes are authorized in Go.
-export default function StaffDashboard({ identity, revalidate, pathname }) {
+export default function StaffDashboard({
+  identity,
+  revalidate,
+  pathname,
+  search,
+}) {
   const [access, setAccess] = useState("loading");
   const [attempt, setAttempt] = useState(0);
   const [verified, setVerified] = useState(false);
@@ -89,7 +94,12 @@ export default function StaffDashboard({ identity, revalidate, pathname }) {
         {/* Keep drafts mounted, but hidden and inert during a successful
             recheck. Denial/error above still unmounts private tools. */}
         <div hidden={access !== "allowed"}>
-          <Tool identity={identity} request={request} revalidate={revalidate} />
+          <Tool
+            identity={identity}
+            request={request}
+            revalidate={revalidate}
+            search={search}
+          />
         </div>
       </>
     );

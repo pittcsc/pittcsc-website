@@ -20,10 +20,12 @@ import (
 
 type eventStore interface {
 	List(context.Context, string, int) (events.Page, error)
+	ListTemplates(context.Context, string, string, int) (events.Page, error)
 	ListUpcoming(context.Context, string) (events.MemberEvents, error)
 	Get(context.Context, string) (events.Event, error)
 	History(context.Context, string, int64) (events.History, error)
 	Save(context.Context, string, string, events.Input) (events.Event, error)
+	DeleteDraft(context.Context, string, string, int) error
 	Cancel(context.Context, string, string, int) (events.Event, error)
 	Sync(context.Context, string, string) (events.Event, error)
 }
@@ -74,6 +76,8 @@ func writeEventError(w http.ResponseWriter, err error) {
 		writeJSONError(w, 409, "Another staff member changed this event. Reload it before saving your changes.")
 	case errors.Is(err, events.ErrCancelled):
 		writeJSONError(w, 409, "This event has been cancelled and cannot be edited.")
+	case errors.Is(err, events.ErrPublished):
+		writeJSONError(w, 409, "This event is already published. Reload it before making changes.")
 	case errors.Is(err, events.ErrIneligible):
 		writeJSONError(w, 403, "You are not eligible to check in to this Foundry event.")
 	case errors.Is(err, events.ErrForbidden):
@@ -106,7 +110,9 @@ func decodeEventBody(w http.ResponseWriter, r *http.Request, value any) bool {
 func registerEventRoutes(mux *http.ServeMux, frontendOrigin string, authentication authenticator, profiles profileStore, store eventStore) {
 	attendance, _ := store.(attendanceStore)
 	withAttendanceURL := func(e events.Event) events.Event {
-		e.AttendanceURL = strings.TrimRight(frontendOrigin, "/") + "/attendance/" + e.ID
+		if e.Status != "draft" {
+			e.AttendanceURL = strings.TrimRight(frontendOrigin, "/") + "/attendance/" + e.ID
+		}
 		return e
 	}
 	guard := func(next func(http.ResponseWriter, *http.Request, auth.Identity)) http.HandlerFunc {
@@ -132,12 +138,19 @@ func registerEventRoutes(mux *http.ServeMux, frontendOrigin string, authenticati
 		writeJSON(w, result)
 	}))
 	mux.HandleFunc("GET /staff/events", guard(func(w http.ResponseWriter, r *http.Request, _ auth.Identity) {
-		page, err := events.ParsePage(r.URL.Query().Get("page"))
+		query := r.URL.Query()
+		page, err := events.ParsePage(query.Get("page"))
 		if err != nil {
 			writeEventError(w, err)
 			return
 		}
-		result, err := store.List(r.Context(), r.URL.Query().Get("filter"), page)
+		filter := query.Get("filter")
+		var result events.Page
+		if filter == "templates" {
+			result, err = store.ListTemplates(r.Context(), query.Get("q"), query.Get("status"), page)
+		} else {
+			result, err = store.List(r.Context(), filter, page)
+		}
 		if err != nil {
 			writeEventError(w, err)
 			return
@@ -242,6 +255,18 @@ func registerEventRoutes(mux *http.ServeMux, frontendOrigin string, authenticati
 			return
 		}
 		writeJSON(w, withAttendanceURL(e))
+	}))
+	mux.HandleFunc("DELETE /staff/events/{id}", guard(func(w http.ResponseWriter, r *http.Request, actor auth.Identity) {
+		version, err := strconv.ParseInt(r.URL.Query().Get("version"), 10, 32)
+		if err != nil || version < 1 {
+			writeEventError(w, events.ErrInvalid)
+			return
+		}
+		if err := store.DeleteDraft(r.Context(), actor.ID, r.PathValue("id"), int(version)); err != nil {
+			writeEventError(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
 	}))
 	mux.HandleFunc("POST /staff/events/{id}/sync", guard(func(w http.ResponseWriter, r *http.Request, actor auth.Identity) {
 		e, err := store.Sync(r.Context(), actor.ID, r.PathValue("id"))

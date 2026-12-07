@@ -4,6 +4,9 @@ import {
   normalizePittEmail,
   safeReturnTo,
   loginURL,
+  isLoopbackOrigin,
+  isLocalDevLoginEnabled,
+  resolveDevPersona,
 } from "../../src/lib/auth/policy.mjs";
 
 test("Pitt email UX validation accepts only the exact domain", () => {
@@ -48,4 +51,42 @@ test("return destinations cannot escape internal auth destinations", () => {
     ),
     destination,
   );
+});
+
+test("local dev quick login only activates in development on loopback", () => {
+  assert.equal(isLoopbackOrigin("http://localhost:8080"), true);
+  assert.equal(isLoopbackOrigin("http://127.0.0.1:54321"), true);
+  assert.equal(isLoopbackOrigin("https://localhost:8080"), false);
+  assert.equal(isLoopbackOrigin("https://pittcsc.org"), false);
+
+  assert.equal(
+    isLocalDevLoginEnabled({
+      nodeEnv: "development",
+      apiUrl: "http://localhost:8080",
+      supabaseUrl: "http://127.0.0.1:54321",
+      hostname: "localhost",
+    }),
+    true,
+  );
+  assert.equal(
+    isLocalDevLoginEnabled({
+      nodeEnv: "production",
+      apiUrl: "http://localhost:8080",
+      supabaseUrl: "http://127.0.0.1:54321",
+      hostname: "localhost",
+    }),
+    false,
+  );
+  assert.equal(
+    isLocalDevLoginEnabled({
+      nodeEnv: "development",
+      apiUrl: "https://api.pittcsc.org",
+      supabaseUrl: "http://127.0.0.1:54321",
+      hostname: "localhost",
+    }),
+    false,
+  );
+  assert.equal(resolveDevPersona("foundry")?.email, "csc-demo-foundry@pitt.edu");
+  assert.equal(resolveDevPersona("  STAFF ")?.id, "staff");
+  assert.equal(resolveDevPersona("unknown"), null);
 });

@@ -104,6 +104,7 @@ export default function Dashboard({ location }) {
               identity={auth.identity}
               revalidate={auth.revalidate}
               pathname={location.pathname}
+              search={location.search}
             />
           ) : account ? (
             <MyAccount

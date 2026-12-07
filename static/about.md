@@ -26,7 +26,7 @@ The Computer Science Club at Pitt, shortened as CSC at Pitt, is the largest and 
 ## Current Officers
 
 - **Liam Brem** — President
-- **Insiah Kizilbash** — Vice President
+- **Jayden Kelly** — Vice President
 - **Casey Karwatske** — Business Manager
 - **Preston Probst** — Events Coordinator
 - **Jayson Dang** — Partnerships Coordinator
@@ -37,9 +37,10 @@ The Computer Science Club at Pitt, shortened as CSC at Pitt, is the largest and 
 
 ## Initiative Leads
 
-- **Abigail Huang** — SteelHacks Co-Executive Director
 - **Denys Tsinyk** — SteelHacks Co-Executive Director
+- **Abigail Huang** — SteelHacks Co-Executive Director
 - **Jon Coulter** — Mock Interview Lead
+- **Sean Milliken** — General Board
 
 ## Official Links
 

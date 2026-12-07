@@ -40,8 +40,12 @@ type Receipt struct {
 }
 
 func (s Store) Expenses(ctx context.Context, eventID string) (Expenses, error) {
-	if _, err := s.Get(ctx, eventID); err != nil {
+	event, err := s.Get(ctx, eventID)
+	if err != nil {
 		return Expenses{}, err
+	}
+	if event.Status == "draft" {
+		return Expenses{}, ErrNotFound
 	}
 	rows, err := s.DB.Query(ctx, `select r.id::text, r.amount_cents, octet_length(r.bytes),
 		coalesce(nullif(concat_ws(' ', coalesce(p.preferred_name, p.first_name), p.last_name), ''), 'Staff member'),
@@ -80,7 +84,7 @@ func (s Store) beginReceipt(ctx context.Context, actor, eventID string) (pgx.Tx,
 		return nil, err
 	}
 	var id string
-	err = tx.QueryRow(ctx, `select id::text from csc.events where id = $1::uuid for update`, eventID).Scan(&id)
+	err = tx.QueryRow(ctx, `select id::text from csc.events where id = $1::uuid and status <> 'draft' for update`, eventID).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = ErrNotFound
 	}

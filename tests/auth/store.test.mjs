@@ -299,3 +299,68 @@ test("revalidation clears stale staff on failure and ignores late replies after 
   assert.equal(store.getSnapshot().identity, null);
   store.stop();
 });
+
+test("a session check with no response times out, aborts the request, and allows retry", async () => {
+  const f = fixture();
+  let hang = true;
+  let aborted = false;
+  const store = createAuthStore({
+    getClient: async () => ({ auth: f.auth }),
+    verifyTimeoutMs: 10,
+    fetchIdentity: (token, signal) =>
+      hang
+        ? new Promise((resolve, reject) => {
+            signal.addEventListener("abort", () => {
+              aborted = true;
+              reject(new DOMException("Aborted", "AbortError"));
+            });
+          })
+        : Promise.resolve(identity),
+  });
+  await store.start();
+  assert.equal(aborted, true);
+  assert.equal(store.getSnapshot().status, "error");
+  assert.equal(store.getSnapshot().identity, null);
+  assert.match(store.getSnapshot().error, /did not respond in time/);
+  hang = false;
+  await store.retry();
+  assert.equal(store.getSnapshot().status, "authenticated");
+  store.stop();
+});
+
+test("a response before the time limit is not replaced by a later timeout", async () => {
+  const f = fixture();
+  const store = createAuthStore({
+    getClient: async () => ({ auth: f.auth }),
+    verifyTimeoutMs: 10,
+    fetchIdentity: async () => identity,
+  });
+  await store.start();
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  assert.equal(store.getSnapshot().status, "authenticated");
+  store.stop();
+});
+
+test("a timeout from a replaced session check does not publish an error", async () => {
+  const f = fixture();
+  let checks = 0;
+  const store = createAuthStore({
+    getClient: async () => ({ auth: f.auth }),
+    verifyTimeoutMs: 20,
+    fetchIdentity: (token, signal) =>
+      ++checks === 1
+        ? new Promise((resolve, reject) => {
+            signal.addEventListener("abort", () =>
+              reject(new DOMException("Aborted", "AbortError")),
+            );
+          })
+        : Promise.resolve(identity),
+  });
+  const startup = store.start();
+  await tick();
+  f.emit("SIGNED_IN", session);
+  await startup;
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  assert.equal(store.getSnapshot().status, "authenticated");
+  store.stop();
+});

@@ -3,6 +3,8 @@ import { connect } from "node:net";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { launchTracked, registerProcess } from "./dev-processes.mjs";
+import { localDevApiEnv } from "./local-dev.mjs";
+import { seedLocalAccounts } from "./seed-local.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -46,8 +48,8 @@ export async function ensureDevelopmentPortsAvailable(
   }
 }
 
-function launch(command, args) {
-  return launchTracked(command, args);
+function launch(command, args, env = {}) {
+  return launchTracked(command, args, env);
 }
 
 function finished(child) {
@@ -82,6 +84,33 @@ async function waitAtMost(promises, milliseconds) {
   }
 }
 
+async function autoSeedLocal(signal) {
+  while (!signal.aborted) {
+    try {
+      const response = await fetch("http://127.0.0.1:8080/health", {
+        signal: AbortSignal.timeout(1000),
+      });
+      if (response.ok) break;
+    } catch {
+      // Wait for the Go API to finish starting.
+    }
+    await new Promise((done) => setTimeout(done, 500));
+  }
+  if (signal.aborted) return;
+  try {
+    await seedLocalAccounts();
+    if (!signal.aborted) {
+      console.log(
+        "Quick sign-in: http://localhost:8000/login (or ?dev=member|foundry|staff|alumni|incomplete)",
+      );
+    }
+  } catch (error) {
+    if (!signal.aborted) {
+      console.warn(`Local auto-seed skipped: ${error.message}`);
+    }
+  }
+}
+
 export async function supervise({
   verifyPorts = ensureDevelopmentPortsAvailable,
   startLocal = () =>
@@ -94,8 +123,9 @@ export async function supervise({
     }),
   startServers = () => [
     launch("npm", ["run", "develop"]),
-    launch("npm", ["run", "dev:api"]),
+    launch("npm", ["run", "dev:api"], localDevApiEnv()),
   ],
+  seedLocal = autoSeedLocal,
   signals = process,
   terminate = terminateGroup,
 } = {}) {
@@ -113,6 +143,7 @@ export async function supervise({
   for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"])
     signals.on(signal, onSignal);
 
+  const seedController = new AbortController();
   try {
     const startup = startLocal();
     children.push(startup);
@@ -125,6 +156,9 @@ export async function supervise({
 
     const servers = startServers();
     children.push(...servers);
+    if (typeof seedLocal === "function") {
+      void seedLocal(seedController.signal);
+    }
     const first = await Promise.race([
       ...servers.map((child) => finished(child)),
       interrupt,
@@ -137,6 +171,7 @@ export async function supervise({
     );
     return first.error || first.code !== 0 ? 1 : 0;
   } finally {
+    seedController.abort();
     console.log("Stopping development servers and local Supabase...");
     const running = children.filter(
       (child) => child.exitCode === null && child.signalCode === null,

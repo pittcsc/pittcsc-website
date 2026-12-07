@@ -1,15 +1,24 @@
-import { normalizePittEmail, authErrorMessage } from "./policy.mjs";
+import {
+  normalizePittEmail,
+  authErrorMessage,
+  VERIFY_TIMEOUT_MS,
+} from "./policy.mjs";
 
 // Framework-independent session lifecycle, with dependency injection for tests.
 // Tokens stay inside the SDK and this closure; consumers get only verified data.
-export function createAuthStore({ getClient, fetchIdentity }) {
+export function createAuthStore({
+  getClient,
+  fetchIdentity,
+  verifyTimeoutMs = VERIFY_TIMEOUT_MS,
+  requestDevToken,
+}) {
   const initial = Object.freeze({
     status: "loading",
     identity: null,
     error: null,
   });
   let state = initial;
-  let client, subscription, session, pending, startPromise;
+  let client, subscription, session, pending, pendingTimer, startPromise;
   let generation = 0;
   let stopped = false;
   let loggingOut = false;
@@ -24,6 +33,7 @@ export function createAuthStore({ getClient, fetchIdentity }) {
   };
   const invalidate = () => {
     generation++;
+    clearTimeout(pendingTimer);
     pending?.abort();
   };
 
@@ -40,18 +50,33 @@ export function createAuthStore({ getClient, fetchIdentity }) {
       publish("signedOut");
       return;
     }
-    pending = new AbortController();
+    const controller = new AbortController();
+    pending = controller;
     if (!preserveIdentity) publish("loading");
+    // A sleeping API host can hold the request open with no response. Without
+    // a limit the page would show the loading state with no way to retry.
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, verifyTimeoutMs);
+    pendingTimer = timer;
     try {
       const identity = await fetchIdentity(
         session.access_token,
-        pending.signal,
+        controller.signal,
       );
       if (attempt === generation && !stopped)
         publish("authenticated", identity);
     } catch (error) {
       if (attempt !== generation || stopped) return;
-      if (error.status === 401) {
+      if (timedOut) {
+        publish(
+          "error",
+          null,
+          "The server did not respond in time. It may be starting up. Retry in a moment.",
+        );
+      } else if (error.status === 401) {
         // A token may have expired during a request. Refresh once, never loop.
         if (allowRefresh) {
           let refreshed;
@@ -101,6 +126,8 @@ export function createAuthStore({ getClient, fetchIdentity }) {
           "We couldn't verify your session. Check your connection and retry.",
         );
       }
+    } finally {
+      clearTimeout(timer);
     }
   }
 
@@ -248,6 +275,28 @@ export function createAuthStore({ getClient, fetchIdentity }) {
     }
   }
 
+  async function devSignIn(value) {
+    const email = normalizePittEmail(value);
+    if (!email) return { error: "Use a @pitt.edu email address." };
+    if (typeof requestDevToken !== "function") {
+      return { error: "Local dev sign-in is not configured." };
+    }
+    try {
+      const { tokenHash, verificationType } = await requestDevToken(email);
+      if (!tokenHash) return { error: "Local dev sign-in returned no token." };
+      const sdk = await getClient();
+      const { error } = await sdk.auth.verifyOtp({
+        token_hash: tokenHash,
+        type: verificationType || "magiclink",
+      });
+      return error ? { error: authErrorMessage(error, "verify") } : {};
+    } catch (error) {
+      return {
+        error: error?.message || "Could not sign in with local dev login.",
+      };
+    }
+  }
+
   return {
     getSnapshot: () => state,
     getServerSnapshot: () => initial,
@@ -263,6 +312,7 @@ export function createAuthStore({ getClient, fetchIdentity }) {
     signOut,
     requestCode,
     verifyCode,
+    devSignIn,
     stop() {
       stopped = true;
       lifecycle++;

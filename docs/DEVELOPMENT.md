@@ -66,8 +66,9 @@ Authentication uses local Supabase and Mailpit; no hosted email credentials are
 needed. My Account supports names, graduation year, majors, and a resume
 PDF. Active staff can open `/dashboard/staff` using the dashboard-only Staff
 link; its User Management tool searches members and edits roles. Its Events tool
-creates, edits, and cancels events with manual calendar recovery; see
-[events](EVENTS.md). Saved events also show a stable attendance QR and a
+creates events from scratch or from existing events, saves drafts, and manages
+published events with manual calendar recovery. See [events](EVENTS.md).
+Published events also show a stable attendance QR and a
 staff-only check-in roster, and a staff-only Spending card where receipt photos
 and their editable amounts add up to the event's total spent, with a PDF budget
 package export. Google delivery defaults to disabled for local development.
@@ -81,8 +82,9 @@ package export. Google delivery defaults to disabled for local development.
 | `mise run setup` | Reinstall locked dependencies after cloning or dependency changes |
 | `mise run db:start` | Start only Supabase and create any missing env files |
 | `mise run db:stop` | Stop Supabase, preserving local data |
-| `mise run demo` | Start the local stack with a member and a staff demo account ready |
+| `mise run demo` | Start the local stack with seeded demo accounts ready |
 | `mise run demo:code <email>` | Print the latest local sign-in code for a demo address |
+| `mise run seed` | Seed local demo profiles, roles, and sample resumes (API must be running) |
 | `mise run check` | Run JavaScript tests and Go tests, vet, and build; no Docker needed |
 | `mise run build` | Production Gatsby build |
 | `mise run test:auth` | Real local Supabase/Mailpit/Go auth checks (API must be running) |
@@ -229,22 +231,30 @@ hand:
 mise run demo
 ```
 
-It reuses or starts local Supabase, Gatsby, and the API, makes sure
-`csc-demo-member@pitt.edu` and `csc-demo-staff@pitt.edu` exist, and prints the
-local addresses with each account's roles. Reruns reuse the same two accounts
-and the servers already running, so nothing is duplicated and no env file or
-database data is rewritten. Accounts are created through Auth, and the staff
-role through the audited `grant-staff` command; neither managed Auth tables nor
-`csc` tables are edited directly. The command refuses any service that is not a
-loopback address, so it cannot reach a hosted project.
+It reuses or starts local Supabase, Gatsby, and the API, seeds five local demo
+personas (`csc-demo-member@pitt.edu`, `csc-demo-foundry@pitt.edu`,
+`csc-demo-staff@pitt.edu`, `csc-demo-alumni@pitt.edu`, and
+`csc-demo-incomplete@pitt.edu`) with sample profiles and resume PDFs, and prints
+the local addresses with each account's roles. You can also run `mise run seed`
+standalone while `mise run dev` is running. Reruns are idempotent, so nothing is
+duplicated and no env file is overwritten. Accounts are created through Auth and
+roles through the API or `grant-staff`; neither managed Auth tables nor `csc`
+tables are edited directly. Both commands refuse any service that is not a
+loopback address, so they cannot reach a hosted project.
 
 Gatsby takes the first free port in 8000-8019, which is often not 8000, so the
 API started here receives the matching `FRONTEND_ORIGIN` through its environment
 rather than an edit to `backend/.env`. An API that is already running has to
 allow that origin already; the command stops and says so when it does not.
 
-To open one of the views, go to `/login` in a new private window, enter the
-address, click "Send code", then read the code from Mailpit:
+To open one of the views, go to `/login` (or `/login?dev=member`,
+`/login?dev=foundry`, `/login?dev=staff`, `/login?dev=alumni`,
+`/login?dev=incomplete`) in a new private window and click one of the **Local
+dev** quick sign-in buttons (enabled only in local development when started with
+`mise run dev` or `mise run demo`). On `/dashboard/*`, a dev-only **Persona**
+switcher pill in the bottom-right corner lets you switch personas in one click.
+You can also enter the address, click "Send code", and read the code from
+Mailpit:
 
 ```sh
 mise run demo:code csc-demo-member@pitt.edu

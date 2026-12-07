@@ -10,24 +10,37 @@ import {
   eventFilters,
   eventForm,
   eventPath,
+  eventSchedule,
+  eventTemplateFields,
   formatEventTime,
   syncLabel,
   syncMessage,
+  templateReplacesEdits,
 } from "../../../lib/staff/events.mjs";
 import "../../../styles/staff/events.scss";
 import EventAttendance from "./EventAttendance";
 import EventExpenses from "./EventExpenses";
+import EventTemplatePicker from "./EventTemplatePicker";
 import MemberLink from "../../member/MemberLink";
 import StaffBreadcrumb from "../StaffBreadcrumb";
 
-export default function Events({ identity, request, revalidate }) {
+export default function Events({ identity, request, revalidate, search = "" }) {
   const [filter, setFilter] = useState("upcoming");
   const [page, setPage] = useState(1);
   const [results, setResults] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
-  const [selected, setSelected] = useState(null);
+  const [selected, setSelected] = useState(() => {
+    const templateID = new URLSearchParams(search).get("template");
+    return templateID
+      ? { id: crypto.randomUUID(), isNew: true, templateID }
+      : null;
+  });
+
+  function startEvent(template) {
+    setSelected({ id: crypto.randomUUID(), isNew: true, template });
+  }
 
   const denied = (failure) => {
     if (failure.status === 401 || failure.status === 403) void revalidate();
@@ -65,7 +78,19 @@ export default function Events({ identity, request, revalidate }) {
           identity={identity}
           request={request}
           denied={denied}
-          onBack={() => setSelected(null)}
+          onUseSource={startEvent}
+          onBack={(nextFilter) => {
+            if (nextFilter) {
+              setFilter(nextFilter);
+              setPage(1);
+            }
+            if (selected.templateID) {
+              const url = new URL(window.location.href);
+              url.searchParams.delete("template");
+              window.history.replaceState(window.history.state, "", url);
+            }
+            setSelected(null);
+          }}
         />
       ) : (
         <>
@@ -73,15 +98,9 @@ export default function Events({ identity, request, revalidate }) {
           <div className="csc-events-heading">
             <div>
               <h1>Events</h1>
-              <p>Create and manage events on the CSC Google Calendar.</p>
+              <p>Draft, publish, and manage CSC events.</p>
             </div>
-            <button
-              onClick={() =>
-                setSelected({ id: crypto.randomUUID(), isNew: true })
-              }
-            >
-              Create event
-            </button>
+            <button onClick={() => startEvent()}>Create event</button>
           </div>
           <div className="csc-events-toolbar">
             <div
@@ -126,7 +145,9 @@ export default function Events({ identity, request, revalidate }) {
               <>
                 {results.events.length === 0 ? (
                   <p className="csc-events-card csc-events-empty">
-                    No {filter === "all" ? "" : `${filter} `}events to show.
+                    {filter === "drafts"
+                      ? "No drafts to show."
+                      : `No ${filter === "all" ? "" : `${filter} `}events to show.`}
                   </p>
                 ) : (
                   <ul className="csc-events-card csc-events-list">
@@ -147,19 +168,21 @@ export default function Events({ identity, request, revalidate }) {
                                 Cancelled
                               </span>
                             )}
+                            {event.status === "draft" && (
+                              <span className="csc-events-badge">Draft</span>
+                            )}
                             {event.foundryEvent && (
                               <span className="csc-events-badge">
                                 Foundry event
                               </span>
                             )}
                           </div>
-                          <p>
-                            {formatEventTime(event.startsAt)} –{" "}
-                            {formatEventTime(event.endsAt)}
-                          </p>
-                          <p>{event.location}</p>
+                          <p>{eventSchedule(event)}</p>
+                          {event.location && <p>{event.location}</p>}
                         </div>
-                        <SyncStatus record={event} />
+                        {event.status !== "draft" && (
+                          <SyncStatus record={event} />
+                        )}
                       </li>
                     ))}
                   </ul>
@@ -201,18 +224,37 @@ function SyncStatus({ record }) {
   );
 }
 
-function EventEditor({ selected, identity, request, denied, onBack }) {
+function EventEditor({
+  selected,
+  identity,
+  request,
+  denied,
+  onBack,
+  onUseSource,
+}) {
   const [record, setRecord] = useState(null);
-  const [form, setForm] = useState(() => eventForm());
-  const [loading, setLoading] = useState(!selected.isNew);
+  const [form, setForm] = useState(() => ({
+    ...eventForm(),
+    ...(selected.template && eventTemplateFields(selected.template)),
+  }));
+  const [loading, setLoading] = useState(
+    !selected.isNew || Boolean(selected.templateID),
+  );
   const [pending, setPending] = useState("");
   const [error, setError] = useState("");
   const [conflict, setConflict] = useState(false);
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState(() =>
+    selected.template
+      ? `Template applied from “${selected.template.title}”.`
+      : "",
+  );
+  const [showCopyToast, setShowCopyToast] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [history, setHistory] = useState(null);
   const [historyError, setHistoryError] = useState("");
   const [historyBusy, setHistoryBusy] = useState(false);
+  const [showTemplates, setShowTemplates] = useState(false);
+  const templateButton = useRef(null);
   const lifetime = useRef(null);
   const busy = useRef(false);
 
@@ -232,6 +274,31 @@ function EventEditor({ selected, identity, request, denied, onBack }) {
     const controller = new AbortController();
     lifetime.current = controller;
     if (!selected.isNew) void reload();
+    if (selected.templateID) {
+      setLoading(true);
+      call(eventPath(selected.templateID), { signal: controller.signal })
+        .then((source) => {
+          if (controller.signal.aborted) return;
+          if (source.status === "cancelled") {
+            setError("That event was cancelled. Choose another template.");
+            return;
+          }
+          setForm({ ...eventForm(), ...eventTemplateFields(source) });
+          setNotice(`Template applied from “${source.title}”.`);
+        })
+        .catch((failure) => {
+          if (controller.signal.aborted) return;
+          setError(
+            failure.status === 404
+              ? "That template is no longer available."
+              : failure.message,
+          );
+          denied(failure);
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) setLoading(false);
+        });
+    }
     return () => controller.abort();
   }, [selected.id, identity.id, request]);
 
@@ -286,29 +353,42 @@ function EventEditor({ selected, identity, request, denied, onBack }) {
     setNotice("");
     setConfirming(false);
     try {
-      const value = await call(
-        eventPath(selected.id, action === "save" ? "" : action),
-        {
-          method: action === "save" ? "PUT" : "POST",
-          ...(action !== "sync" && {
-            contentType: "application/json",
-            body: JSON.stringify(
-              action === "save" ? form : { version: record.version },
-            ),
-          }),
-        },
-      );
+      const path = eventPath(selected.id);
+      if (action === "delete") {
+        await call(`${path}?version=${record.version}`, {
+          method: "DELETE",
+          responseType: "empty",
+        });
+        if (!lifetime.current.signal.aborted) onBack("drafts");
+        return;
+      }
+      const saving = action === "save" || action === "draft";
+      const value = await call(saving ? path : eventPath(selected.id, action), {
+        method: saving ? "PUT" : "POST",
+        ...(action !== "sync" && {
+          contentType: "application/json",
+          body: JSON.stringify(
+            saving
+              ? { ...form, draft: action === "draft" }
+              : { version: record.version },
+          ),
+        }),
+      });
       if (lifetime.current.signal.aborted) return;
       accept(value);
       setConflict(false);
       setNotice(
-        action === "save"
-          ? "Event saved."
-          : action === "cancel"
-            ? "Event cancelled."
-            : value.syncStatus === "synced"
-              ? "Calendar updated."
-              : "Calendar sync needs attention.",
+        action === "draft"
+          ? "Draft saved."
+          : action === "save"
+            ? record?.status === "draft"
+              ? "Event published."
+              : "Event saved."
+            : action === "cancel"
+              ? "Event cancelled."
+              : value.syncStatus === "synced"
+                ? "Calendar updated."
+                : "Calendar sync needs attention.",
       );
       void loadHistory();
     } catch (failure) {
@@ -323,9 +403,31 @@ function EventEditor({ selected, identity, request, denied, onBack }) {
   }
 
   const discardMessage = "Discard your unsaved event changes?";
+  const draft = record?.status === "draft";
+  const published = Boolean(record) && !draft;
 
   function back() {
-    if (!dirty || window.confirm(discardMessage)) onBack();
+    if (!dirty || window.confirm(discardMessage))
+      onBack(draft ? "drafts" : undefined);
+  }
+
+  function applyTemplate(event) {
+    const template = eventTemplateFields(event);
+    if (
+      templateReplacesEdits(form, template) &&
+      !window.confirm(
+        "Replace the edited event details with this template? Your dates will be kept.",
+      )
+    )
+      return false;
+    setForm({ ...form, ...template });
+    setNotice(`Template applied from “${event.title}”.`);
+    return true;
+  }
+
+  function closeTemplates() {
+    setShowTemplates(false);
+    templateButton.current?.focus();
   }
 
   const cancelled = record?.status === "cancelled";
@@ -334,14 +436,16 @@ function EventEditor({ selected, identity, request, denied, onBack }) {
   const heading = record
     ? cancelled
       ? "Cancelled event"
-      : "Edit event"
+      : draft
+        ? "Edit draft"
+        : "Edit event"
     : selected.isNew
       ? "Create event"
       : "Event";
   // An unconfirmed calendar state offers its recovery beside the warning, near
   // the top of the page; otherwise the same action sits with Cancel event.
-  const needsSync = record && record.syncStatus !== "synced";
-  const syncAction = record && (
+  const needsSync = published && record.syncStatus !== "synced";
+  const syncAction = published && (
     <button
       type="button"
       className="csc-auth-secondary"
@@ -394,15 +498,40 @@ function EventEditor({ selected, identity, request, denied, onBack }) {
         }}
       >
         <button type="button" disabled={Boolean(pending)} onClick={back}>
-          All events
+          {draft ? "Drafts" : "All events"}
         </button>
       </StaffBreadcrumb>
       <div className="csc-events-heading">
         <div>
           <h1>{heading}</h1>
           {record && <p>{record.title}</p>}
+          {record && !cancelled && (
+            <div className="csc-events-source-action">
+              {dirty && !pending ? (
+                <a
+                  href={`/dashboard/staff/events/?${new URLSearchParams({ template: record.id })}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => setShowCopyToast(true)}
+                >
+                  Use as template{" "}
+                  <FontAwesomeIcon icon={faArrowUpRightFromSquare} />
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  className="csc-auth-secondary"
+                  disabled={Boolean(pending)}
+                  onClick={() => onUseSource(record)}
+                >
+                  Use as template
+                </button>
+              )}
+            </div>
+          )}
         </div>
-        {record && (
+        {draft && <span className="csc-events-badge">Draft</span>}
+        {published && (
           <div className="csc-events-delivery">
             <SyncStatus record={record} />
             {url && !cancelled && (
@@ -437,10 +566,37 @@ function EventEditor({ selected, identity, request, denied, onBack }) {
                   <form
                     onSubmit={(event) => {
                       event.preventDefault();
-                      void mutate("save");
+                      const savingDraft =
+                        event.nativeEvent.submitter?.value === "draft";
+                      if (savingDraft && !form.title.trim()) {
+                        setError("Enter a title before saving the draft.");
+                        event.currentTarget.elements
+                          .namedItem("event-title")
+                          ?.focus();
+                        return;
+                      }
+                      void mutate(savingDraft ? "draft" : "save");
                     }}
                   >
                     <fieldset disabled={disabled} className="csc-events-fields">
+                      {!record && (
+                        <div>
+                          <button
+                            type="button"
+                            className="csc-auth-secondary"
+                            ref={templateButton}
+                            aria-haspopup="dialog"
+                            aria-controls={
+                              showTemplates
+                                ? "event-template-picker"
+                                : undefined
+                            }
+                            onClick={() => setShowTemplates(true)}
+                          >
+                            Use an event as a template
+                          </button>
+                        </div>
+                      )}
                       <div>
                         <label htmlFor="event-title">Title</label>
                         <input
@@ -545,22 +701,60 @@ function EventEditor({ selected, identity, request, denied, onBack }) {
                       <div className="csc-events-save">
                         <p>
                           <FontAwesomeIcon icon={faCircleInfo} />
-                          Saving publishes these details to the public CSC
-                          Google Calendar.
+                          <span>
+                            Save event publishes these details to the public CSC
+                            Google Calendar.
+                            {!published &&
+                              " Only a title is required to save a draft."}
+                          </span>
                         </p>
-                        <button
-                          type="submit"
-                          disabled={Boolean(pending) || conflict}
-                        >
-                          {pending === "save"
-                            ? "Saving and syncing…"
-                            : "Save event"}
-                        </button>
+                        <div className="csc-auth-actions">
+                          <button
+                            type="submit"
+                            disabled={Boolean(pending) || conflict}
+                          >
+                            {pending === "save"
+                              ? "Saving and syncing…"
+                              : "Save event"}
+                          </button>
+                          {!published && (
+                            <button
+                              type="submit"
+                              value="draft"
+                              formNoValidate
+                              className="csc-auth-secondary"
+                              disabled={Boolean(pending) || conflict}
+                            >
+                              {pending === "draft"
+                                ? "Saving draft…"
+                                : "Save draft"}
+                            </button>
+                          )}
+                        </div>
                       </div>
                     )}
                   </form>
                 </section>
-                {record && (!needsSync || !cancelled) && (
+                {draft && (
+                  <div className="csc-events-card">
+                    <button
+                      type="button"
+                      className="csc-auth-secondary csc-events-danger"
+                      disabled={Boolean(pending) || conflict}
+                      onClick={() => {
+                        if (
+                          window.confirm(`Delete the draft “${record.title}”?`)
+                        )
+                          void mutate("delete");
+                      }}
+                    >
+                      {pending === "delete"
+                        ? "Deleting draft…"
+                        : "Delete draft"}
+                    </button>
+                  </div>
+                )}
+                {published && (!needsSync || !cancelled) && (
                   <section
                     className="csc-events-card csc-events-manage"
                     aria-label="Manage event"
@@ -620,7 +814,7 @@ function EventEditor({ selected, identity, request, denied, onBack }) {
                     )}
                   </section>
                 )}
-                {record && (
+                {published && (
                   <EventExpenses
                     record={record}
                     identity={identity}
@@ -663,10 +857,7 @@ function EventEditor({ selected, identity, request, denied, onBack }) {
                             <summary>View recorded details</summary>
                             <p>{entry.snapshot.title}</p>
                             <p>{entry.snapshot.location}</p>
-                            <p>
-                              {formatEventTime(entry.snapshot.startsAt)} –{" "}
-                              {formatEventTime(entry.snapshot.endsAt)}
-                            </p>
+                            <p>{eventSchedule(entry.snapshot)}</p>
                             {entry.snapshot.description && (
                               <p className="csc-events-description">
                                 {entry.snapshot.description}
@@ -700,7 +891,7 @@ function EventEditor({ selected, identity, request, denied, onBack }) {
                 )}
               </div>
               <div className="csc-events-column">
-                {record ? (
+                {published ? (
                   <EventAttendance
                     record={record}
                     identity={identity}
@@ -708,12 +899,14 @@ function EventEditor({ selected, identity, request, denied, onBack }) {
                     denied={denied}
                   />
                 ) : (
-                  <section className="csc-events-card csc-event-attendance">
-                    <h2>Attendance</h2>
-                    <p className="csc-events-note">
-                      Save this event to get its QR code and check-in link.
-                    </p>
-                  </section>
+                  !draft && (
+                    <section className="csc-events-card csc-event-attendance">
+                      <h2>Attendance</h2>
+                      <p className="csc-events-note">
+                        Save this event to get its QR code and check-in link.
+                      </p>
+                    </section>
+                  )
                 )}
               </div>
             </div>
@@ -721,6 +914,30 @@ function EventEditor({ selected, identity, request, denied, onBack }) {
             messages
           )}
         </>
+      )}
+      {showTemplates && (
+        <EventTemplatePicker
+          identity={identity}
+          request={request}
+          denied={denied}
+          onApply={applyTemplate}
+          onClose={closeTemplates}
+        />
+      )}
+      {showCopyToast && (
+        <div className="csc-events-toast">
+          <p role="status">
+            The new tab uses the saved version. Your unsaved edits are still
+            here.
+          </p>
+          <button
+            type="button"
+            className="csc-auth-secondary"
+            onClick={() => setShowCopyToast(false)}
+          >
+            Dismiss
+          </button>
+        </div>
       )}
     </>
   );

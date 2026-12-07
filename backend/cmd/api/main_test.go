@@ -22,3 +22,19 @@ func TestFrontendOriginForLocalAndHostedServers(t *testing.T) {
 		}
 	}
 }
+
+func TestDevLoginConfigRequiresLoopback(t *testing.T) {
+	t.Setenv("ALLOW_LOCAL_DEV_LOGIN", "1")
+	t.Setenv("LOCAL_DEV_AUTH_KEY", "local-key")
+
+	if _, err := devLoginConfig("0.0.0.0", "https://pittcsc.org", "http://127.0.0.1:54321/auth/v1"); err == nil {
+		t.Fatal("expected error for non-loopback bind host")
+	}
+	if _, err := devLoginConfig("127.0.0.1", "http://localhost:8000", "https://example.supabase.co/auth/v1"); err == nil {
+		t.Fatal("expected error for non-loopback auth URL")
+	}
+	cfg, err := devLoginConfig("127.0.0.1", "http://localhost:8000", "http://127.0.0.1:54321/auth/v1")
+	if err != nil || !cfg.Enabled {
+		t.Fatalf("expected enabled dev login config on loopback, got %+v, err=%v", cfg, err)
+	}
+}
