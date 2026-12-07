@@ -293,8 +293,11 @@ $rrb-canvas: #f8fafc;
   color: $rrb-text;
 }
 
-.csc-rrb-sort-select {
+.csc-auth .csc-rrb-sort-select {
+  width: auto;
+  margin: 0;
   height: 30px;
+  min-height: 30px;
   padding: 0 0.6rem;
   border: 1px solid $rrb-border;
   border-radius: 6px;
@@ -353,7 +356,7 @@ $rrb-canvas: #f8fafc;
   min-width: 0;
 }
 
-.csc-rrb-avatar-link {
+.csc-rrb .csc-rrb-avatar-link {
   display: inline-flex;
   flex-shrink: 0;
   text-decoration: none;
@@ -361,6 +364,8 @@ $rrb-canvas: #f8fafc;
   .csc-directory-avatar {
     width: 40px;
     height: 40px;
+    min-width: 40px;
+    min-height: 40px;
     font-size: 14px;
     border-radius: 999px;
   }
