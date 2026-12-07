@@ -34,7 +34,11 @@
 - Use `mise run seed` (while the local stack is running) or `mise run demo` to
   seed the five local demo personas (`member`, `foundry`, `staff`, `alumni`,
   `incomplete`), and use the localhost-only **Local dev** quick sign-in buttons
-  on `/login` instead of waiting on Mailpit OTPs. See
+  on `/login` instead of waiting on Mailpit OTPs. When a PR adds or changes
+  user profile fields, roles, assets, or dashboard features, update
+  `scripts/seed-local.mjs` (and `LOCAL_DEV_PERSONAS` in
+  `src/lib/auth/policy.mjs` if a new persona is needed) idempotently so seeded
+  profiles cover the new functionality. See
   [demo the signed-in site](docs/DEVELOPMENT.md#demo-the-signed-in-site).
 - Use npm and the existing `package-lock.json`; do not introduce another package
   manager or regenerate lockfiles as unrelated cleanup.
