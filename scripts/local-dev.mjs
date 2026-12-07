@@ -70,11 +70,10 @@ export function localServiceRoleKey() {
   } catch {
     return null;
   }
-  // Verify loopback before returning the local service-role key in memory.
+  // Verify loopback before returning the local secret/service key in memory.
   localValues(status);
-  return typeof status.SERVICE_ROLE_KEY === "string" && status.SERVICE_ROLE_KEY
-    ? status.SERVICE_ROLE_KEY
-    : null;
+  const key = status.SECRET_KEY || status.SERVICE_ROLE_KEY;
+  return typeof key === "string" && key ? key : null;
 }
 
 export function localDevApiEnv() {

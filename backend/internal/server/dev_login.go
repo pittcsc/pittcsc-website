@@ -116,9 +116,11 @@ func registerDevRoutes(mux *http.ServeMux, cfg DevLoginConfig) {
 		}
 
 		var linkResp struct {
-			HashedToken string `json:"hashed_token"`
-			Properties  struct {
-				HashedToken string `json:"hashed_token"`
+			HashedToken      string `json:"hashed_token"`
+			VerificationType string `json:"verification_type"`
+			Properties       struct {
+				HashedToken      string `json:"hashed_token"`
+				VerificationType string `json:"verification_type"`
 			} `json:"properties"`
 		}
 		if err := json.NewDecoder(io.LimitReader(resp.Body, 32*1024)).Decode(&linkResp); err != nil {
@@ -133,11 +135,19 @@ func registerDevRoutes(mux *http.ServeMux, cfg DevLoginConfig) {
 			writeJSONError(w, http.StatusBadGateway, "Local Supabase Auth did not return a token hash.")
 			return
 		}
+		verificationType := strings.TrimSpace(linkResp.VerificationType)
+		if verificationType == "" {
+			verificationType = strings.TrimSpace(linkResp.Properties.VerificationType)
+		}
+		if verificationType == "" {
+			verificationType = "magiclink"
+		}
 
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]string{
-			"email":     email,
-			"tokenHash": tokenHash,
+			"email":            email,
+			"tokenHash":        tokenHash,
+			"verificationType": verificationType,
 		})
 	})
 }

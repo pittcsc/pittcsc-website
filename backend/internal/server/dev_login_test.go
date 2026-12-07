@@ -88,7 +88,7 @@ func TestDevLoginValidationAndTokenHash(t *testing.T) {
 		if err := json.Unmarshal(res.Body.Bytes(), &out); err != nil {
 			t.Fatalf("decode response: %v", err)
 		}
-		if out["email"] != "csc-demo-member@pitt.edu" || out["tokenHash"] != "hash-123" {
+		if out["email"] != "csc-demo-member@pitt.edu" || out["tokenHash"] != "hash-123" || out["verificationType"] != "magiclink" {
 			t.Fatalf("unexpected response %#v", out)
 		}
 	})

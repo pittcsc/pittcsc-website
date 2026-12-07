@@ -282,12 +282,12 @@ export function createAuthStore({
       return { error: "Local dev sign-in is not configured." };
     }
     try {
-      const { tokenHash } = await requestDevToken(email);
+      const { tokenHash, verificationType } = await requestDevToken(email);
       if (!tokenHash) return { error: "Local dev sign-in returned no token." };
       const sdk = await getClient();
       const { error } = await sdk.auth.verifyOtp({
         token_hash: tokenHash,
-        type: "magiclink",
+        type: verificationType || "magiclink",
       });
       return error ? { error: authErrorMessage(error, "verify") } : {};
     } catch (error) {

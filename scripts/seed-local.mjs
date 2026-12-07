@@ -3,6 +3,7 @@
 // incomplete) through local Supabase Auth and the Go API. Refuses nonlocal
 // services and never writes or prints privileged keys.
 import { spawnSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -143,6 +144,10 @@ async function mintAccessToken(email, { authURL, key }, serviceRoleKey) {
   const linkBody = await linkResponse.json();
   const tokenHash =
     linkBody.hashed_token || linkBody.properties?.hashed_token || "";
+  const verificationType =
+    linkBody.verification_type ||
+    linkBody.properties?.verification_type ||
+    "magiclink";
   check(Boolean(tokenHash), `No token hash returned for ${email}.`);
 
   const client = createClient(authURL, key, {
@@ -156,7 +161,7 @@ async function mintAccessToken(email, { authURL, key }, serviceRoleKey) {
   try {
     const verified = await client.auth.verifyOtp({
       token_hash: tokenHash,
-      type: "magiclink",
+      type: verificationType,
     });
     check(
       !verified.error && verified.data.session?.access_token,
@@ -308,9 +313,13 @@ export async function seedLocalAccounts(config = readLocalSeedConfig()) {
     if (persona.foundry && !session.roles?.includes("foundry") && staffToken) {
       const grantResp = await apiRequest(
         config.apiURL,
-        `/staff/users/${session.id}/roles/foundry`,
+        `/staff/users/${session.id}/foundry-grant`,
         staffToken,
-        { method: "PUT" },
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ requestId: randomUUID() }),
+        },
       );
       check(
         grantResp.ok,
