@@ -14,6 +14,7 @@ export default function AuthFrame({
   children,
   dashboard = false,
   websiteLink = true,
+  flat = false,
 }) {
   const { status, identity } = useAuth();
   const authenticated = status === "authenticated";
@@ -86,22 +87,26 @@ export default function AuthFrame({
           </nav>
         </header>
       )}
-      <main className="csc-auth">
-        <div className="csc-auth-cardwrap">
-          <div className="csc-auth-card">
-            {!authenticated && (
-              <Link className="csc-auth-brand" to="/">
-                PittCSC
-              </Link>
-            )}
-            {children}
-            {websiteLink && (
-              <Link className="csc-auth-website" to="/">
-                Back to Website
-              </Link>
-            )}
+      <main className={`csc-auth${flat ? " csc-auth--flat" : ""}`}>
+        {flat ? (
+          <div className="csc-auth-flatwrap">{children}</div>
+        ) : (
+          <div className="csc-auth-cardwrap">
+            <div className="csc-auth-card">
+              {!authenticated && (
+                <Link className="csc-auth-brand" to="/">
+                  PittCSC
+                </Link>
+              )}
+              {children}
+              {websiteLink && (
+                <Link className="csc-auth-website" to="/">
+                  Back to Website
+                </Link>
+              )}
+            </div>
           </div>
-        </div>
+        )}
       </main>
     </div>
   );

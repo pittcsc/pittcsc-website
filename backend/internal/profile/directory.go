@@ -43,6 +43,9 @@ type DirectoryMember struct {
 	Bio            *string    `json:"bio,omitempty"`
 	ReviewCount    int        `json:"reviewCount,omitempty"`
 	CommentCount   int        `json:"commentCount,omitempty"`
+	ResolvedCount  int        `json:"resolvedCount,omitempty"`
+	ArchiveCount   int        `json:"archiveCount,omitempty"`
+	ReviewedByMe   bool       `json:"reviewedByMe,omitempty"`
 	LastActivityAt *time.Time `json:"lastActivityAt,omitempty"`
 }
 
@@ -72,11 +75,14 @@ type DirectoryPage struct {
 }
 
 type DirectorySearch struct {
-	Name      string
-	Company   string
-	Alumni    bool
-	HasResume bool
-	Page      int
+	Name         string
+	Company      string
+	Alumni       bool
+	HasResume    bool
+	ReviewedByMe bool
+	Sort         string
+	ViewerID     string
+	Page         int
 }
 
 func ParseDirectorySearch(query, company, alumni, rawPage string) (DirectorySearch, error) {
@@ -117,19 +123,38 @@ func (s Store) Directory(ctx context.Context, search DirectorySearch) (Directory
 	result := DirectoryPage{Members: []DirectoryMember{}, Page: search.Page, PageSize: DirectoryPageSize}
 	where := activeMemberSQL + ` and ` + completeMemberSQL + ` and
 		($1 = '' or strpos(lower(concat_ws(' ', p.first_name, p.last_name)), lower($1)) > 0
-		or strpos(lower(concat_ws(' ', p.preferred_name, p.last_name)), lower($1)) > 0)
+		or strpos(lower(concat_ws(' ', p.preferred_name, p.last_name)), lower($1)) > 0
+		or ($4 and (
+			strpos(lower(array_to_string(p.majors, ' ')), lower($1)) > 0
+			or (p.details_shared and (
+				strpos(lower(coalesce(p.current_company, '')), lower($1)) > 0
+				or strpos(lower(coalesce(p.job_title, '')), lower($1)) > 0
+				or strpos(lower(coalesce(p.bio, '')), lower($1)) > 0
+			))
+		)))
 		and ($2 = '' or (p.details_shared and strpos(lower(coalesce(p.current_company, '')), lower($2)) > 0))
 		and (not $3 or exists(select 1 from csc.user_roles r
 			where r.auth_user_id = p.auth_user_id and r.role = 'alumni')
 			and p.graduation_year <= extract(year from statement_timestamp() at time zone 'America/New_York')::integer)
-		and (not $4 or (p.details_shared and p.resume_asset_id is not null))`
+		and (not $4 or (p.details_shared and p.resume_asset_id is not null))
+		and (not $5 or ($6 <> '' and exists(select 1 from csc.resume_reviews rr2
+			where rr2.candidate_user_id = p.auth_user_id and rr2.created_by = $6::uuid)))`
 	if err := s.DB.QueryRow(ctx, `select count(*) from csc.profiles p join auth.users u
-		on u.id = p.auth_user_id where `+where, search.Name, search.Company, search.Alumni, search.HasResume).Scan(&result.Total); err != nil {
+		on u.id = p.auth_user_id where `+where,
+		search.Name, search.Company, search.Alumni, search.HasResume, search.ReviewedByMe, search.ViewerID).Scan(&result.Total); err != nil {
 		return DirectoryPage{}, err
 	}
 	orderBy := `lower(` + DisplayNameSQL + `), p.auth_user_id`
 	if search.HasResume {
-		orderBy = `stats.last_activity_at desc nulls last, lower(` + DisplayNameSQL + `), p.auth_user_id`
+		if search.Sort == "recent" {
+			orderBy = `stats.last_activity_at desc nulls last, lower(` + DisplayNameSQL + `), p.auth_user_id`
+		} else {
+			orderBy = `case
+				when coalesce(stats.review_count, 0) = 0 and coalesce(arch.archive_count, 0) = 0 then 0
+				when coalesce(stats.review_count, 0) = 0 and coalesce(arch.archive_count, 0) > 0 then 1
+				else 2
+			end asc, stats.last_activity_at desc nulls last, lower(` + DisplayNameSQL + `), p.auth_user_id`
+		}
 	}
 	rows, err := s.DB.Query(ctx, `select p.auth_user_id::text, `+DisplayNameSQL+`,
 		p.graduation_year, p.majors, p.details_shared and p.avatar_asset_id is not null,
@@ -141,18 +166,30 @@ func (s Store) Directory(ctx context.Context, search DirectorySearch) (Directory
 		case when $4 and p.details_shared then p.bio end,
 		coalesce(stats.review_count, 0),
 		coalesce(stats.comment_count, 0),
+		coalesce(stats.resolved_count, 0),
+		coalesce(arch.archive_count, 0),
+		($4 and $6 <> '' and exists(select 1 from csc.resume_reviews rr2 where rr2.candidate_user_id = p.auth_user_id and rr2.created_by = $6::uuid)),
 		stats.last_activity_at
 		from csc.profiles p join auth.users u on u.id = p.auth_user_id
 		left join lateral (
 			select
 				count(*)::integer as review_count,
 				coalesce(sum(case when jsonb_typeof(rr.annotations_json->'comments') = 'array' then jsonb_array_length(rr.annotations_json->'comments') else 0 end), 0)::integer as comment_count,
+				coalesce(sum(case when jsonb_typeof(rr.annotations_json->'comments') = 'array' then (
+					select count(*)::integer from jsonb_array_elements(rr.annotations_json->'comments') elem
+					where (elem->>'resolved') = 'true'
+				) else 0 end), 0)::integer as resolved_count,
 				coalesce(max(rr.updated_at), (select pa.created_at from csc.profile_assets pa where pa.id = p.resume_asset_id)) as last_activity_at
 			from csc.resume_reviews rr
 			where $4 and rr.candidate_user_id = p.auth_user_id and rr.resume_asset_id = p.resume_asset_id
 		) stats on $4
+		left join lateral (
+			select count(distinct a.resume_sha256)::integer as archive_count
+			from csc.resume_review_archives a
+			where $4 and a.candidate_user_id = p.auth_user_id
+		) arch on $4
 		where `+where+` order by `+orderBy+`
-		limit $5 offset $6`, search.Name, search.Company, search.Alumni, search.HasResume, DirectoryPageSize, (search.Page-1)*DirectoryPageSize)
+		limit $7 offset $8`, search.Name, search.Company, search.Alumni, search.HasResume, search.ReviewedByMe, search.ViewerID, DirectoryPageSize, (search.Page-1)*DirectoryPageSize)
 	if err != nil {
 		return DirectoryPage{}, err
 	}
@@ -162,7 +199,8 @@ func (s Store) Directory(ctx context.Context, search DirectorySearch) (Directory
 		if err := rows.Scan(&member.ID, &member.Name, &member.GraduationYear,
 			&member.Majors, &member.HasAvatar, &member.HasResume, &member.IsAlumni,
 			&member.CurrentCompany, &member.JobTitle, &member.Bio,
-			&member.ReviewCount, &member.CommentCount, &member.LastActivityAt); err != nil {
+			&member.ReviewCount, &member.CommentCount, &member.ResolvedCount,
+			&member.ArchiveCount, &member.ReviewedByMe, &member.LastActivityAt); err != nil {
 			return DirectoryPage{}, err
 		}
 		result.Members = append(result.Members, member)

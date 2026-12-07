@@ -15,6 +15,7 @@ import MemberDirectory from "../components/member/MemberDirectory";
 import MemberProfile from "../components/member/MemberProfile";
 import Foundry from "../components/member/Foundry";
 import ResumeReviewModal from "../components/resume-review/ResumeReviewModal";
+import ResumeReviewsBoard from "../components/resume-review/ResumeReviewsBoard";
 
 export default function Dashboard({ location }) {
   const auth = useAuth();
@@ -81,10 +82,18 @@ export default function Dashboard({ location }) {
     location.pathname,
   )?.[1];
 
+  const isResumeReviews = /^\/dashboard\/resume-reviews\/?$/.test(
+    location.pathname,
+  );
+
   // My Account offers the website link; status screens keep it so users are
   // never stuck. The account editor controls when logout is available.
   return (
-    <AuthFrame dashboard websiteLink={!authenticated || account}>
+    <AuthFrame
+      dashboard
+      websiteLink={!authenticated || account}
+      flat={authenticated && isResumeReviews}
+    >
       {authenticated && !auth.identity.complete && !account && !sharedReviewToken ? (
         <p role="status">Taking you to profile setup…</p>
       ) : authenticated ? (
@@ -112,11 +121,10 @@ export default function Dashboard({ location }) {
             />
           ) : /^\/dashboard\/members\/?$/.test(location.pathname) ? (
             <MemberDirectory key={auth.identity.id} identity={auth.identity} />
-          ) : /^\/dashboard\/resume-reviews\/?$/.test(location.pathname) ? (
-            <MemberDirectory
-              key={`${auth.identity.id}:resumes`}
+          ) : isResumeReviews ? (
+            <ResumeReviewsBoard
+              key={auth.identity.id}
               identity={auth.identity}
-              resumeMode
             />
           ) : sharedReviewToken ? (
             <ResumeReviewModal

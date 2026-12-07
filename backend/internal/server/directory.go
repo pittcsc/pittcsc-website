@@ -47,12 +47,21 @@ func registerDirectoryRoutes(mux *http.ServeMux, authentication authenticator, p
 			next(w, r, slices.Contains(record.Roles, "staff"))
 		})
 	}
-	mux.HandleFunc("GET /members", member(func(w http.ResponseWriter, r *http.Request, _ bool) {
+	mux.HandleFunc("GET /members", withCompleteProfile(authentication, profiles, 5*time.Second, func(w http.ResponseWriter, r *http.Request, identity auth.Identity, _ profile.Record) {
+		if store == nil {
+			writeDirectoryError(w, auth.ErrUnavailable)
+			return
+		}
 		params := r.URL.Query()
 		search, err := profile.ParseDirectorySearchFilters(params.Get("q"), params.Get("company"), params.Get("alumni"), params.Get("hasResume"), params.Get("page"))
 		if err != nil {
 			writeDirectoryError(w, err)
 			return
+		}
+		search.ViewerID = identity.ID
+		search.ReviewedByMe = params.Get("reviewedByMe") == "1"
+		if params.Get("sort") == "recent" {
+			search.Sort = "recent"
 		}
 		result, err := store.Directory(r.Context(), search)
 		if err != nil {
