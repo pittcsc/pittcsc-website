@@ -5,6 +5,19 @@ import (
 	"testing"
 )
 
+func TestNormalizeSummary(t *testing.T) {
+	for _, want := range []string{"Used a sliding window.", strings.Repeat("🌱", 500)} {
+		if got, err := NormalizeSummary("\u0085 " + want + "\n"); err != nil || got != want {
+			t.Fatalf("summary was not accepted and trimmed: %v", err)
+		}
+	}
+	for _, raw := range []string{"", " \t\u0085\u00a0", "text\x00", "text\xff", strings.Repeat("🌱", 501)} {
+		if _, err := NormalizeSummary(raw); err != ErrInvalidSummary {
+			t.Fatalf("invalid summary accepted: %v", err)
+		}
+	}
+}
+
 func TestNormalizeURL(t *testing.T) {
 	cases := []struct {
 		category, raw, want string

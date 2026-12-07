@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"mime"
 	"net/http"
@@ -33,7 +34,7 @@ var pointClaimID = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F
 func writePointError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, points.ErrInvalidSummary):
-		writeJSONError(w, 400, "Write a summary of 100–250 characters.")
+		writeJSONError(w, 400, fmt.Sprintf("Write a short summary of up to %d characters.", points.MaxSummaryLength))
 	case errors.Is(err, points.ErrHistoryUnavailable):
 		writeJSONError(w, 404, "This member’s submission history is unavailable.")
 	case errors.Is(err, points.ErrInvalid):

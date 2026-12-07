@@ -1,3 +1,18 @@
+export const MAX_POINT_SUMMARY_LENGTH = 500;
+
+export function validatePointSummary(raw) {
+  const trimmed = raw.replace(/^\p{White_Space}+|\p{White_Space}+$/gu, "");
+  const length = [...trimmed].length;
+  return {
+    trimmed,
+    length,
+    valid:
+      length > 0 &&
+      length <= MAX_POINT_SUMMARY_LENGTH &&
+      !trimmed.includes("\0"),
+  };
+}
+
 export function isSecurePointURL(raw) {
   const value = raw.trim();
   if (

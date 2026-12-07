@@ -1,7 +1,31 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { isSecurePointURL } from "../../src/lib/points/validation.mjs";
+import {
+  isSecurePointURL,
+  validatePointSummary,
+} from "../../src/lib/points/validation.mjs";
+
+test("point summaries must be nonblank but may be short", () => {
+  assert.deepEqual(validatePointSummary(" \tOne useful takeaway.\u0085"), {
+    trimmed: "One useful takeaway.",
+    length: 20,
+    valid: true,
+  });
+  for (const value of ["", " \t\n\u0085\u00a0", "text\0"]) {
+    assert.equal(validatePointSummary(value).valid, false);
+  }
+});
+
+test("point summary limit counts Unicode code points after trimming", () => {
+  const note = "🌱".repeat(500);
+  assert.deepEqual(validatePointSummary(` ${note}\n`), {
+    trimmed: note,
+    length: 500,
+    valid: true,
+  });
+  assert.equal(validatePointSummary(`${note}🌱`).valid, false);
+});
 
 test("point links require a plain HTTPS URL", () => {
   for (const value of [

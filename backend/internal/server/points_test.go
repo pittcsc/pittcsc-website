@@ -80,7 +80,8 @@ func pointRequest(roles []string, store *pointsStub, method, path, body, token s
 
 func TestPointClaimsRequireIdentityAndAcceptOnlyAllowedFields(t *testing.T) {
 	s := &pointsStub{}
-	valid := `{"category":"paper","url":"https://example.org/paper","affirmed":true,"summary":"` + strings.Repeat("é", 100) + `"}`
+	const summary = "Caching helped most on repeated queries."
+	const valid = `{"category":"paper","url":"https://example.org/paper","affirmed":true,"summary":"` + summary + `"}`
 	if w := pointRequest(nil, s, "POST", "/points/claims", valid, ""); w.Code != 401 || s.writes != 0 {
 		t.Fatal("anonymous claim accepted")
 	}
@@ -89,8 +90,8 @@ func TestPointClaimsRequireIdentityAndAcceptOnlyAllowedFields(t *testing.T) {
 		`{"category":"paper","url":"https://example.org/paper","affirmed":true,"points":1000}`,
 		`null`, `{} {}`,
 		`{"category":"paper","url":"https://example.org/paper","affirmed":true}`,
-		strings.Replace(valid, strings.Repeat("é", 100), "too short", 1),
-		strings.Replace(valid, strings.Repeat("é", 100), strings.Repeat("é", 251), 1),
+		strings.Replace(valid, summary, ` \t\u00a0`, 1),
+		strings.Replace(valid, summary, strings.Repeat("🌱", 501), 1),
 	} {
 		if w := pointRequest(nil, s, "POST", "/points/claims", body, "valid"); w.Code != 400 || s.writes != 0 {
 			t.Fatalf("invalid payload accepted: %d", w.Code)

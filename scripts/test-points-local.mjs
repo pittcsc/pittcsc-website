@@ -59,8 +59,7 @@ async function main() {
   const key = frontend.GATSBY_SUPABASE_PUBLISHABLE_KEY;
   check(key, "Public Auth key missing");
   const suffix = randomUUID();
-  const summary =
-    "I read this paper and reviewed how its evaluation compares two approaches on the same dataset. The results explain when each approach works well.";
+  const summary = "Caching helped most on repeated queries.";
   const mailURL = "http://127.0.0.1:54324";
   async function fixture(name) {
     const email = `csc-points-test-${name}-${suffix}@pitt.edu`;
@@ -198,11 +197,24 @@ async function main() {
       "Unconfirmed activity earned points",
     );
     const link = `https://example.org/csc-points-test/${suffix}`;
+    for (const invalidSummary of [" \t\u00a0", "🌱".repeat(501)]) {
+      check(
+        (
+          await api(member, "/points/claims", "POST", {
+            category: "paper",
+            url: link,
+            affirmed: true,
+            summary: invalidSummary,
+          })
+        ).status === 400,
+        "Blank or over-limit summary was accepted",
+      );
+    }
     const submitted = await api(member, "/points/claims", "POST", {
       category: "paper",
       url: `${link}?utm_source=first`,
       affirmed: true,
-      summary,
+      summary: `  ${summary}\n`,
     });
     check(submitted.status === 201, "Member award failed");
     const claim = await submitted.json();
@@ -223,16 +235,20 @@ async function main() {
       ).status === 409,
       "Normalized duplicate earned points",
     );
+    const maxSummary = "🌱".repeat(500);
+    const collaborator = await api(staff, "/points/claims", "POST", {
+      category: "paper",
+      url: link,
+      affirmed: true,
+      summary: maxSummary,
+    });
     check(
-      (
-        await api(staff, "/points/claims", "POST", {
-          category: "paper",
-          url: link,
-          affirmed: true,
-          summary,
-        })
-      ).status === 201,
-      "Collaborator could not claim same link",
+      collaborator.status === 201,
+      "Collaborator could not claim the same link with a 500-character summary",
+    );
+    check(
+      (await collaborator.json()).summary === maxSummary,
+      "500-character summary did not round trip",
     );
     stage = "owner and leaderboard reads";
     const own = await (await api(member, "/points/me")).json();

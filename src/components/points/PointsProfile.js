@@ -2,9 +2,19 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "gatsby";
 import { getAuthClient } from "../../lib/auth/client";
 import { createAccountClient } from "../../lib/account/client.mjs";
-import { isSecurePointURL } from "../../lib/points/validation.mjs";
+import {
+  isSecurePointURL,
+  MAX_POINT_SUMMARY_LENGTH,
+  validatePointSummary,
+} from "../../lib/points/validation.mjs";
 import SubmissionList from "./SubmissionList";
 import "../../styles/points.scss";
+
+const summaryPrompts = new Map([
+  ["leetcode", "What approach did you use?"],
+  ["paper", "What was one takeaway?"],
+  ["project", "What did you change, and why?"],
+]);
 
 // The close delay lets the pointer cross the gap between the icon and panel.
 function PointsHelp({ children }) {
@@ -194,15 +204,13 @@ export default function PointsProfile({
     ]
       .filter(Boolean)
       .join(" ") || undefined;
-  const trimmedSummary = summary.replace(
-    /^\p{White_Space}+|\p{White_Space}+$/gu,
-    "",
-  );
-  const summaryLength = [...trimmedSummary].length;
-  const validSummary =
-    summaryLength >= 100 &&
-    summaryLength <= 250 &&
-    !trimmedSummary.includes("\0");
+  const {
+    trimmed: trimmedSummary,
+    length: summaryLength,
+    valid: validSummary,
+  } = validatePointSummary(summary);
+  const showSummaryCount = summaryLength >= MAX_POINT_SUMMARY_LENGTH - 50;
+  const summaryTooLong = summaryLength > MAX_POINT_SUMMARY_LENGTH;
 
   return (
     <section
@@ -344,31 +352,37 @@ export default function PointsProfile({
                   </div>
                 </div>
                 <div className="csc-points-summary">
-                  <label htmlFor="point-summary">Submission summary</label>
+                  <label htmlFor="point-summary">
+                    {summaryPrompts.get(category) || "What did you do or learn?"}
+                  </label>
                   <textarea
                     id="point-summary"
                     rows={5}
                     value={summary}
                     onChange={(event) => setSummary(event.target.value)}
-                    aria-describedby="point-summary-help point-summary-count"
-                    aria-invalid={summaryLength > 250}
+                    aria-describedby={
+                      showSummaryCount
+                        ? "point-summary-help point-summary-count"
+                        : "point-summary-help"
+                    }
+                    aria-invalid={summaryTooLong}
                     required
                   />
                   <div className="csc-points-summary-details">
-                    <p id="point-summary-help">
-                      Describe what you’re submitting in 1–2 sentences (100–250
-                      characters).
+                    <p style={{fontStyle: "italic" }} id="point-summary-help">
+                      Other signed-in members can see this on your profile if leaderboard sharing is on.
                     </p>
-                    <p
-                      id="point-summary-count"
-                      className={
-                        summaryLength > 250
-                          ? "csc-points-field-error"
-                          : undefined
-                      }
-                    >
-                      {summaryLength}/250 characters
-                    </p>
+                    {showSummaryCount && (
+                      <p
+                        id="point-summary-count"
+                        className={
+                          summaryTooLong ? "csc-points-field-error" : undefined
+                        }
+                      >
+                        {summaryLength}/{MAX_POINT_SUMMARY_LENGTH} characters
+                        {summaryTooLong && " — over the limit"}
+                      </p>
+                    )}
                   </div>
                 </div>
                 {hasURL && (
