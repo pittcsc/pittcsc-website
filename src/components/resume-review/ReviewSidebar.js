@@ -44,6 +44,13 @@ export default function ReviewSidebar({
   xrayMode,
   onToggleXrayMode,
   xrayAnalysis,
+  xrayView,
+  xrayFocus,
+  onFocusXrayLines,
+  onPreviewXrayLines,
+  onDismissSuggestion,
+  onRestoreDismissed,
+  onCollapse,
   revisions,
   onRestoreRevision,
   restoringRevisionId,
@@ -112,7 +119,7 @@ export default function ReviewSidebar({
             label: "Comments",
             count: reviewState?.comments?.length || 0,
           },
-          { id: "xray", label: "ATS X-Ray" },
+          { id: "xray", label: "Resume Analysis" },
           {
             id: "history",
             label: "History",
@@ -143,6 +150,18 @@ export default function ReviewSidebar({
             aria-label={sidebarSide === "right" ? "Move panel to left" : "Move panel to right"}
           >
             <FontAwesomeIcon icon={sidebarSide === "right" ? faArrowLeft : faArrowRight} />
+          </button>
+        )}
+        {onCollapse && (
+          <button
+            type="button"
+            className="csc-rr-btn is-icon"
+            style={{ width: 26, height: 26, flexShrink: 0, marginLeft: "0.2rem" }}
+            onClick={onCollapse}
+            title="Hide panel"
+            aria-label="Hide panel"
+          >
+            <FontAwesomeIcon icon={faXmark} />
           </button>
         )}
       </div>
@@ -525,6 +544,12 @@ export default function ReviewSidebar({
             xrayMode={xrayMode}
             onToggleXrayMode={onToggleXrayMode}
             analysis={xrayAnalysis}
+            view={xrayView}
+            focus={xrayFocus}
+            onFocusLines={onFocusXrayLines}
+            onPreviewLines={onPreviewXrayLines}
+            onDismiss={onDismissSuggestion}
+            onRestoreDismissed={onRestoreDismissed}
           />
         )}
 

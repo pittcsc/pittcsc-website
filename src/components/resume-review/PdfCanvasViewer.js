@@ -6,6 +6,7 @@ import {
   toNormalizedPoint,
 } from "../../lib/resume-review/canvas-markup.mjs";
 import { rangeToNormalizedAnchor } from "../../lib/resume-review/anchoring.mjs";
+import { LINE_STATUS_LABELS } from "../../lib/resume-review/ats-xray.mjs";
 
 let pdfLoaderPromise = null;
 
@@ -115,6 +116,8 @@ const PdfPage = React.memo(function PdfPage({
   strokes,
   xrayMode,
   xrayLines,
+  xrayFocus,
+  xrayPreview,
   activeCommentId,
   onSelectComment,
   onTextSelected,
@@ -128,6 +131,33 @@ const PdfPage = React.memo(function PdfPage({
   const svgRef = useRef(null);
   const [pageSize, setPageSize] = useState({ width: 612, height: 792 });
   const [draftStroke, setDraftStroke] = useState(null);
+  const [hoveredXrayIdx, setHoveredXrayIdx] = useState(-1);
+
+  // Hit-test in the wrapper instead of on the boxes: boxes that take pointer
+  // events would block text selection and drawing on the layers below.
+  const handleXrayMouseMove = (event) => {
+    if (event.buttons !== 0) {
+      setHoveredXrayIdx(-1);
+      return;
+    }
+    const bounds = event.currentTarget.getBoundingClientRect();
+    const px = (event.clientX - bounds.left) / bounds.width;
+    const py = (event.clientY - bounds.top) / bounds.height;
+    const padY = 2 / bounds.height;
+    const idx = (xrayLines || []).findIndex((line) => {
+      const r = line.rect;
+      return (
+        r &&
+        px >= r.x &&
+        px <= r.x + r.w &&
+        py >= r.y - padY &&
+        py <= r.y + r.h + padY
+      );
+    });
+    setHoveredXrayIdx(idx);
+  };
+  const hoveredXrayLine =
+    xrayMode && hoveredXrayIdx >= 0 ? xrayLines?.[hoveredXrayIdx] : null;
 
   useEffect(() => {
     let cancelled = false;
@@ -334,6 +364,8 @@ const PdfPage = React.memo(function PdfPage({
         height: `${pageSize.height * scale}px`,
       }}
       data-page-number={pageNumber}
+      onMouseMove={xrayMode ? handleXrayMouseMove : undefined}
+      onMouseLeave={xrayMode ? () => setHoveredXrayIdx(-1) : undefined}
     >
       <canvas ref={canvasRef} />
 
@@ -414,11 +446,20 @@ const PdfPage = React.memo(function PdfPage({
           );
         })}
 
-        {xrayMode &&
-          (xrayLines || []).map((line, idx) => (
+        {(xrayLines || []).map((line, idx) => {
+          const lineKey = `${pageNumber}:${line.index}`;
+          const previewed = Boolean(xrayPreview?.keys.includes(lineKey));
+          const focused =
+            previewed || Boolean(xrayFocus?.keys.includes(lineKey));
+          if (!xrayMode && !focused) return null;
+          return (
             <div
               key={`xray-${pageNumber}-${idx}`}
-              className={`csc-rr-xray-box ${line.hasColumnGap ? "is-column-gap" : ""}`}
+              className={`csc-rr-xray-box is-${line.status || "clean"} ${
+                xrayMode ? "" : "is-locate"
+              } ${hoveredXrayIdx === idx ? "is-hovered" : ""} ${
+                focused ? "is-focused" : ""
+              } ${previewed ? "is-preview" : ""}`}
               style={{
                 left: `${(line.rect?.x ?? 0) * 100}%`,
                 top: `${(line.rect?.y ?? 0) * 100}%`,
@@ -426,9 +467,51 @@ const PdfPage = React.memo(function PdfPage({
                 height: `${(line.rect?.h ?? 0) * 100}%`,
               }}
             >
-              <span className="csc-rr-xray-order">{idx + 1}</span>
+              {xrayMode && (
+                <span className="csc-rr-xray-order">{idx + 1}</span>
+              )}
             </div>
-          ))}
+          );
+        })}
+
+        {hoveredXrayLine?.rect && (
+          <div
+            className={`csc-rr-xray-tip is-${hoveredXrayLine.status || "clean"}`}
+            role="tooltip"
+            style={{
+              // The card is at most 80% of the page wide and the page clips
+              // overflow, so its left edge must stay in the first 18%.
+              left: `${Math.min(hoveredXrayLine.rect.x, 0.18) * 100}%`,
+              ...(hoveredXrayLine.rect.y > 0.7
+                ? { bottom: `calc(${(1 - hoveredXrayLine.rect.y) * 100}% + 6px)` }
+                : {
+                    top: `calc(${(hoveredXrayLine.rect.y + hoveredXrayLine.rect.h) * 100}% + 6px)`,
+                  }),
+            }}
+          >
+            <div className="csc-rr-xray-tip-head">
+              <span>Line {hoveredXrayIdx + 1}</span>
+              <span className="csc-rr-xray-tip-status">
+                {LINE_STATUS_LABELS[hoveredXrayLine.status] ||
+                  LINE_STATUS_LABELS.clean}
+              </span>
+            </div>
+            {hoveredXrayLine.issues?.length ? (
+              <ul className="csc-rr-xray-tip-list">
+                {hoveredXrayLine.issues.map((issue) => (
+                  <li key={issue.code}>
+                    <strong>{issue.message}</strong> {issue.fix}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="csc-rr-xray-tip-note">
+                {hoveredXrayLine.note ||
+                  "No suggestions for this line."}
+              </p>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -437,6 +520,7 @@ const PdfPage = React.memo(function PdfPage({
 export default function PdfCanvasViewer({
   pdfBytes,
   zoomMode,
+  onZoomModeChange,
   tool,
   color,
   strokeWidth,
@@ -446,6 +530,8 @@ export default function PdfCanvasViewer({
   strokes,
   xrayMode,
   xrayPages,
+  xrayFocus,
+  xrayPreview,
   activeCommentId,
   onSelectComment,
   onTextSelected,
@@ -546,6 +632,47 @@ export default function PdfCanvasViewer({
     onEffectiveScaleChange?.(effectiveScale);
   }, [effectiveScale, onEffectiveScaleChange]);
 
+  const effectiveScaleRef = useRef(effectiveScale);
+  effectiveScaleRef.current = effectiveScale;
+
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el || !onZoomModeChange) return undefined;
+    function handleWheel(event) {
+      if (!event.ctrlKey && !event.metaKey) return;
+      event.preventDefault();
+      const delta = -event.deltaY * 0.005;
+      const next = Math.max(0.5, Math.min(2, effectiveScaleRef.current + delta));
+      onZoomModeChange(String(Number(next.toFixed(2))));
+    }
+    el.addEventListener("wheel", handleWheel, { passive: false });
+    return () => el.removeEventListener("wheel", handleWheel);
+  }, [onZoomModeChange]);
+
+  const stepZoom = React.useCallback(
+    (delta) => {
+      if (!onZoomModeChange) return;
+      const next = Math.max(0.5, Math.min(2, effectiveScaleRef.current + delta));
+      onZoomModeChange(String(Number(next.toFixed(2))));
+    },
+    [onZoomModeChange],
+  );
+
+  useEffect(() => {
+    if (!xrayFocus?.keys.length) return;
+    stageRef.current
+      ?.querySelector(".csc-rr-xray-box.is-focused")
+      ?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [xrayFocus]);
+
+  // Hovering a suggestion locates it: no movement if it is already on screen.
+  useEffect(() => {
+    if (!xrayPreview?.keys.length) return;
+    stageRef.current
+      ?.querySelector(".csc-rr-xray-box.is-preview")
+      ?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [xrayPreview]);
+
   const handlePageMeasured = React.useCallback((pageNumber, size) => {
     if (pageNumber === 1 && size?.width) {
       setBaseSize({
@@ -580,7 +707,14 @@ export default function PdfCanvasViewer({
             comments={comments}
             strokes={strokes}
             xrayMode={xrayMode}
-            xrayLines={xrayPages?.[pageNumber]?.lines || []}
+            xrayLines={
+              (Array.isArray(xrayPages)
+                ? xrayPages.find((p) => p?.pageNumber === pageNumber)
+                : xrayPages?.[pageNumber]
+              )?.lines || []
+            }
+            xrayFocus={xrayFocus}
+            xrayPreview={xrayPreview}
             activeCommentId={activeCommentId}
             onSelectComment={onSelectComment}
             onTextSelected={onTextSelected}
@@ -592,6 +726,57 @@ export default function PdfCanvasViewer({
         ))
       )}
       {children}
+      {pdfDoc && onZoomModeChange && (
+        <div className="csc-rr-zoom-bar" role="group" aria-label="PDF zoom controls">
+          <button
+            type="button"
+            className="csc-rr-zoom-btn"
+            onClick={() => stepZoom(-0.1)}
+            aria-label="Zoom out"
+            title="Zoom out"
+          >
+            −
+          </button>
+          <input
+            type="range"
+            className="csc-rr-zoom-slider"
+            min={0.5}
+            max={2}
+            step={0.05}
+            value={effectiveScale}
+            onChange={(e) => onZoomModeChange(e.target.value)}
+            aria-label="Zoom slider"
+          />
+          <button
+            type="button"
+            className="csc-rr-zoom-btn"
+            onClick={() => stepZoom(0.1)}
+            aria-label="Zoom in"
+            title="Zoom in"
+          >
+            +
+          </button>
+          <span className="csc-rr-zoom-pct">
+            {Math.round(effectiveScale * 100)}%
+          </span>
+          <button
+            type="button"
+            className={`csc-rr-zoom-fit ${zoomMode === "fit-page" ? "is-active" : ""}`}
+            onClick={() => onZoomModeChange("fit-page")}
+            title="Fit page"
+          >
+            Fit
+          </button>
+          <button
+            type="button"
+            className={`csc-rr-zoom-fit ${zoomMode === "fit-width" ? "is-active" : ""}`}
+            onClick={() => onZoomModeChange("fit-width")}
+            title="Fit width"
+          >
+            Width
+          </button>
+        </div>
+      )}
     </div>
   );
 }

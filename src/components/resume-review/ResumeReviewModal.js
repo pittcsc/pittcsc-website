@@ -38,7 +38,10 @@ import {
   undoStroke,
   updateComment,
 } from "../../lib/resume-review/review-state.mjs";
-import { analyzeAtsDocument } from "../../lib/resume-review/ats-xray.mjs";
+import {
+  analyzeAtsDocument,
+  applyDismissals,
+} from "../../lib/resume-review/ats-xray.mjs";
 import MarkupToolbar from "./MarkupToolbar";
 import PdfCanvasViewer from "./PdfCanvasViewer";
 import ReviewSidebar from "./ReviewSidebar";
@@ -172,13 +175,16 @@ function ResumeReviewDialog({
   const [color, setColor] = useState("#ef4444");
   const [strokeWidth, setStrokeWidth] = useState(3);
   const [zoomMode, setZoomMode] = useState("fit-page");
-  const [effectiveScale, setEffectiveScale] = useState(1);
 
   const [activeTab, setActiveTab] = useState("comments");
   const [activeCommentId, setActiveCommentId] = useState(null);
   const [sidebarSide, setSidebarSide] = useState("right");
   const [sidebarWidth, setSidebarWidth] = useState(370);
   const [xrayMode, setXrayMode] = useState(false);
+  const [xrayFocus, setXrayFocus] = useState(null);
+  const [dismissedSuggestions, setDismissedSuggestions] = useState([]);
+  const [xrayPreview, setXrayPreview] = useState(null);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [extractedPages, setExtractedPages] = useState({});
 
   const [pendingAnchor, setPendingAnchor] = useState(null);
@@ -541,6 +547,29 @@ function ResumeReviewDialog({
     if (!pages.length) return null;
     return analyzeAtsDocument(pages);
   }, [extractedPages]);
+
+  const xrayView = useMemo(
+    () => applyDismissals(xrayAnalysis, dismissedSuggestions),
+    [xrayAnalysis, dismissedSuggestions],
+  );
+
+  // Suggestion ids are positions in the parsed text, so they are only valid
+  // for the PDF they came from.
+  const xrayRawText = xrayAnalysis?.rawText;
+  useEffect(() => {
+    setDismissedSuggestions([]);
+    setXrayFocus(null);
+  }, [xrayRawText]);
+
+  const handleDismissSuggestion = useCallback((id) => {
+    setDismissedSuggestions((prev) => [...prev, id]);
+    setXrayFocus(null);
+    setXrayPreview(null);
+  }, []);
+  const handleRestoreDismissed = useCallback(
+    () => setDismissedSuggestions([]),
+    [],
+  );
 
   const handleTextSelected = useCallback((anchor) => {
     setPendingAnchor(anchor);
@@ -1031,7 +1060,7 @@ function ResumeReviewDialog({
                     onClick={() => void handleForkReview()}
                     title="Create your own copy of this review with all existing comments and annotations"
                   >
-                    Continue from this review
+                    Build on this review
                   </button>
                 )}
                 {canDeleteReview && (
@@ -1088,6 +1117,46 @@ function ResumeReviewDialog({
             )}
           </div>
 
+          {effectiveCanEdit && (
+            <MarkupToolbar
+              tool={effectiveCanEdit ? tool : "select"}
+              onToolChange={setTool}
+              color={color}
+              onColorChange={(next) => {
+                setColor(next);
+                // Picking a color means the reviewer wants to draw.
+                if (tool === "select") setTool("pen");
+              }}
+              strokeWidth={strokeWidth}
+              onStrokeWidthChange={setStrokeWidth}
+              canEdit={effectiveCanEdit}
+              canUndo={strokeHistory.past.length > 0}
+              canRedo={strokeHistory.future.length > 0}
+              onUndo={() =>
+                setStrokeHistory((hist) => {
+                  const next = undoStroke(hist);
+                  applyReviewUpdate(
+                    (prev) => ({ ...prev, strokes: next.present }),
+                    "Undo markup",
+                  );
+                  return next;
+                })
+              }
+              onRedo={() =>
+                setStrokeHistory((hist) => {
+                  const next = redoStroke(hist);
+                  applyReviewUpdate(
+                    (prev) => ({ ...prev, strokes: next.present }),
+                    "Redo markup",
+                  );
+                  return next;
+                })
+              }
+              onClearStrokes={handleClearStrokes}
+              hasStrokes={reviewState.strokes.length > 0}
+            />
+          )}
+
           <div className="csc-rr-header-actions">
             <ShareAndExportBar
               pdfBytes={pdfBytes}
@@ -1099,6 +1168,15 @@ function ResumeReviewDialog({
               onUpdateShare={handleUpdateShare}
               initialOpenShare={initialOpenShare}
             />
+            {sidebarCollapsed && (
+              <button
+                type="button"
+                className="csc-rr-btn"
+                onClick={() => setSidebarCollapsed(false)}
+              >
+                Show panel
+              </button>
+            )}
             <button
               type="button"
               className="csc-rr-btn"
@@ -1123,45 +1201,10 @@ function ResumeReviewDialog({
           </div>
         </header>
 
-        <MarkupToolbar
-          tool={effectiveCanEdit ? tool : "select"}
-          onToolChange={setTool}
-          color={color}
-          onColorChange={setColor}
-          strokeWidth={strokeWidth}
-          onStrokeWidthChange={setStrokeWidth}
-          zoomMode={zoomMode}
-          onZoomModeChange={setZoomMode}
-          effectiveScale={effectiveScale}
-          canEdit={effectiveCanEdit}
-          canUndo={strokeHistory.past.length > 0}
-          canRedo={strokeHistory.future.length > 0}
-          onUndo={() =>
-            setStrokeHistory((hist) => {
-              const next = undoStroke(hist);
-              applyReviewUpdate(
-                (prev) => ({ ...prev, strokes: next.present }),
-                "Undo markup",
-              );
-              return next;
-            })
-          }
-          onRedo={() =>
-            setStrokeHistory((hist) => {
-              const next = redoStroke(hist);
-              applyReviewUpdate(
-                (prev) => ({ ...prev, strokes: next.present }),
-                "Redo markup",
-              );
-              return next;
-            })
-          }
-          onClearStrokes={handleClearStrokes}
-          hasStrokes={reviewState.strokes.length > 0}
-        />
-
         <div
-          className={`csc-rr-body ${sidebarSide === "left" ? "is-sidebar-left" : ""}`}
+          className={`csc-rr-body ${sidebarSide === "left" ? "is-sidebar-left" : ""} ${
+            sidebarCollapsed ? "is-sidebar-collapsed" : ""
+          }`}
           style={{ "--rr-sidebar-width": `${sidebarWidth}px` }}
         >
           {loading ? (
@@ -1180,6 +1223,7 @@ function ResumeReviewDialog({
             <PdfCanvasViewer
               pdfBytes={displayedPdfBytes}
               zoomMode={zoomMode}
+              onZoomModeChange={setZoomMode}
               tool={effectiveCanEdit ? tool : "select"}
               color={color}
               strokeWidth={strokeWidth}
@@ -1188,7 +1232,9 @@ function ResumeReviewDialog({
               comments={displayedReviewState.comments}
               strokes={displayedReviewState.strokes}
               xrayMode={xrayMode}
-              xrayPages={xrayAnalysis?.pages}
+              xrayPages={xrayView?.pages}
+              xrayFocus={xrayFocus}
+              xrayPreview={xrayPreview}
               activeCommentId={activeCommentId}
               onSelectComment={(id) => {
                 setActiveCommentId(id);
@@ -1197,7 +1243,6 @@ function ResumeReviewDialog({
               onTextSelected={handleTextSelected}
               onCommitStroke={handleCommitStroke}
               onDeleteStroke={handleDeleteStroke}
-              onEffectiveScaleChange={setEffectiveScale}
               onPageItemsExtracted={handlePageItemsExtracted}
             >
               {viewingArchivePdf && (
@@ -1422,6 +1467,13 @@ function ResumeReviewDialog({
             xrayMode={xrayMode}
             onToggleXrayMode={setXrayMode}
             xrayAnalysis={xrayAnalysis}
+            xrayView={xrayView}
+            xrayFocus={xrayFocus}
+            onFocusXrayLines={setXrayFocus}
+            onPreviewXrayLines={setXrayPreview}
+            onDismissSuggestion={handleDismissSuggestion}
+            onRestoreDismissed={handleRestoreDismissed}
+            onCollapse={() => setSidebarCollapsed(true)}
             revisions={reviewMeta?.revisions || []}
             onRestoreRevision={handleRestoreRevision}
             restoringRevisionId={restoringRevisionId}

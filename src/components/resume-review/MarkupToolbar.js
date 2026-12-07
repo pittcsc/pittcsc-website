@@ -4,8 +4,6 @@ import {
   faArrowPointer,
   faArrowRight,
   faHighlighter,
-  faMagnifyingGlassMinus,
-  faMagnifyingGlassPlus,
   faPen,
   faRotateLeft,
   faRotateRight,
@@ -33,18 +31,6 @@ export const MARKUP_COLORS = [
   { value: "#171717", label: "Ink" },
 ];
 
-export const ZOOM_OPTIONS = [
-  { value: "fit-page", label: "Fit Page" },
-  { value: "fit-width", label: "Fit Width" },
-  { value: "0.5", label: "50%" },
-  { value: "0.75", label: "75%" },
-  { value: "1", label: "100%" },
-  { value: "1.25", label: "125%" },
-  { value: "1.5", label: "150%" },
-  { value: "1.75", label: "175%" },
-  { value: "2", label: "200%" },
-];
-
 export default function MarkupToolbar({
   tool,
   onToolChange,
@@ -52,9 +38,6 @@ export default function MarkupToolbar({
   onColorChange,
   strokeWidth,
   onStrokeWidthChange,
-  zoomMode,
-  onZoomModeChange,
-  effectiveScale,
   canEdit,
   canUndo,
   canRedo,
@@ -63,14 +46,8 @@ export default function MarkupToolbar({
   onClearStrokes,
   hasStrokes,
 }) {
-  const stepZoom = (delta) => {
-    const base = Number.isFinite(effectiveScale) ? effectiveScale : 1;
-    const next = Math.max(0.5, Math.min(2, Math.round((base + delta) * 4) / 4));
-    onZoomModeChange(String(next));
-  };
-
   return (
-    <div className="csc-rr-toolbar" role="toolbar" aria-label="Markup and zoom controls">
+    <div className="csc-rr-toolbar" role="toolbar" aria-label="Markup controls">
       <div className="csc-rr-toolgroup">
         {canEdit ? (
           <>
@@ -156,48 +133,9 @@ export default function MarkupToolbar({
               </button>
             )}
           </>
-        ) : (
-          <span className="text-xs" style={{ color: "var(--rr-muted)" }}>
-            Select any highlight or numbered pin to inspect feedback
-          </span>
-        )}
+        ) : null}
       </div>
 
-      <div className="csc-rr-toolgroup">
-        <button
-          type="button"
-          className="csc-rr-btn is-icon"
-          onClick={() => stepZoom(-0.25)}
-          title="Zoom out"
-          aria-label="Zoom out"
-        >
-          <FontAwesomeIcon icon={faMagnifyingGlassMinus} />
-        </button>
-        <select
-          className="csc-rr-select"
-          aria-label="Zoom level"
-          value={zoomMode}
-          onChange={(e) => onZoomModeChange(e.target.value)}
-        >
-          {ZOOM_OPTIONS.map((opt) => (
-            <option key={opt.value} value={opt.value}>
-              {(opt.value === "fit-page" || opt.value === "fit-width") &&
-              Number.isFinite(effectiveScale)
-                ? `${opt.label} (${Math.round(effectiveScale * 100)}%)`
-                : opt.label}
-            </option>
-          ))}
-        </select>
-        <button
-          type="button"
-          className="csc-rr-btn is-icon"
-          onClick={() => stepZoom(0.25)}
-          title="Zoom in"
-          aria-label="Zoom in"
-        >
-          <FontAwesomeIcon icon={faMagnifyingGlassPlus} />
-        </button>
-      </div>
     </div>
   );
 }
