@@ -311,9 +311,6 @@ export default function ResumeReviewsBoard({ identity }) {
                 Upload your PDF resume and enable profile sharing in My Account
                 to start receiving peer feedback.
               </p>
-              <Link className="csc-rrb-primary-btn" to="/dashboard/account">
-                Submit resume
-              </Link>
             </div>
           ) : (
             <div className="csc-rrb-my-body">
