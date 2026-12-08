@@ -70,9 +70,9 @@ function sliceMotions(slices) {
   let delay = 0;
   return slices.map((slice, index) => {
     const sweep = ((slice.end - slice.start) * 180) / Math.PI;
-    const duration = Math.round(Math.min(420, Math.max(240, 180 + sweep * 0.85)));
+    const duration = Math.round(Math.min(980, Math.max(620, 460 + sweep * 1.7)));
     const motion = { slice, index, turn: `-${sweep}deg`, delay, duration };
-    delay += Math.round(duration * 0.42);
+    delay += Math.round(duration * 0.58);
     return motion;
   });
 }
