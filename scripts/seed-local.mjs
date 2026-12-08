@@ -85,6 +85,7 @@ export const SEED_PERSONAS = [
     email: "csc-demo-staff@pitt.edu",
     staff: true,
     resume: false,
+    sharePrompt: true,
     profile: {
       firstName: "Taylor",
       lastName: "Morgan",
@@ -98,6 +99,7 @@ export const SEED_PERSONAS = [
     view: "Member view",
     email: "csc-demo-member@pitt.edu",
     resume: true,
+    sharePrompt: true,
     profile: {
       firstName: "Alex",
       lastName: "Rivera",
@@ -244,6 +246,27 @@ async function apiRequest(apiURL, path, token, options = {}) {
   return response;
 }
 
+// Accounts made after the resume review migration are never asked to share a
+// resume. This puts a seeded account in the state of one that existed before
+// it, so the invitation can be seen locally. It does not reopen an answer.
+function askToShareResume(email) {
+  if (!/^[a-z0-9-]+@pitt\.edu$/.test(email)) throw new Error("Unexpected seed email.");
+  const result = spawnSync(
+    "docker",
+    ["exec", "-i", "supabase_db_pittcsc-website", "psql", "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-q"],
+    {
+      input: `update csc.profiles set resume_share_prompt = 'pending'
+        where resume_share_prompt = 'none'
+        and auth_user_id = (select id from auth.users where email = '${email}');`,
+      encoding: "utf8",
+    },
+  );
+  check(
+    !result.error && result.status === 0,
+    `Could not open the resume sharing invitation for ${email}.`,
+  );
+}
+
 function grantStaff(email) {
   const result = spawnSync(
     "go",
@@ -386,6 +409,8 @@ export async function seedLocalAccounts(config = readLocalSeedConfig()) {
         `Could not grant foundry role to ${persona.email} (${grantResp.status}).`,
       );
     }
+
+    if (persona.sharePrompt) askToShareResume(persona.email);
 
     const finalResp = await apiRequest(config.apiURL, "/auth/session", token);
     session = await finalResp.json();
