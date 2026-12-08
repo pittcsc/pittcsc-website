@@ -15,6 +15,7 @@
     "build": "gatsby build",
     "serve": "gatsby serve",
     "clean": "gatsby clean",
+    "lint": "node node_modules/eslint-modern/bin/eslint.js --max-warnings 0 src scripts tests gatsby-*.js tailwind.config.js eslint.config.mjs",
     "test": "node --test \"tests/**/*.test.mjs\""
   },
   "dependencies": {
@@ -65,7 +66,10 @@
   "devDependencies": {
     "@netlify/plugin-gatsby": "^3.7.1",
     "autoprefixer": "^10.4.16",
+    "eslint-modern": "npm:eslint@10.16.0",
+    "eslint-plugin-react-hooks-modern": "npm:eslint-plugin-react-hooks@7.1.1",
     "gh-pages": "^6.0.0",
+    "globals": "17.15.0",
     "postcss": "^8.4.31",
     "prettier": "^3.0.3",
     "prettier-plugin-tailwind": "^2.2.12",

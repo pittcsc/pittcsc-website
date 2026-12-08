@@ -85,7 +85,8 @@ package export. Google delivery defaults to disabled for local development.
 | `mise run demo` | Start the local stack with seeded demo accounts ready |
 | `mise run demo:code <email>` | Print the latest local sign-in code for a demo address |
 | `mise run seed` | Seed local demo profiles, roles, and sample resumes (API must be running) |
-| `mise run check` | Run JavaScript tests and Go tests, vet, and build; no Docker needed |
+| `mise run lint` | Run ESLint on Gatsby, JS tooling, and tests; no Docker needed |
+| `mise run check` | Run ESLint, JavaScript tests, and Go tests, vet, and build; no Docker needed |
 | `mise run build` | Production Gatsby build |
 | `mise run test:auth` | Real local Supabase/Mailpit/Go auth checks (API must be running) |
 | `mise run test:profiles` | Real local profile/upload checks with synthetic accounts (API must be running) |
@@ -265,11 +266,18 @@ the Staff link to `/dashboard/staff` with its User Management and Events tools.
 Auth sends at most one code per minute per address, so use one private window
 per view, or sign out from My Account, rather than switching back and forth.
 
-## Backend checks
+## Lint and test
 
 ```sh
+mise run lint
 mise run check
 ```
+
+`mise run lint` reports undefined names, duplicate keys, unreachable code, and
+Rules of Hooks violations. Its flat config sets globals separately for browser
+code and Node entry points. The npm task calls the pinned ESLint alias directly
+so Gatsby can keep using its own ESLint version during development.
+`mise run check` runs the same lint task before the JavaScript and Go checks.
 
 Unit tests cover database availability, cancellation, HTTP routing, and allowed
 browser origins, plus authentication failures, JWKS rotation, and browser session
