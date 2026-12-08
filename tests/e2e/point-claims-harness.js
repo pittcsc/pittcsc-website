@@ -92,24 +92,51 @@ function MemberPreview({ path, onBack }) {
 }
 
 function App() {
-  const [search, setSearch] = useState(window.location.search);
+  const [search, setSearch] = useState(() =>
+    new URLSearchParams(window.location.search).get("list") === "1"
+      ? ""
+      : "?view=visualize",
+  );
   const [memberPath, setMemberPath] = useState(null);
+  const [play, setPlay] = useState(0);
   window.__pointClaimsNavigate = (to) => {
     const url = new URL(to, "http://localhost");
+    setMemberPath(null);
     setSearch(url.search);
   };
   window.__pointClaimsMember = setMemberPath;
+  const replay = React.createElement(
+    "p",
+    { className: "preview-note" },
+    "Sample names. ",
+    React.createElement(
+      "button",
+      { type: "button", onClick: () => setPlay((value) => value + 1) },
+      "Play the pie again",
+    ),
+  );
   if (memberPath) {
-    return React.createElement(MemberPreview, {
-      path: memberPath,
-      onBack: () => setMemberPath(null),
-    });
+    return React.createElement(
+      React.Fragment,
+      null,
+      replay,
+      React.createElement(MemberPreview, {
+        path: memberPath,
+        onBack: () => setMemberPath(null),
+      }),
+    );
   }
-  return React.createElement(PointClaims, {
-    identity: { id: "staff" },
-    request,
-    search,
-  });
+  return React.createElement(
+    React.Fragment,
+    null,
+    replay,
+    React.createElement(PointClaims, {
+      key: play,
+      identity: { id: "staff" },
+      request,
+      search,
+    }),
+  );
 }
 
 createRoot(document.getElementById("root")).render(React.createElement(App));

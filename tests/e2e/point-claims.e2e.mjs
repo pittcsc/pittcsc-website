@@ -98,7 +98,9 @@ test("point claim charts stay in the staff card on desktop and mobile", async (t
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   const pageErrors = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
-  await page.goto(pathToFileURL(html).href);
+  const pageURL = new URL(pathToFileURL(html).href);
+  pageURL.searchParams.set("list", "1");
+  await page.goto(pageURL.href);
   await page.getByRole("button", { name: "Visualize" }).click();
   try {
     await page.getByRole("heading", { name: "By activity" }).waitFor({ timeout: 5000 });
