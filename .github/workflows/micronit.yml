@@ -22,15 +22,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      # Micronit comments under the name of its GitHub App. If the app token is not available
-      # (a pull request from a fork has no secrets), it uses the workflow token.
+      # Micronit comments under the name of its GitHub App. A pull request from a fork has no
+      # secrets, so this step is skipped there and Micronit uses the workflow token. In all
+      # other runs a failure of this step fails the job.
       - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         id: app
-        continue-on-error: true
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
         with:
           client-id: Iv23linipApd6MbKfg53
           private-key: ${{ secrets.MICRONIT_APP_PRIVATE_KEY }}
-      - uses: pittcsc/micronit@7e382708ee37e50359c20c3ce01027748e7cd1c5 # main, 2026-12-08
+      - uses: pittcsc/micronit@89d56dc9d90f4504a70fe8c881a48082727e5361 # main, 2026-12-08
         with:
           github-token: ${{ steps.app.outputs.token || github.token }}
           gemini-api-key: ${{ secrets.GEMINI_API_KEY }}
