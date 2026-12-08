@@ -17,11 +17,12 @@ concurrency:
 
 jobs:
   review:
-    if: github.event_name != 'issue_comment' || (github.event.issue.pull_request && contains(github.event.comment.body, 'micronit'))
+    # A comment starts the job only if it names Micronit and comes from the owner, a member or a collaborator.
+    if: github.event_name != 'issue_comment' || (github.event.issue.pull_request && contains(github.event.comment.body, 'micronit') && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association))
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: pittcsc/micronit@3413dd80dfad8afd5b02da31e3576d09cb756440 # main, 2026-12-08
+      - uses: pittcsc/micronit@7e382708ee37e50359c20c3ce01027748e7cd1c5 # main, 2026-12-08
         with:
           gemini-api-key: ${{ secrets.GEMINI_API_KEY }}
           nvidia-api-key: ${{ secrets.NVIDIA_API_KEY }}
