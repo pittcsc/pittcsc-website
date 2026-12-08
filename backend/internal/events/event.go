@@ -33,16 +33,19 @@ var (
 )
 
 type Input struct {
-	Title        string    `json:"title"`
-	Location     string    `json:"location"`
-	Description  string    `json:"description"`
-	Start        string    `json:"start"`
-	End          string    `json:"end"`
-	Version      int       `json:"version"`
-	Draft        bool      `json:"draft,omitempty"`
-	FoundryEvent *bool     `json:"foundryEvent"`
-	StartsAt     time.Time `json:"-"`
-	EndsAt       time.Time `json:"-"`
+	Title        string          `json:"title"`
+	Location     string          `json:"location"`
+	Description  string          `json:"description"`
+	Start        string          `json:"start"`
+	End          string          `json:"end"`
+	Version      int             `json:"version"`
+	Draft        bool            `json:"draft,omitempty"`
+	FoundryEvent *bool           `json:"foundryEvent"`
+	Food         *string         `json:"food,omitempty"`
+	Speakers     *string         `json:"speakers,omitempty"`
+	Placement    *DraftPlacement `json:"placement,omitempty"`
+	StartsAt     time.Time       `json:"-"`
+	EndsAt       time.Time       `json:"-"`
 }
 
 // Wall-clock values are always interpreted in New York, never in the browser's
@@ -90,7 +93,7 @@ func (input *Input) Validate() error {
 	if !input.StartsAt.IsZero() && !input.EndsAt.IsZero() && !input.EndsAt.After(input.StartsAt) {
 		return ErrTime
 	}
-	return nil
+	return input.validatePlanning()
 }
 
 func (input Input) parseScheduleTime(value string) (time.Time, error) {
@@ -101,32 +104,38 @@ func (input Input) parseScheduleTime(value string) (time.Time, error) {
 }
 
 type Event struct {
-	ID              string     `json:"id"`
-	Title           string     `json:"title"`
-	Location        string     `json:"location"`
-	Description     string     `json:"description"`
-	StartsAt        time.Time  `json:"startsAt,omitzero"`
-	EndsAt          time.Time  `json:"endsAt,omitzero"`
-	Timezone        string     `json:"timezone"`
-	Status          string     `json:"status"`
-	Version         int        `json:"version"`
-	CreatedBy       string     `json:"createdBy"`
-	CreatedAt       time.Time  `json:"createdAt"`
-	UpdatedAt       time.Time  `json:"updatedAt"`
-	CalendarID      string     `json:"calendarId"`
-	CalendarEventID string     `json:"calendarEventId"`
-	CalendarURL     string     `json:"calendarUrl"`
-	SyncStatus      string     `json:"syncStatus"`
-	SyncError       string     `json:"syncError"`
-	SyncedAt        *time.Time `json:"syncedAt"`
-	AttendanceURL   string     `json:"attendanceUrl,omitempty"`
-	FoundryEvent    bool       `json:"foundryEvent"`
+	ID              string         `json:"id"`
+	Title           string         `json:"title"`
+	Location        string         `json:"location"`
+	Description     string         `json:"description"`
+	StartsAt        time.Time      `json:"startsAt,omitzero"`
+	EndsAt          time.Time      `json:"endsAt,omitzero"`
+	Timezone        string         `json:"timezone"`
+	Status          string         `json:"status"`
+	Version         int            `json:"version"`
+	CreatedBy       string         `json:"createdBy"`
+	CreatedAt       time.Time      `json:"createdAt"`
+	UpdatedAt       time.Time      `json:"updatedAt"`
+	CalendarID      string         `json:"calendarId"`
+	CalendarEventID string         `json:"calendarEventId"`
+	CalendarURL     string         `json:"calendarUrl"`
+	SyncStatus      string         `json:"syncStatus"`
+	SyncError       string         `json:"syncError"`
+	SyncedAt        *time.Time     `json:"syncedAt"`
+	AttendanceURL   string         `json:"attendanceUrl,omitempty"`
+	FoundryEvent    bool           `json:"foundryEvent"`
+	Food            string         `json:"food,omitempty"`
+	Speakers        string         `json:"speakers,omitempty"`
+	Placement       DraftPlacement `json:"placement,omitzero"`
 }
 
 func (e Event) matches(input Input) bool {
 	return e.Title == input.Title && e.Location == input.Location && e.Description == input.Description &&
 		e.StartsAt.Equal(input.StartsAt) && e.EndsAt.Equal(input.EndsAt) &&
-		(input.FoundryEvent == nil || e.FoundryEvent == *input.FoundryEvent)
+		(input.FoundryEvent == nil || e.FoundryEvent == *input.FoundryEvent) &&
+		(input.Food == nil || e.Food == *input.Food) &&
+		(input.Speakers == nil || e.Speakers == *input.Speakers) &&
+		(input.Placement == nil || e.Placement == *input.Placement)
 }
 
 type Page struct {

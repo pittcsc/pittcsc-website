@@ -36,6 +36,7 @@ func calendarFixture() Event {
 
 func TestGoogleCreateUpdateAndLostResponse(t *testing.T) {
 	e := calendarFixture()
+	e.Food, e.Speakers = "Private food plan", "Private speaker notes"
 	var saved *googleEvent
 	inserts, updates := 0, 0
 	loseResponse := true
@@ -54,8 +55,15 @@ func TestGoogleCreateUpdateAndLostResponse(t *testing.T) {
 			if r.URL.Query().Get("sendUpdates") != "none" {
 				t.Error("invites must be disabled")
 			}
+			var raw json.RawMessage
 			var body googleEvent
-			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			if err := json.NewDecoder(r.Body).Decode(&raw); err != nil {
+				t.Fatal(err)
+			}
+			if strings.Contains(string(raw), "Private food plan") || strings.Contains(string(raw), "Private speaker notes") {
+				t.Error("staff planning notes were sent to Google")
+			}
+			if err := json.Unmarshal(raw, &body); err != nil {
 				t.Error(err)
 			}
 			if body.Start.TimeZone != Timezone || body.Start.DateTime != "2027-01-15T18:00:00-05:00" || body.ExtendedProperties["private"]["cscEventId"] != e.ID {

@@ -21,6 +21,7 @@ type eventsStub struct {
 	templateQuery   string
 	templateStatus  string
 	templatePage    int
+	semesterFilter  string
 	err             error
 	attendanceCalls int
 	exportRows      []events.AttendanceExportRow
@@ -36,6 +37,11 @@ type eventsStub struct {
 func (s *eventsStub) List(context.Context, string, int) (events.Page, error) {
 	s.calls++
 	return events.Page{Events: []events.Event{}}, s.err
+}
+func (s *eventsStub) ListSemester(_ context.Context, semester, filter string) (events.SemesterEvents, error) {
+	s.calls++
+	s.semesterFilter = filter
+	return events.SemesterEvents{Semester: semester, Events: []events.Event{}}, s.err
 }
 func (s *eventsStub) ListTemplates(_ context.Context, query, status string, page int) (events.Page, error) {
 	s.calls++
@@ -116,6 +122,7 @@ func TestEventsAuthorizeEveryOperation(t *testing.T) {
 	for _, operation := range []struct{ method, path, body string }{
 		{"GET", "/staff/events", ""}, {"GET", "/staff/events/test", ""}, {"GET", "/staff/events/test/history", ""},
 		{"GET", "/staff/events?filter=templates&q=Workshop&status=draft", ""},
+		{"GET", "/staff/events/semester?semester=2027-01-01&filter=drafts", ""},
 		{"GET", "/staff/events/test/attendance", ""}, {"GET", "/staff/events/test/attendance.csv", ""},
 		{"PUT", "/staff/events/test", validEventJSON}, {"POST", "/staff/events/test/cancel", `{"version":1}`}, {"POST", "/staff/events/test/sync", ""},
 		{"PUT", "/staff/events/test", `{"title":"Workshop","draft":true}`}, {"DELETE", "/staff/events/test?version=1", ""},
@@ -163,6 +170,14 @@ func TestTemplateSearchRoute(t *testing.T) {
 	w := eventRequest(staff, store, "GET", "/staff/events?filter=templates&q=Room+2&status=draft&page=3", "", "valid")
 	if w.Code != 200 || store.templateQuery != "Room 2" || store.templateStatus != "draft" || store.templatePage != 3 {
 		t.Fatalf("template request did not reach the store: %d", w.Code)
+	}
+}
+
+func TestSemesterEventsRoute(t *testing.T) {
+	store := &eventsStub{}
+	w := eventRequest(&profilesStub{roles: []string{"staff"}}, store, "GET", "/staff/events/semester?semester=2027-01-01&filter=drafts", "", "valid")
+	if w.Code != 200 || store.semesterFilter != "drafts" || !strings.Contains(w.Body.String(), `"semester":"2027-01-01"`) {
+		t.Fatalf("semester request did not reach the store: %d %s", w.Code, w.Body)
 	}
 }
 
@@ -218,7 +233,7 @@ func TestMemberUpcomingEventsAccessAndFields(t *testing.T) {
 		if err := json.Unmarshal(w.Body.Bytes(), &result); err != nil || len(result["events"].([]any)) != 1 {
 			t.Fatal("member event response malformed")
 		}
-		for _, private := range []string{"createdBy", "calendarId", "calendarEventId", "syncStatus", "syncError", "attendanceUrl", "version"} {
+		for _, private := range []string{"createdBy", "calendarId", "calendarEventId", "syncStatus", "syncError", "attendanceUrl", "version", "food", "speakers", "placement"} {
 			if strings.Contains(w.Body.String(), private) {
 				t.Fatalf("private field %s leaked to members", private)
 			}
