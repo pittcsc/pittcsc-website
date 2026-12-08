@@ -95,12 +95,12 @@ manage their roles and give, renew, or revoke a Foundry grant. Suspended,
 unverified, and deleted accounts, and people who have never opened the
 dashboard (no profile), are not listed and cannot be changed.
 
-| Request | Purpose |
-| --- | --- |
-| `GET /staff/roles` | Role catalog with labels and, for the caller, `editable`/`confirm` |
-| `GET /staff/users?q=&role=&page=` | Search; `q` up to 100 characters, `page` from 1 |
-| `PUT /staff/users/{id}/roles/{role}` | Grant one role; returns the member's current roles |
-| `DELETE /staff/users/{id}/roles/{role}` | Revoke one role; returns the member's current roles |
+| Request                                 | Purpose                                                            |
+| --------------------------------------- | ------------------------------------------------------------------ |
+| `GET /staff/roles`                      | Role catalog with labels and, for the caller, `editable`/`confirm` |
+| `GET /staff/users?q=&role=&page=`       | Search; `q` up to 100 characters, `page` from 1                    |
+| `PUT /staff/users/{id}/roles/{role}`    | Grant one role; returns the member's current roles                 |
+| `DELETE /staff/users/{id}/roles/{role}` | Revoke one role; returns the member's current roles                |
 
 All four use the staff guard. The actor is always the verified session user;
 request bodies and query parameters cannot name an actor. Grants and revokes are
@@ -136,10 +136,10 @@ from that button press, and **Revoke grant** to end it early. A grant can
 overlap earned Foundry status. Revoking it leaves eligibility from points
 intact. The member's Foundry card shows the active grant and its expiry.
 
-| Request | Purpose |
-| --- | --- |
-| `POST /staff/users/{id}/foundry-grant` | Give or renew a 30-day grant |
-| `POST /staff/users/{id}/foundry-grant/revoke` | Revoke an active grant |
+| Request                                       | Purpose                      |
+| --------------------------------------------- | ---------------------------- |
+| `POST /staff/users/{id}/foundry-grant`        | Give or renew a 30-day grant |
+| `POST /staff/users/{id}/foundry-grant/revoke` | Revoke an active grant       |
 
 Both require an active staff session and JSON `{ "requestId": "UUID" }`.
 The browser reuses the request ID when retrying a failed button press. Go

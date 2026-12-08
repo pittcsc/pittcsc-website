@@ -175,7 +175,7 @@ const AboutPage = () => {
                     bio={bio}
                     key={name}
                   />
-                )
+                ),
               )}
             </div>
           </section>
@@ -196,7 +196,7 @@ const AboutPage = () => {
                     compact
                     key={name}
                   />
-                )
+                ),
               )}
             </div>
             <p className="mt-8 text-center text-xs text-slate-500">

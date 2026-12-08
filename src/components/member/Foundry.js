@@ -41,8 +41,7 @@ export default function Foundry({ identity }) {
         <h1 id="foundry-title">Foundry</h1>
         <span className="csc-foundry-underline" aria-hidden="true" />
         <p className="csc-foundry-lede">
-          Foundry recognizes active members of CSC based on their
-          contributions.
+          Foundry recognizes active members of CSC based on their contributions.
         </p>
         <ol className="csc-foundry-rules">
           <li>
@@ -59,9 +58,8 @@ export default function Foundry({ identity }) {
           </li>
           <li>
             <span>
-              If your points fall below 50, your Foundry status becomes
-              inactive until you meet the requirement again or receive a staff
-              grant.
+              If your points fall below 50, your Foundry status becomes inactive
+              until you meet the requirement again or receive a staff grant.
             </span>
           </li>
           <li>

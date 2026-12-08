@@ -1,7 +1,18 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import GridFrame from "./GridFrame";
 import { AVAILABLE, IF_NEEDED, UNAVAILABLE } from "../../lib/meet/model";
-import { dayLabel, isoWeekday, rangeLabel, timeLabel } from "../../lib/meet/time";
+import {
+  dayLabel,
+  isoWeekday,
+  rangeLabel,
+  timeLabel,
+} from "../../lib/meet/time";
 import { bindDragRelease } from "../../lib/meet/drag";
 
 const STATE_WORD = { 0: "unavailable", 1: "if needed", 2: "available" };
@@ -29,7 +40,12 @@ const EMPTY_BUSY = new Set();
  * stylus. Cells set `touch-action: none` so a finger drag paints instead of scrolling;
  * the time gutter keeps `pan-y` so the page can still be scrolled.
  */
-export default function AvailabilityGrid({ view, states, onChange, calendarBusy }) {
+export default function AvailabilityGrid({
+  view,
+  states,
+  onChange,
+  calendarBusy,
+}) {
   const [draft, setDraft] = useState(null);
   const [tool, setTool] = useState(AVAILABLE);
   const [anchor, setAnchor] = useState(null);
@@ -62,7 +78,8 @@ export default function AvailabilityGrid({ view, states, onChange, calendarBusy 
 
   const selectedCount = useMemo(() => {
     let n = 0;
-    for (let i = 0; i < shown.length; i += 1) if (shown[i] !== UNAVAILABLE) n += 1;
+    for (let i = 0; i < shown.length; i += 1)
+      if (shown[i] !== UNAVAILABLE) n += 1;
     return n;
   }, [shown]);
 
@@ -71,7 +88,7 @@ export default function AvailabilityGrid({ view, states, onChange, calendarBusy 
       onChange(next, indices, options);
       setDraft(null);
     },
-    [onChange]
+    [onChange],
   );
 
   const paintMany = useCallback(
@@ -81,12 +98,15 @@ export default function AvailabilityGrid({ view, states, onChange, calendarBusy 
       for (const i of indices) next[i] = value;
       commit(next, indices, options);
     },
-    [commit, states]
+    [commit, states],
   );
 
   /* ------------------------------- shortcuts ------------------------------- */
 
-  const allSlots = useMemo(() => Array.from(geometry.byIndex.keys()), [geometry]);
+  const allSlots = useMemo(
+    () => Array.from(geometry.byIndex.keys()),
+    [geometry],
+  );
 
   const slotsWhere = useCallback(
     (predicate) => {
@@ -99,7 +119,7 @@ export default function AvailabilityGrid({ view, states, onChange, calendarBusy 
       });
       return out;
     },
-    [view]
+    [view],
   );
 
   /**
@@ -117,7 +137,10 @@ export default function AvailabilityGrid({ view, states, onChange, calendarBusy 
       { label: "Anytime", pick: () => allSlots },
       { label: "Weekdays", pick: () => slotsWhere((iso) => isWeekday(iso)) },
       { label: "Weekends", pick: () => slotsWhere((iso) => !isWeekday(iso)) },
-      { label: "Evenings", pick: () => slotsWhere((_, minute) => minute >= 17 * 60) },
+      {
+        label: "Evenings",
+        pick: () => slotsWhere((_, minute) => minute >= 17 * 60),
+      },
     ];
     return candidates
       .map((c) => ({ ...c, slots: c.pick() }))
@@ -146,7 +169,7 @@ export default function AvailabilityGrid({ view, states, onChange, calendarBusy 
     setAnnouncement(
       `${preset.label} — ${picked} half-hours selected${
         skipped ? `, ${skipped} left out as busy on your calendar` : ""
-      }`
+      }`,
     );
   };
 
@@ -160,26 +183,34 @@ export default function AvailabilityGrid({ view, states, onChange, calendarBusy 
   const toggleDay = useCallback(
     (colIndex) => {
       const iso = view.cols[colIndex];
-      const indices = view.rows.map((m) => view.at(iso, m)).filter((i) => i >= 0);
+      const indices = view.rows
+        .map((m) => view.at(iso, m))
+        .filter((i) => i >= 0);
       const allOn = indices.every((i) => states[i] === tool);
       const target = allOn ? UNAVAILABLE : tool;
       paintMany(indices, target);
       const label = dayLabel(iso);
-      setAnnouncement(`${label.dowLong} ${label.md} marked ${STATE_WORD[target]}`);
+      setAnnouncement(
+        `${label.dowLong} ${label.md} marked ${STATE_WORD[target]}`,
+      );
     },
-    [paintMany, states, tool, view]
+    [paintMany, states, tool, view],
   );
 
   const toggleTimeRow = useCallback(
     (rowIndex) => {
       const minute = view.rows[rowIndex];
-      const indices = view.cols.map((iso) => view.at(iso, minute)).filter((i) => i >= 0);
+      const indices = view.cols
+        .map((iso) => view.at(iso, minute))
+        .filter((i) => i >= 0);
       const allOn = indices.every((i) => states[i] === tool);
       const target = allOn ? UNAVAILABLE : tool;
       paintMany(indices, target);
-      setAnnouncement(`${timeLabel(minute)} on every day marked ${STATE_WORD[target]}`);
+      setAnnouncement(
+        `${timeLabel(minute)} on every day marked ${STATE_WORD[target]}`,
+      );
     },
-    [paintMany, states, tool, view]
+    [paintMany, states, tool, view],
   );
 
   /* ------------------------------- painting ------------------------------- */
@@ -197,8 +228,16 @@ export default function AvailabilityGrid({ view, states, onChange, calendarBusy 
     const pb = geometry.byIndex.get(b);
     if (!pa || !pb) return [b];
     const out = [];
-    for (let r = Math.min(pa.rowIndex, pb.rowIndex); r <= Math.max(pa.rowIndex, pb.rowIndex); r += 1) {
-      for (let c = Math.min(pa.colIndex, pb.colIndex); c <= Math.max(pa.colIndex, pb.colIndex); c += 1) {
+    for (
+      let r = Math.min(pa.rowIndex, pb.rowIndex);
+      r <= Math.max(pa.rowIndex, pb.rowIndex);
+      r += 1
+    ) {
+      for (
+        let c = Math.min(pa.colIndex, pb.colIndex);
+        c <= Math.max(pa.colIndex, pb.colIndex);
+        c += 1
+      ) {
         const hit = geometry.byCell.get(`${r}:${c}`);
         if (hit !== undefined) out.push(hit);
       }
@@ -210,7 +249,9 @@ export default function AvailabilityGrid({ view, states, onChange, calendarBusy 
   const describeTouched = () => {
     const indices = Array.from(touched.current);
     if (!indices.length) return null;
-    const positions = indices.map((i) => geometry.byIndex.get(i)).filter(Boolean);
+    const positions = indices
+      .map((i) => geometry.byIndex.get(i))
+      .filter(Boolean);
     const cols = new Set(positions.map((p) => p.colIndex));
     if (cols.size !== 1) {
       return `${cols.size} days · ${indices.length} half-hours`;
@@ -224,7 +265,9 @@ export default function AvailabilityGrid({ view, states, onChange, calendarBusy 
 
   const onPointerDown = (event) => {
     if (event.button > 0) return;
-    const target = event.target.closest ? event.target.closest("[data-slot]") : null;
+    const target = event.target.closest
+      ? event.target.closest("[data-slot]")
+      : null;
     if (!target) return;
     const slotIndex = Number(target.getAttribute("data-slot"));
     if (!Number.isInteger(slotIndex) || slotIndex < 0) return;
@@ -307,7 +350,9 @@ export default function AvailabilityGrid({ view, states, onChange, calendarBusy 
     setLiveRange(null);
     commit(next, indices);
     if (indices.length > 1) {
-      setAnnouncement(`${indices.length} half-hours marked ${STATE_WORD[mode]}`);
+      setAnnouncement(
+        `${indices.length} half-hours marked ${STATE_WORD[mode]}`,
+      );
     }
   };
 
@@ -329,15 +374,23 @@ export default function AvailabilityGrid({ view, states, onChange, calendarBusy 
   };
 
   const onKeyDown = (event) => {
-    const target = event.target.closest ? event.target.closest("[data-slot]") : null;
+    const target = event.target.closest
+      ? event.target.closest("[data-slot]")
+      : null;
     if (!target) return;
     const slotIndex = Number(target.getAttribute("data-slot"));
     const pos = geometry.byIndex.get(slotIndex);
     if (!pos) return;
 
     const step = (dr, dc) => {
-      for (let n = 1; n <= Math.max(view.rows.length, view.cols.length); n += 1) {
-        const hit = geometry.byCell.get(`${pos.rowIndex + dr * n}:${pos.colIndex + dc * n}`);
+      for (
+        let n = 1;
+        n <= Math.max(view.rows.length, view.cols.length);
+        n += 1
+      ) {
+        const hit = geometry.byCell.get(
+          `${pos.rowIndex + dr * n}:${pos.colIndex + dc * n}`,
+        );
         if (hit !== undefined) return hit;
       }
       return null;
@@ -371,7 +424,8 @@ export default function AvailabilityGrid({ view, states, onChange, calendarBusy 
       case "Enter": {
         event.preventDefault();
         const activeTool = event.altKey ? IF_NEEDED : tool;
-        const mode = states[slotIndex] === activeTool ? UNAVAILABLE : activeTool;
+        const mode =
+          states[slotIndex] === activeTool ? UNAVAILABLE : activeTool;
         paintMany([slotIndex], mode);
         setAnchor(slotIndex);
         setAnnouncement(`Marked ${STATE_WORD[mode]}`);
@@ -391,7 +445,8 @@ export default function AvailabilityGrid({ view, states, onChange, calendarBusy 
 
   const renderCell = ({ key, slotIndex, minute, label, shape }) => {
     const state = shown[slotIndex];
-    const isActive = active === slotIndex || (active == null && slotIndex === 0);
+    const isActive =
+      active === slotIndex || (active == null && slotIndex === 0);
     const isBusy = busy.has(slotIndex);
 
     return (
@@ -450,7 +505,11 @@ export default function AvailabilityGrid({ view, states, onChange, calendarBusy 
             >
               {/* The swatch carries the meaning, so the active pill doesn't have to
                   borrow a colour that means something else elsewhere. */}
-              <span className="meet-swatch" data-state={value} aria-hidden="true" />
+              <span
+                className="meet-swatch"
+                data-state={value}
+                aria-hidden="true"
+              />
               {label}
             </button>
           ))}
@@ -478,7 +537,10 @@ export default function AvailabilityGrid({ view, states, onChange, calendarBusy 
           </button>
         )}
         <span className="ml-auto text-gray-500 text-sm" aria-live="polite">
-          {liveRange || (selectedCount ? `${hours} hours selected` : "Nothing selected yet")}
+          {liveRange ||
+            (selectedCount
+              ? `${hours} hours selected`
+              : "Nothing selected yet")}
         </span>
       </div>
 
@@ -512,7 +574,8 @@ export default function AvailabilityGrid({ view, states, onChange, calendarBusy 
         </span>
         {busy.size > 0 && (
           <span className="inline-flex items-center gap-2">
-            <span className="meet-swatch" data-busy="true" /> Busy on your calendar
+            <span className="meet-swatch" data-busy="true" /> Busy on your
+            calendar
           </span>
         )}
         <span className="text-gray-400">

@@ -31,7 +31,13 @@ test("Attendance resolves under the staff dashboard and uses the current year by
 
 test("attendance page requests encode the minimum along with the other filters", () => {
   assert.equal(
-    attendanceReportPath({ year: 2025, query: "Ada", sort: "asc", minEvents: 4, page: 3 }),
+    attendanceReportPath({
+      year: 2025,
+      query: "Ada",
+      sort: "asc",
+      minEvents: 4,
+      page: 3,
+    }),
     "/staff/attendance?year=2025&q=Ada&sort=asc&minEvents=4&page=3",
   );
 });
@@ -43,10 +49,22 @@ test("dates use Pittsburgh time and years display both halves", () => {
 });
 
 test("a legacy report applies the minimum before paginating and exporting", async () => {
-  const filters = { year: 2025, query: "Fixture", sort: "asc", minEvents: 4, page: 1 };
+  const filters = {
+    year: 2025,
+    query: "Fixture",
+    sort: "asc",
+    minEvents: 4,
+    page: 1,
+  };
   const legacyPages = [
-    [{ id: "1", eventsAttended: 1 }, { id: "2", eventsAttended: 3 }],
-    [{ id: "3", eventsAttended: 4 }, { id: "4", eventsAttended: 5 }],
+    [
+      { id: "1", eventsAttended: 1 },
+      { id: "2", eventsAttended: 3 },
+    ],
+    [
+      { id: "3", eventsAttended: 4 },
+      { id: "4", eventsAttended: 5 },
+    ],
     [{ id: "5", eventsAttended: 6 }],
   ];
   const request = async (path) => {
@@ -58,22 +76,43 @@ test("a legacy report applies the minimum before paginating and exporting", asyn
     return { year: 2025, members: legacyPages[index], hasMore: index < 2 };
   };
   const first = await loadAttendanceReport(request, filters);
-  assert.deepEqual(first.members.map(({ id }) => id), ["3", "4"]);
+  assert.deepEqual(
+    first.members.map(({ id }) => id),
+    ["3", "4"],
+  );
   assert.equal(first.hasMore, true);
   const second = await loadAttendanceReport(request, { ...filters, page: 2 });
-  assert.deepEqual(second.members.map(({ id }) => id), ["5"]);
+  assert.deepEqual(
+    second.members.map(({ id }) => id),
+    ["5"],
+  );
   assert.equal(second.hasMore, false);
-  const exported = await loadAttendanceReport(request, { ...filters, page: 2 }, undefined, { all: true });
-  assert.deepEqual(exported.members.map(({ id }) => id), ["3", "4", "5"]);
+  const exported = await loadAttendanceReport(
+    request,
+    { ...filters, page: 2 },
+    undefined,
+    { all: true },
+  );
+  assert.deepEqual(
+    exported.members.map(({ id }) => id),
+    ["3", "4", "5"],
+  );
 });
 
 test("a current API can return a filtered table page in one request", async () => {
-  const report = { minEvents: 4, members: [{ eventsAttended: 4 }], hasMore: true };
+  const report = {
+    minEvents: 4,
+    members: [{ eventsAttended: 4 }],
+    hasMore: true,
+  };
   let calls = 0;
-  const result = await loadAttendanceReport(async () => {
-    calls++;
-    return report;
-  }, { minEvents: 4, page: 2 });
+  const result = await loadAttendanceReport(
+    async () => {
+      calls++;
+      return report;
+    },
+    { minEvents: 4, page: 2 },
+  );
   assert.equal(result, report);
   assert.equal(calls, 1);
 });
@@ -90,10 +129,13 @@ test("CSV has one row per member, the displayed columns, and no IDs", () => {
     },
     { id: "other-id", preferredName: "=Spreadsheet", eventsAttended: 0 },
   ]);
-  assert.equal(csv, [
-    "Member,Events attended,Last event attended",
-    '"Ada Lovelace, Jr.",4,"Workshop ""A"" (Jul 31, 2026)"',
-    "'=Spreadsheet,0,—",
-    "",
-  ].join("\r\n"));
+  assert.equal(
+    csv,
+    [
+      "Member,Events attended,Last event attended",
+      '"Ada Lovelace, Jr.",4,"Workshop ""A"" (Jul 31, 2026)"',
+      "'=Spreadsheet,0,—",
+      "",
+    ].join("\r\n"),
+  );
 });

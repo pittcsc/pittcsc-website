@@ -42,7 +42,9 @@ export default function BestTimes({
   if (!windows.length) {
     return (
       <div className="p-6 bg-white border border-gray-200 rounded-2xl">
-        <p className="font-bold">Nothing fits {durationLabel(meeting.durationMin)}</p>
+        <p className="font-bold">
+          Nothing fits {durationLabel(meeting.durationMin)}
+        </p>
         <p className="mt-1 text-gray-500 text-sm">
           The daily window is shorter than the meeting length.
         </p>
@@ -91,12 +93,16 @@ export default function BestTimes({
                   {when.range}
                 </span>
                 <span className="block mt-0.5 text-gray-500 text-sm">
-                  {perfect ? "Works for everyone who answered" : summarize(window, group)}
+                  {perfect
+                    ? "Works for everyone who answered"
+                    : summarize(window, group)}
                 </span>
               </span>
 
               <span className="flex-none text-right">
-                <span className={`block text-xl font-bold ${perfect ? "text-primary" : ""}`}>
+                <span
+                  className={`block text-xl font-bold ${perfect ? "text-primary" : ""}`}
+                >
                   {window.count}/{group.total}
                 </span>
                 <span className="block text-gray-400 text-xs">available</span>
@@ -106,13 +112,28 @@ export default function BestTimes({
             {expanded && (
               <div className="px-5 pt-1 pb-5 space-y-3 bg-white border border-t-0 border-primary rounded-b-2xl">
                 {[
-                  { label: STATE_LABEL.unavailable, kind: "no", people: window.no },
-                  { label: STATE_LABEL.ifNeeded, kind: "maybe", people: window.maybe },
-                  { label: STATE_LABEL.available, kind: "yes", people: window.yes },
+                  {
+                    label: STATE_LABEL.unavailable,
+                    kind: "no",
+                    people: window.no,
+                  },
+                  {
+                    label: STATE_LABEL.ifNeeded,
+                    kind: "maybe",
+                    people: window.maybe,
+                  },
+                  {
+                    label: STATE_LABEL.available,
+                    kind: "yes",
+                    people: window.yes,
+                  },
                 ]
                   .filter((row) => row.people.length)
                   .map((row) => (
-                    <div className="flex flex-wrap items-center gap-2" key={row.label}>
+                    <div
+                      className="flex flex-wrap items-center gap-2"
+                      key={row.label}
+                    >
                       <span className="text-gray-400 text-xs font-bold tracking-wide uppercase">
                         {row.label}
                       </span>
@@ -127,7 +148,8 @@ export default function BestTimes({
                 {group.pending > 0 && (
                   <p className="text-gray-400 text-sm">
                     {group.pending}{" "}
-                    {group.pending === 1 ? "person hasn't" : "people haven't"} answered yet.
+                    {group.pending === 1 ? "person hasn't" : "people haven't"}{" "}
+                    answered yet.
                   </p>
                 )}
 
@@ -144,7 +166,7 @@ export default function BestTimes({
                           endMs: when.endMs,
                           url: shareUrl,
                           attendeeCount: `${window.count} of ${group.total}`,
-                        })
+                        }),
                       )
                     }
                   >
@@ -176,7 +198,10 @@ export default function BestTimes({
 function summarize(window, group) {
   const parts = [];
   if (window.no.length) {
-    const names = window.no.slice(0, 2).map((p) => p.name).join(", ");
+    const names = window.no
+      .slice(0, 2)
+      .map((p) => p.name)
+      .join(", ");
     const rest = window.no.length - 2;
     parts.push(`${names}${rest > 0 ? ` +${rest}` : ""} can't make it`);
   }
@@ -184,7 +209,7 @@ function summarize(window, group) {
     parts.push(
       window.maybe.length === 1
         ? `${window.maybe[0].name} could make it work`
-        : `${window.maybe.length} others could make it work`
+        : `${window.maybe.length} others could make it work`,
     );
   }
   if (!parts.length) parts.push(`${window.count} of ${group.total} free`);

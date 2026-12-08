@@ -1,5 +1,11 @@
 /** Shared fixtures for the /meet suite. */
-import { AVAILABLE, IF_NEEDED, encodeSlots, normalizeCreate, slotsPerDay } from "../../src/lib/meet/model.js";
+import {
+  AVAILABLE,
+  IF_NEEDED,
+  encodeSlots,
+  normalizeCreate,
+  slotsPerDay,
+} from "../../src/lib/meet/model.js";
 
 export const H = (h, m = 0) => h * 60 + m;
 
@@ -24,7 +30,11 @@ export function freeSpans(m, spans, maybeSpans = []) {
   const arr = new Uint8Array(m.dates.length * per);
   const paint = (list, value) => {
     for (const [d, from, to] of list) {
-      for (let x = (from - m.startMin) / 30; x < (to - m.startMin) / 30; x += 1) {
+      for (
+        let x = (from - m.startMin) / 30;
+        x < (to - m.startMin) / 30;
+        x += 1
+      ) {
         arr[d * per + x] = value;
       }
     }
@@ -35,7 +45,15 @@ export function freeSpans(m, spans, maybeSpans = []) {
 }
 
 export function person(id, name, slots, extra = {}) {
-  return { id, name, slots, submittedAt: 1, updatedAt: 1, source: "manual", ...extra };
+  return {
+    id,
+    name,
+    slots,
+    submittedAt: 1,
+    updatedAt: 1,
+    source: "manual",
+    ...extra,
+  };
 }
 
 export function withParticipants(m, participants) {

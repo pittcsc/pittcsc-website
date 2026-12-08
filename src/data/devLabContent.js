@@ -9,7 +9,10 @@ export const devLabContent = {
   quickFacts: [
     { label: "Format", value: "Semester-long student project teams" },
     { label: "Roles", value: "SWE, UI/UX Design, Product Management, DevOps" },
-    { label: "Workflow", value: "Agile sprints, Kanban, Git PRs, code reviews, testing" },
+    {
+      label: "Workflow",
+      value: "Agile sprints, Kanban, Git PRs, code reviews, testing",
+    },
     { label: "Handbook", value: "Full engineering guides on the Pitt CS Wiki" },
   ],
   description: [

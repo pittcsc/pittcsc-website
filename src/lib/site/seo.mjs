@@ -8,7 +8,8 @@ import {
 
 export const PAGE_SEO = {
   home: {
-    title: "Computer Science Club at Pitt | Largest Student Organization at Pitt",
+    title:
+      "Computer Science Club at Pitt | Largest Student Organization at Pitt",
     description:
       "The Computer Science Club at Pitt (Pitt CSC) is the largest student organization at the University of Pittsburgh and a partner of the School of Computing and Information. Open to all majors.",
   },
@@ -74,7 +75,10 @@ export function getMarkdownAlternatePath(pathname = "/") {
   return MARKDOWN_ALTERNATES[normalizeCanonicalPath(pathname)] || null;
 }
 
-export function resolveImageUrl(siteUrl = SITE_URL, imagePath = DEFAULT_SOCIAL_IMAGE) {
+export function resolveImageUrl(
+  siteUrl = SITE_URL,
+  imagePath = DEFAULT_SOCIAL_IMAGE,
+) {
   const target = imagePath || DEFAULT_SOCIAL_IMAGE;
   if (/^https?:\/\//i.test(target)) {
     return target;

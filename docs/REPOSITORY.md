@@ -5,20 +5,20 @@ This map describes the public site and CRM after the `crm-expansion` merge. See
 
 ## Code map and boundaries
 
-| Area | Implementation and source of truth |
-| --- | --- |
-| Public pages | `src/pages/`, shared `src/layouts/layout.js`, Header/Footer, SEO, Tailwind and `src/styles/` |
-| Site discoverability | Shared facts/stats and SEO/sitemap/markdown helpers in `src/lib/site/`, `static/robots.txt`, `static/llms*.txt`, `static/{about,sponsors}.md`, and `sitemap.xml` built in `gatsby-node.js` |
-| Officers and initiative leads | `src/components/data.js`, consumed by `/about`; inspect consumers before editing `content/` JSON |
-| Sponsors | Presentation in `src/pages/sponsors.js`, shared stats/tiers/sponsor metadata in `src/lib/site/stats.mjs`, package PDF in `static/` |
-| Initiatives | Route wrappers, `src/data/` content modules, and `src/components/InitiativeTemplate.js` |
-| Public events and RSVP | Notion nodes in `gatsby-node.js`, public page GraphQL, `eventItem.js`, and Gatsby `/api/attendance` |
-| Projects | GraphQL project schema and `/projects`; spreadsheet sourcing is currently commented out |
-| Meeting scheduler | `/meet` pages/components, `src/lib/meet/`, Gatsby `src/api/meet/`, and `tests/meet/` |
-| Branded QR generator | `/qr`, browser-loaded `qr-code-styling`, and the QR logo asset |
-| CRM/auth | Gatsby `/login` and `/dashboard`, Go API in `backend/`, and versioned Supabase migrations |
-| Local tooling | Mise tasks, pinned runtimes in `.tool-versions`, npm scripts, and `package-lock.json` |
-| Hosting | `netlify.toml`, Gatsby route configuration, and scheduled Netlify hook |
+| Area                          | Implementation and source of truth                                                                                                                                                         |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Public pages                  | `src/pages/`, shared `src/layouts/layout.js`, Header/Footer, SEO, Tailwind and `src/styles/`                                                                                               |
+| Site discoverability          | Shared facts/stats and SEO/sitemap/markdown helpers in `src/lib/site/`, `static/robots.txt`, `static/llms*.txt`, `static/{about,sponsors}.md`, and `sitemap.xml` built in `gatsby-node.js` |
+| Officers and initiative leads | `src/components/data.js`, consumed by `/about`; inspect consumers before editing `content/` JSON                                                                                           |
+| Sponsors                      | Presentation in `src/pages/sponsors.js`, shared stats/tiers/sponsor metadata in `src/lib/site/stats.mjs`, package PDF in `static/`                                                         |
+| Initiatives                   | Route wrappers, `src/data/` content modules, and `src/components/InitiativeTemplate.js`                                                                                                    |
+| Public events and RSVP        | Notion nodes in `gatsby-node.js`, public page GraphQL, `eventItem.js`, and Gatsby `/api/attendance`                                                                                        |
+| Projects                      | GraphQL project schema and `/projects`; spreadsheet sourcing is currently commented out                                                                                                    |
+| Meeting scheduler             | `/meet` pages/components, `src/lib/meet/`, Gatsby `src/api/meet/`, and `tests/meet/`                                                                                                       |
+| Branded QR generator          | `/qr`, browser-loaded `qr-code-styling`, and the QR logo asset                                                                                                                             |
+| CRM/auth                      | Gatsby `/login` and `/dashboard`, Go API in `backend/`, and versioned Supabase migrations                                                                                                  |
+| Local tooling                 | Mise tasks, pinned runtimes in `.tool-versions`, npm scripts, and `package-lock.json`                                                                                                      |
+| Hosting                       | `netlify.toml`, Gatsby route configuration, and scheduled Netlify hook                                                                                                                     |
 
 `src/images/` assets are imported through Gatsby/Webpack. `static/` files are
 served at root URLs, and PDFs under `src/downloads/` are imported by components.
@@ -57,16 +57,16 @@ effect. The existing Notion RSVP counter is not authenticated CRM attendance.
 
 ## Verification matrix
 
-| Change | Required checks beyond diff/content review |
-| --- | --- |
-| Agent/docs guidance | Local link/content review and credential review |
-| Application/tooling code | `mise run check` and credential review |
-| Frontend/runtime/build | Above plus `mise run build`; inspect direct navigation and hydration |
+| Change                     | Required checks beyond diff/content review                                                                            |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Agent/docs guidance        | Local link/content review and credential review                                                                       |
+| Application/tooling code   | `mise run check` and credential review                                                                                |
+| Frontend/runtime/build     | Above plus `mise run build`; inspect direct navigation and hydration                                                  |
 | Meeting APIs/model/storage | Above plus existing HTTP tests against isolated local Gatsby; exercise retries, duplicate names and concurrent writes |
-| Meeting calendar/time UI | Meeting checks plus DST, multiple imports, manual edits and presets |
-| Public UI/content/assets | Build plus changed pages at mobile/desktop widths, keyboard/focus, SEO and asset/download links |
-| QR generator | Build plus scan PNG/SVG exports with transparent and white backgrounds on suitable backdrops |
-| Routing/hosting config | Build plus direct visits/refreshes of affected routes, public/API routes and existing redirects |
+| Meeting calendar/time UI   | Meeting checks plus DST, multiple imports, manual edits and presets                                                   |
+| Public UI/content/assets   | Build plus changed pages at mobile/desktop widths, keyboard/focus, SEO and asset/download links                       |
+| QR generator               | Build plus scan PNG/SVG exports with transparent and white backgrounds on suitable backdrops                          |
+| Routing/hosting config     | Build plus direct visits/refreshes of affected routes, public/API routes and existing redirects                       |
 
 Always run `git diff --check`. A Gatsby build and HTTP tests do not verify visual
 appearance, keyboard behavior, or QR scannability. Report manual checks actually

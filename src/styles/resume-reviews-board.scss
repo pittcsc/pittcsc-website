@@ -19,7 +19,12 @@ $rrb-accent-hover: #1b3073;
 
 .csc-rrb {
   color: $rrb-text;
-  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family:
+    "Inter",
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
   display: grid;
   gap: 16px;
 }

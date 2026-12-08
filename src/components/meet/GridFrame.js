@@ -49,7 +49,9 @@ export default function GridFrame({
                 key={iso}
                 className="meet-daybtn"
                 onClick={onDayHeader ? () => onDayHeader(colIndex) : undefined}
-                title={onDayHeader ? `${dayHeaderHint} ${label.dowLong}` : undefined}
+                title={
+                  onDayHeader ? `${dayHeaderHint} ${label.dowLong}` : undefined
+                }
                 aria-label={
                   onDayHeader
                     ? `${dayHeaderHint} ${label.dowLong}, ${label.md}`
@@ -71,15 +73,23 @@ export default function GridFrame({
                   className="meet-timebtn"
                   data-hour={isHour}
                   style={{ gridRow: rowIndex + 2 }}
-                  onClick={onTimeHeader ? () => onTimeHeader(rowIndex) : undefined}
-                  title={onTimeHeader ? `${timeHeaderHint} ${timeLabel(minute)}` : undefined}
+                  onClick={
+                    onTimeHeader ? () => onTimeHeader(rowIndex) : undefined
+                  }
+                  title={
+                    onTimeHeader
+                      ? `${timeHeaderHint} ${timeLabel(minute)}`
+                      : undefined
+                  }
                   aria-label={
                     onTimeHeader
                       ? `${timeHeaderHint} ${timeLabel(minute)} on every day`
                       : timeLabel(minute)
                   }
                 >
-                  {isHour ? timeLabel(minute, { compact: true }) : timeLabel(minute)}
+                  {isHour
+                    ? timeLabel(minute, { compact: true })
+                    : timeLabel(minute)}
                 </button>
 
                 {cols.map((iso, colIndex) => {

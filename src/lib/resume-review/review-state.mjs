@@ -83,10 +83,18 @@ export function normalizeReviewState(raw) {
   }
   return {
     version: REVIEW_STATE_VERSION,
-    comments: Array.isArray(raw.comments) ? raw.comments.map((c) => ({ ...c })) : [],
-    strokes: Array.isArray(raw.strokes) ? raw.strokes.map((s) => ({ ...s })) : [],
-    scanPins: Array.isArray(raw.scanPins) ? raw.scanPins.map((p) => ({ ...p })) : [],
-    scanFlags: Array.isArray(raw.scanFlags) ? raw.scanFlags.map((f) => ({ ...f })) : [],
+    comments: Array.isArray(raw.comments)
+      ? raw.comments.map((c) => ({ ...c }))
+      : [],
+    strokes: Array.isArray(raw.strokes)
+      ? raw.strokes.map((s) => ({ ...s }))
+      : [],
+    scanPins: Array.isArray(raw.scanPins)
+      ? raw.scanPins.map((p) => ({ ...p }))
+      : [],
+    scanFlags: Array.isArray(raw.scanFlags)
+      ? raw.scanFlags.map((f) => ({ ...f }))
+      : [],
     acceptedRewrites:
       raw.acceptedRewrites && typeof raw.acceptedRewrites === "object"
         ? { ...raw.acceptedRewrites }
@@ -164,7 +172,9 @@ export function toggleCommentResolved(state, commentId) {
   return {
     ...base,
     comments: base.comments.map((c) =>
-      c.id === commentId ? { ...c, resolved: !c.resolved, updatedAt: nowIso() } : c,
+      c.id === commentId
+        ? { ...c, resolved: !c.resolved, updatedAt: nowIso() }
+        : c,
     ),
   };
 }
@@ -279,7 +289,10 @@ export function redoStroke(history) {
 
 export function addStroke(state, strokeInput) {
   const base = normalizeReviewState(state);
-  const nextHistory = commitStroke(createStrokeHistory(base.strokes), strokeInput);
+  const nextHistory = commitStroke(
+    createStrokeHistory(base.strokes),
+    strokeInput,
+  );
   return {
     ...base,
     strokes: nextHistory.present,

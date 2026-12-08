@@ -59,7 +59,8 @@
   border-bottom: 2px solid currentColor;
   transform: translateY(-0.15rem) rotate(45deg);
 }
-.csc-directory-filter-toggle[aria-expanded="true"] .csc-directory-filter-chevron {
+.csc-directory-filter-toggle[aria-expanded="true"]
+  .csc-directory-filter-chevron {
   transform: translateY(0.15rem) rotate(225deg);
 }
 .csc-directory-filter-panel {
@@ -178,7 +179,10 @@
   border: 1px solid $acc-line;
   border-radius: 0.75rem;
   background: #ffffff;
-  transition: border-color 120ms, background 120ms, box-shadow 120ms;
+  transition:
+    border-color 120ms,
+    background 120ms,
+    box-shadow 120ms;
 
   &:hover {
     border-color: #c5cedb;
@@ -247,7 +251,9 @@
   white-space: nowrap;
   padding: 0.25rem 0.5rem;
   border-radius: 0.4rem;
-  transition: color 120ms, background 120ms;
+  transition:
+    color 120ms,
+    background 120ms;
 
   &:hover,
   &:focus-visible {
@@ -322,7 +328,10 @@
   font-size: 0.84rem;
   font-weight: 600;
   cursor: pointer;
-  transition: background 120ms, border-color 120ms, color 120ms;
+  transition:
+    background 120ms,
+    border-color 120ms,
+    color 120ms;
 
   &:hover,
   &:focus-visible {
@@ -353,7 +362,10 @@
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
-  transition: background 120ms, border-color 120ms, color 120ms;
+  transition:
+    background 120ms,
+    border-color 120ms,
+    color 120ms;
 
   &:hover,
   &:hover:not(:disabled) {
@@ -513,7 +525,10 @@
     text-decoration: none;
     white-space: nowrap;
     cursor: pointer;
-    transition: background 120ms, border-color 120ms, color 120ms;
+    transition:
+      background 120ms,
+      border-color 120ms,
+      color 120ms;
 
     &:hover,
     &:hover:not(:disabled) {

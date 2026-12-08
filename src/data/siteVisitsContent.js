@@ -9,7 +9,10 @@ export const siteVisitsContent = {
   quickFacts: [
     { label: "Where", value: "Pittsburgh-area tech offices" },
     { label: "Who it's for", value: "Pitt CSC members" },
-    { label: "What happens", value: "Office tours, employee Q&As, and recruiting chats" },
+    {
+      label: "What happens",
+      value: "Office tours, employee Q&As, and recruiting chats",
+    },
   ],
   description: [
     "Site Visits are organized club trips to Pittsburgh-area tech offices so you can tour real engineering workspaces and see team culture firsthand. Past trips have taken members to Google, Microsoft, Dick's Sporting Goods, CGI, Aurora, and Duolingo.",

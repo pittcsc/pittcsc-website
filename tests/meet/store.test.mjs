@@ -27,7 +27,10 @@ test("a meeting round-trips and a missing one is null", async () => {
   const { a, cleanup } = await twoProcesses();
   try {
     await a.putMeeting("abc1234", { name: "Retro", participants: [] });
-    assert.deepEqual(await a.getMeeting("abc1234"), { name: "Retro", participants: [] });
+    assert.deepEqual(await a.getMeeting("abc1234"), {
+      name: "Retro",
+      participants: [],
+    });
     assert.equal(await a.getMeeting("nothere"), null);
   } finally {
     cleanup();
@@ -69,14 +72,20 @@ test("concurrent writers from separate processes never lose an answer", async ()
         return m;
       });
 
-    const settled = await Promise.allSettled(names.map((n, i) => add(i % 2 ? a : b, n)));
-    assert.equal(settled.filter((r) => r.status === "rejected").length, 0, "no writer gave up");
+    const settled = await Promise.allSettled(
+      names.map((n, i) => add(i % 2 ? a : b, n)),
+    );
+    assert.equal(
+      settled.filter((r) => r.status === "rejected").length,
+      0,
+      "no writer gave up",
+    );
 
     const final = await a.getMeeting("abc1234");
     assert.deepEqual(
       final.participants.map((p) => p.name).sort(),
       names.slice().sort(),
-      "every concurrent write landed exactly once"
+      "every concurrent write landed exactly once",
     );
   } finally {
     cleanup();
@@ -88,7 +97,11 @@ test("health status reports durability honestly and leaks nothing", async () => 
   try {
     const s = await a.storeStatus();
     assert.equal(s.store, "file");
-    assert.equal(s.durable, false, "a local file on serverless is not durable, and says so");
+    assert.equal(
+      s.durable,
+      false,
+      "a local file on serverless is not durable, and says so",
+    );
     assert.equal(s.reachable, true);
     assert.ok(!/Bearer|[A-Za-z0-9_-]{32,}/.test(JSON.stringify(s)));
   } finally {

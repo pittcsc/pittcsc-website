@@ -9,6 +9,7 @@ const RELEASE_EVENTS = ["pointerup", "pointercancel", "blur"];
 export function bindDragRelease(target, onRelease) {
   for (const name of RELEASE_EVENTS) target.addEventListener(name, onRelease);
   return () => {
-    for (const name of RELEASE_EVENTS) target.removeEventListener(name, onRelease);
+    for (const name of RELEASE_EVENTS)
+      target.removeEventListener(name, onRelease);
   };
 }

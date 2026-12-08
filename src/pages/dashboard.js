@@ -58,7 +58,12 @@ export default function Dashboard({ location }) {
   const account = /^\/dashboard\/account\/?$/.test(location.pathname);
 
   useEffect(() => {
-    if (authenticated && !auth.identity.complete && !account && !sharedReviewToken) {
+    if (
+      authenticated &&
+      !auth.identity.complete &&
+      !account &&
+      !sharedReviewToken
+    ) {
       const returnTo = safeReturnTo(
         location.pathname + location.search + location.hash,
       );
@@ -95,7 +100,10 @@ export default function Dashboard({ location }) {
       websiteLink={!authenticated || account}
       flat={authenticated && isResumeReviews}
     >
-      {authenticated && !auth.identity.complete && !account && !sharedReviewToken ? (
+      {authenticated &&
+      !auth.identity.complete &&
+      !account &&
+      !sharedReviewToken ? (
         <p role="status">Taking you to profile setup…</p>
       ) : authenticated ? (
         <>

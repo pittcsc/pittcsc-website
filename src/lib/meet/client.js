@@ -27,7 +27,9 @@ async function request(url, options) {
   }
 
   if (!res.ok) {
-    const err = new Error((payload && payload.error) || "Something went wrong.");
+    const err = new Error(
+      (payload && payload.error) || "Something went wrong.",
+    );
     err.status = res.status;
     err.payload = payload;
     throw err;
@@ -43,7 +45,9 @@ async function request(url, options) {
  */
 export async function fetchHealth() {
   try {
-    const res = await fetch("/api/meet/health", { headers: { Accept: "application/json" } });
+    const res = await fetch("/api/meet/health", {
+      headers: { Accept: "application/json" },
+    });
     return await res.json();
   } catch (e) {
     return null;
@@ -102,7 +106,9 @@ export async function fetchMeeting(code, { fresh = false } = {}) {
   }
 
   if (!res.ok) {
-    const err = new Error((payload && payload.error) || "Something went wrong.");
+    const err = new Error(
+      (payload && payload.error) || "Something went wrong.",
+    );
     err.status = res.status;
     err.payload = payload;
     throw err;
@@ -181,7 +187,10 @@ export function forgetMeeting(code) {
 export function rememberMeeting(entry) {
   if (typeof window === "undefined" || !entry || !entry.code) return;
   const existing = recentMeetings().filter((m) => m.code !== entry.code);
-  write(`${NS}.recent`, [{ ...entry, seenAt: Date.now() }, ...existing].slice(0, 6));
+  write(
+    `${NS}.recent`,
+    [{ ...entry, seenAt: Date.now() }, ...existing].slice(0, 6),
+  );
 }
 
 /* -------------------------------- clipboard -------------------------------- */

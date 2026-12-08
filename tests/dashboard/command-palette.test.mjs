@@ -61,10 +61,7 @@ test("staff additionally see the staff home and every staff tool", () => {
     "/dashboard/staff/user-management",
   );
   assert.equal(byLabel["My account"].to, "/dashboard/account");
-  assert.equal(
-    byLabel["Your submissions"].to,
-    "/dashboard/points/submissions",
-  );
+  assert.equal(byLabel["Your submissions"].to, "/dashboard/points/submissions");
 });
 
 test("command ids are unique so they can key list items and option ids", () => {

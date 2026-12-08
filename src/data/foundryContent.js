@@ -7,10 +7,22 @@ export const foundryContent = {
   cardBlurb:
     "A smaller community for consistent builders: interview practice, project work, presentations, and peer accountability.",
   quickFacts: [
-    { label: "How you qualify", value: "50 points in any rolling 30-day window" },
-    { label: "What counts", value: "LeetCode, research papers, public GitHub PRs or commits" },
-    { label: "Who it's for", value: "Members who want structured reps and accountability" },
-    { label: "Eligibility", value: "Rolling year-round (tracked on your dashboard)" },
+    {
+      label: "How you qualify",
+      value: "50 points in any rolling 30-day window",
+    },
+    {
+      label: "What counts",
+      value: "LeetCode, research papers, public GitHub PRs or commits",
+    },
+    {
+      label: "Who it's for",
+      value: "Members who want structured reps and accountability",
+    },
+    {
+      label: "Eligibility",
+      value: "Rolling year-round (tracked on your dashboard)",
+    },
   ],
   description: [
     "Foundry is our newer, smaller community for Pitt CSC members who want more out of the club. It's built around consistent work and pushing yourself alongside people who are excited to improve, with structured interview practice, student presentations, project building, mentorship, and peer accountability.",

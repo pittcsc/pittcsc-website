@@ -8,8 +8,14 @@ export const z2oContent = {
     "Student-run fall workshop series covering resumes, recruiting, and interviews for your first tech internship.",
   quickFacts: [
     { label: "When", value: "First few weeks of the fall semester" },
-    { label: "Who it's for", value: "Underclassmen and anyone new to tech recruiting" },
-    { label: "Format", value: "In-person workshops, reviews, and sponsor sessions" },
+    {
+      label: "Who it's for",
+      value: "Underclassmen and anyone new to tech recruiting",
+    },
+    {
+      label: "Format",
+      value: "In-person workshops, reviews, and sponsor sessions",
+    },
     { label: "Experience needed", value: "None" },
   ],
   description: [

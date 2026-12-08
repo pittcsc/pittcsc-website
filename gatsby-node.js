@@ -147,26 +147,38 @@ exports.onPostBuild = async ({ graphql, reporter }) => {
   `);
 
   if (result.errors) {
-    reporter.panicOnBuild("Failed to query pages for sitemap generation", result.errors);
+    reporter.panicOnBuild(
+      "Failed to query pages for sitemap generation",
+      result.errors,
+    );
     return;
   }
 
-  const [{ collectSitemapUrls, renderSitemapXml }, { loadLeadershipData }, machineReadable] =
-    await Promise.all([
-      import("./src/lib/site/sitemap.mjs"),
-      import("./src/lib/site/leadership.mjs"),
-      import("./src/lib/site/machineReadable.mjs"),
-    ]);
+  const [
+    { collectSitemapUrls, renderSitemapXml },
+    { loadLeadershipData },
+    machineReadable,
+  ] = await Promise.all([
+    import("./src/lib/site/sitemap.mjs"),
+    import("./src/lib/site/leadership.mjs"),
+    import("./src/lib/site/machineReadable.mjs"),
+  ]);
 
   const siteUrl =
     result.data?.site?.siteMetadata?.siteUrl ||
     result.data?.site?.siteMetadata?.url ||
     "https://pittcsc.org";
-  const pagePaths = (result.data?.allSitePage?.nodes || []).map((node) => node.path);
+  const pagePaths = (result.data?.allSitePage?.nodes || []).map(
+    (node) => node.path,
+  );
   const sitemapUrls = collectSitemapUrls(siteUrl, pagePaths);
   const publicDir = path.join(__dirname, "public");
 
-  fs.writeFileSync(path.join(publicDir, "sitemap.xml"), renderSitemapXml(sitemapUrls), "utf8");
+  fs.writeFileSync(
+    path.join(publicDir, "sitemap.xml"),
+    renderSitemapXml(sitemapUrls),
+    "utf8",
+  );
 
   const leadership = loadLeadershipData(__dirname);
   for (const [filePath, content] of Object.entries(
@@ -175,5 +187,7 @@ exports.onPostBuild = async ({ graphql, reporter }) => {
     fs.writeFileSync(path.join(publicDir, filePath), content, "utf8");
   }
 
-  reporter.info(`Generated public/sitemap.xml with ${sitemapUrls.length} URLs and machine-readable summaries.`);
+  reporter.info(
+    `Generated public/sitemap.xml with ${sitemapUrls.length} URLs and machine-readable summaries.`,
+  );
 };

@@ -48,7 +48,10 @@ export function makeId() {
 }
 
 export function slotsPerDay(meeting) {
-  return Math.max(0, Math.round((meeting.endMin - meeting.startMin) / SLOT_MIN));
+  return Math.max(
+    0,
+    Math.round((meeting.endMin - meeting.startMin) / SLOT_MIN),
+  );
 }
 
 export function slotCount(meeting) {
@@ -105,7 +108,7 @@ export function enumerateSlots(meeting) {
         minute,
         utcMs: zonedToUtcMs(
           { y: parsed.y, m: parsed.m, d: parsed.d, minute },
-          meeting.tz
+          meeting.tz,
         ),
       };
     }
@@ -173,7 +176,8 @@ export function normalizeCreate(body) {
 
   const startMin = toSlotMinute(body && body.startMin, 9 * 60);
   const endMin = toSlotMinute(body && body.endMin, 21 * 60);
-  if (endMin <= startMin) fail("The end time has to come after the start time.");
+  if (endMin <= startMin)
+    fail("The end time has to come after the start time.");
   if (endMin > 1440) fail("The daily window has to end by midnight.");
 
   const span = endMin - startMin;
@@ -199,7 +203,9 @@ export function normalizeCreate(body) {
 export function normalizeRespond(meeting, body) {
   const name = normalizeName(body && body.name);
   if (!name) fail("Enter a name so the group knows who you are.");
-  const slots = encodeSlots(decodeSlots(body && body.slots, slotCount(meeting)));
+  const slots = encodeSlots(
+    decodeSlots(body && body.slots, slotCount(meeting)),
+  );
   const source = ["manual", "google", "ics"].includes(body && body.source)
     ? body.source
     : "manual";

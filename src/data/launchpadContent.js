@@ -8,8 +8,14 @@ export const launchpadContent = {
     "Hands-on software engineering workshops covering dev setup, data, UIs, and deployment to get you ready to build.",
   quickFacts: [
     { label: "Focus", value: "Practical software engineering fundamentals" },
-    { label: "Who it's for", value: "Students ready to build beyond intro class assignments" },
-    { label: "Great prep for", value: "Dev Lab, CSC Hacks, side projects, and internships" },
+    {
+      label: "Who it's for",
+      value: "Students ready to build beyond intro class assignments",
+    },
+    {
+      label: "Great prep for",
+      value: "Dev Lab, CSC Hacks, side projects, and internships",
+    },
   ],
   description: [
     "Launchpad is our hands-on software engineering workshop series built to teach the practical skills that take you from class assignments to shipping real apps. We walk through managing dev environments, writing application logic, working with data, creating intuitive user interfaces, and deploying live projects.",

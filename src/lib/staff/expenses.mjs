@@ -13,7 +13,9 @@ export function expensesPath(eventID) {
 
 export function receiptPath(eventID, receiptID, amountCents) {
   const path = eventPath(eventID, `receipts/${encodeURIComponent(receiptID)}`);
-  return amountCents === undefined ? path : `${path}?amountCents=${amountCents}`;
+  return amountCents === undefined
+    ? path
+    : `${path}?amountCents=${amountCents}`;
 }
 
 export function receiptAmountPath(eventID, receiptID) {

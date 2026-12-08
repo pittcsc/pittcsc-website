@@ -164,7 +164,7 @@ export function findCatalogEntry({ slug, title }) {
     const normalized = title.trim().toLowerCase();
     return (
       INITIATIVE_CATALOG.find(
-        (item) => item.name.toLowerCase() === normalized
+        (item) => item.name.toLowerCase() === normalized,
       ) || null
     );
   }
@@ -177,13 +177,13 @@ export function getRelatedInitiatives({ slug, title, category, count = 3 }) {
   const targetCategory = category || current?.category;
 
   const candidates = INITIATIVE_CATALOG.filter(
-    (item) => item.slug !== currentSlug
+    (item) => item.slug !== currentSlug,
   );
   const sameCategory = candidates.filter(
-    (item) => targetCategory && item.category === targetCategory
+    (item) => targetCategory && item.category === targetCategory,
   );
   const others = candidates.filter(
-    (item) => !targetCategory || item.category !== targetCategory
+    (item) => !targetCategory || item.category !== targetCategory,
   );
 
   return [...sameCategory, ...others].slice(0, count);
