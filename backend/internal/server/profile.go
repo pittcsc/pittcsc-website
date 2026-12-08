@@ -19,6 +19,7 @@ type profileStore interface {
 	ClaimAlumni(context.Context, string) (profile.Record, error)
 	UnclaimAlumni(context.Context, string) (profile.Record, error)
 	SetDetailsShared(context.Context, string, bool) (profile.Record, error)
+	AnswerResumeSharePrompt(context.Context, string, bool) (profile.Record, error)
 }
 
 func writeJSONError(w http.ResponseWriter, status int, message string) {
@@ -43,6 +44,8 @@ func writeProfileError(w http.ResponseWriter, err error) {
 		writeJSONError(w, http.StatusBadRequest, "Choose a contact email different from your Pitt sign-in address.")
 	case errors.Is(err, profile.ErrInvalid):
 		writeJSONError(w, http.StatusBadRequest, "Check your profile fields. Names can have up to 100 characters, career fields up to 160, bio up to 2000, contact email must be valid, and the website must be an HTTPS URL. Graduation year must be 1900–2100, with up to eight distinct majors of 120 characters each.")
+	case errors.Is(err, profile.ErrNoResume):
+		writeJSONError(w, http.StatusConflict, "Upload your resume first.")
 	case errors.Is(err, profile.ErrNotFound):
 		writeJSONError(w, http.StatusNotFound, "This file has not been uploaded.")
 	case errors.Is(err, profile.ErrFileTooLarge):
@@ -187,6 +190,34 @@ func registerProfileRoutes(mux *http.ServeMux, authentication authenticator, pro
 		}
 		writeProfile(w, record, identity)
 	}))
+	mux.HandleFunc("PUT /profile/resume-share-prompt", withCompleteProfile(authentication, profiles, 5*time.Second, func(w http.ResponseWriter, r *http.Request, identity auth.Identity, _ profile.Record) {
+		mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+		if err != nil || mediaType != "application/json" {
+			writeJSONError(w, http.StatusUnsupportedMediaType, "Send the answer as JSON.")
+			return
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, 1024)
+		decoder := json.NewDecoder(r.Body)
+		decoder.DisallowUnknownFields()
+		var input *struct {
+			Action string `json:"action"`
+		}
+		if err := decoder.Decode(&input); err != nil || input == nil || (input.Action != "share" && input.Action != "dismiss") {
+			writeJSONError(w, http.StatusBadRequest, `Send an action of "share" or "dismiss".`)
+			return
+		}
+		if err := decoder.Decode(new(any)); err != io.EOF {
+			writeJSONError(w, http.StatusBadRequest, "Send one answer object.")
+			return
+		}
+		record, err := profiles.AnswerResumeSharePrompt(r.Context(), identity.ID, input.Action == "share")
+		if err != nil {
+			writeProfileError(w, err)
+			return
+		}
+		writeProfile(w, record, identity)
+	}))
+	mux.HandleFunc("OPTIONS /profile/resume-share-prompt", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusNoContent) })
 	mux.HandleFunc("OPTIONS /profile", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusNoContent) })
 	mux.HandleFunc("OPTIONS /profile/alumni", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusNoContent) })
 	mux.HandleFunc("OPTIONS /profile/sharing", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusNoContent) })

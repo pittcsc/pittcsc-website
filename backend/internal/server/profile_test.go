@@ -25,6 +25,8 @@ type profilesStub struct {
 	unclaims   int
 	shares     int
 	shared     bool
+	answers    int
+	answer     bool
 }
 
 func (s *profilesStub) GetOrCreate(ctx context.Context, id string) (profile.Record, error) {
@@ -51,6 +53,12 @@ func (s *profilesStub) SetDetailsShared(_ context.Context, id string, shared boo
 	s.shares++
 	s.shared = shared
 	return profile.Record{DetailsShared: shared, Majors: []string{}}, s.err
+}
+func (s *profilesStub) AnswerResumeSharePrompt(_ context.Context, id string, share bool) (profile.Record, error) {
+	s.userID = id
+	s.answers++
+	s.answer = share
+	return profile.Record{DetailsShared: share, Majors: []string{}}, s.err
 }
 func verifiedAuth() authenticator {
 	return authenticateFunc(func(ctx context.Context, header string) (auth.Identity, error) {
@@ -231,5 +239,33 @@ func TestProfileRequestLimitsAndPreflight(t *testing.T) {
 	large := `{"firstName":"` + strings.Repeat("a", 17000) + `"}`
 	if w := profileRequest(t, &profilesStub{}, "PUT", "/profile", large, "valid"); w.Code != 400 {
 		t.Fatal("large payload accepted")
+	}
+}
+
+func TestResumeSharePromptAnswer(t *testing.T) {
+	store := &profilesStub{}
+	if w := profileRequest(t, store, "PUT", "/profile/resume-share-prompt", `{"action":"share"}`, ""); w.Code != 401 || store.answers != 0 {
+		t.Fatal("anonymous request answered the prompt")
+	}
+	store = &profilesStub{incomplete: true}
+	if w := profileRequest(t, store, "PUT", "/profile/resume-share-prompt", `{"action":"share"}`, "valid"); w.Code != 403 || store.answers != 0 {
+		t.Fatal("incomplete member answered the prompt")
+	}
+	for _, body := range []string{``, `null`, `{}`, `{"action":"yes"}`, `{"action":"share","userId":"other"}`, `{"action":"share"}{"action":"dismiss"}`, `["share"]`} {
+		store = &profilesStub{}
+		if w := profileRequest(t, store, "PUT", "/profile/resume-share-prompt", body, "valid"); w.Code != 400 || store.answers != 0 {
+			t.Fatalf("invalid answer accepted: %q", body)
+		}
+	}
+	for action, share := range map[string]bool{"share": true, "dismiss": false} {
+		store = &profilesStub{}
+		w := profileRequest(t, store, "PUT", "/profile/resume-share-prompt", `{"action":"`+action+`"}`, "valid")
+		if w.Code != 200 || store.answers != 1 || store.answer != share || store.userID != "verified-owner" || w.Header().Get("Cache-Control") != "no-store" {
+			t.Fatalf("%s was not applied to the verified owner: %d", action, w.Code)
+		}
+	}
+	store = &profilesStub{err: profile.ErrNoResume}
+	if w := profileRequest(t, store, "PUT", "/profile/resume-share-prompt", `{"action":"share"}`, "valid"); w.Code != 409 {
+		t.Fatalf("share without a resume returned %d", w.Code)
 	}
 }

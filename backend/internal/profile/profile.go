@@ -19,38 +19,41 @@ var (
 	ErrSuspended           = errors.New("account suspended")
 	ErrInvalid             = errors.New("invalid profile")
 	ErrNotFound            = errors.New("asset not found")
+	ErrNoResume            = errors.New("no resume uploaded")
 	ErrIncomplete          = errors.New("profile incomplete")
 	ErrContactMatchesLogin = errors.New("contact email matches sign-in email")
 )
 
 type Record struct {
-	Roles                   []string  `json:"-"`
-	IsAlumni                bool      `json:"isAlumni"`
-	AlumniClaimed           bool      `json:"alumniClaimed"`
-	FirstName               *string   `json:"firstName"`
-	LastName                *string   `json:"lastName"`
-	PreferredName           *string   `json:"preferredName"`
-	GraduationYear          *int      `json:"graduationYear"`
-	Majors                  []string  `json:"majors"`
-	GitHubUsername          *string   `json:"githubUsername"`
-	LeetCodeUsername        *string   `json:"leetcodeUsername"`
-	LinkedInUsername        *string   `json:"linkedinUsername"`
-	CurrentCompany          *string   `json:"currentCompany"`
-	JobTitle                *string   `json:"jobTitle"`
-	Location                *string   `json:"location"`
-	Bio                     *string   `json:"bio"`
-	PersonalWebsite         *string   `json:"personalWebsite"`
-	OffersCoffee            bool      `json:"offersCoffee"`
-	OffersMentorship        bool      `json:"offersMentorship"`
-	OffersReferrals         bool      `json:"offersReferrals"`
-	OffersResumeReview      bool      `json:"offersResumeReview"`
-	ContactEmail            *string   `json:"contactEmail"`
-	PointsLeaderboardShared bool      `json:"pointsLeaderboardShared"`
-	DetailsShared           bool      `json:"detailsShared"`
-	Complete                bool      `json:"complete"`
-	HasAvatar               bool      `json:"hasAvatar"`
-	HasResume               bool      `json:"hasResume"`
-	UpdatedAt               time.Time `json:"updatedAt"`
+	Roles                   []string `json:"-"`
+	IsAlumni                bool     `json:"isAlumni"`
+	AlumniClaimed           bool     `json:"alumniClaimed"`
+	FirstName               *string  `json:"firstName"`
+	LastName                *string  `json:"lastName"`
+	PreferredName           *string  `json:"preferredName"`
+	GraduationYear          *int     `json:"graduationYear"`
+	Majors                  []string `json:"majors"`
+	GitHubUsername          *string  `json:"githubUsername"`
+	LeetCodeUsername        *string  `json:"leetcodeUsername"`
+	LinkedInUsername        *string  `json:"linkedinUsername"`
+	CurrentCompany          *string  `json:"currentCompany"`
+	JobTitle                *string  `json:"jobTitle"`
+	Location                *string  `json:"location"`
+	Bio                     *string  `json:"bio"`
+	PersonalWebsite         *string  `json:"personalWebsite"`
+	OffersCoffee            bool     `json:"offersCoffee"`
+	OffersMentorship        bool     `json:"offersMentorship"`
+	OffersReferrals         bool     `json:"offersReferrals"`
+	OffersResumeReview      bool     `json:"offersResumeReview"`
+	ContactEmail            *string  `json:"contactEmail"`
+	PointsLeaderboardShared bool     `json:"pointsLeaderboardShared"`
+	DetailsShared           bool     `json:"detailsShared"`
+	Complete                bool     `json:"complete"`
+	HasAvatar               bool     `json:"hasAvatar"`
+	HasResume               bool     `json:"hasResume"`
+	// True while the member has an unanswered invitation to share a resume for review.
+	ResumeSharePrompt bool      `json:"resumeSharePrompt"`
+	UpdatedAt         time.Time `json:"updatedAt"`
 }
 
 type Input struct {
@@ -252,7 +255,7 @@ func (s Store) GetOrCreate(ctx context.Context, authUserID string) (Record, erro
 func (s Store) Get(ctx context.Context, authUserID string) (Record, error) {
 	var record Record
 	var status string
-	var alumniYearEligible bool
+	var alumniYearEligible, promptPending bool
 	err := s.DB.QueryRow(ctx, `
 		select first_name, last_name, preferred_name, graduation_year, majors,
 		  github_username, leetcode_username, linkedin_username,
@@ -261,7 +264,8 @@ func (s Store) Get(ctx context.Context, authUserID string) (Record, error) {
 		  contact_email, details_shared, points_leaderboard_shared,
 		  account_status, avatar_asset_id is not null, resume_asset_id is not null, updated_at,
 		  coalesce(graduation_year <= extract(year from statement_timestamp() at time zone 'America/New_York')::integer, false),
-		  array(select role from csc.user_roles where auth_user_id = $1::uuid order by role)
+		  array(select role from csc.user_roles where auth_user_id = $1::uuid order by role),
+		  resume_share_prompt = 'pending'
 		from csc.profiles where auth_user_id = $1::uuid
 	`, authUserID).Scan(&record.FirstName, &record.LastName, &record.PreferredName,
 		&record.GraduationYear, &record.Majors,
@@ -269,7 +273,7 @@ func (s Store) Get(ctx context.Context, authUserID string) (Record, error) {
 		&record.CurrentCompany, &record.JobTitle, &record.Location, &record.Bio, &record.PersonalWebsite,
 		&record.OffersCoffee, &record.OffersMentorship, &record.OffersReferrals, &record.OffersResumeReview,
 		&record.ContactEmail, &record.DetailsShared, &record.PointsLeaderboardShared,
-		&status, &record.HasAvatar, &record.HasResume, &record.UpdatedAt, &alumniYearEligible, &record.Roles)
+		&status, &record.HasAvatar, &record.HasResume, &record.UpdatedAt, &alumniYearEligible, &record.Roles, &promptPending)
 	if err != nil {
 		return Record{}, err
 	}
@@ -277,6 +281,8 @@ func (s Store) Get(ctx context.Context, authUserID string) (Record, error) {
 		return Record{}, ErrSuspended
 	}
 	record.Complete = complete(record)
+	// A member whose resume is already shared has nothing left to be asked.
+	record.ResumeSharePrompt = promptPending && record.Complete && !(record.DetailsShared && record.HasResume)
 	record.AlumniClaimed = slices.Contains(record.Roles, "alumni")
 	record.IsAlumni = alumniYearEligible && record.AlumniClaimed
 	return record, nil

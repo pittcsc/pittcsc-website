@@ -31,3 +31,43 @@ func (s Store) SetDetailsShared(ctx context.Context, authUserID string, shared b
 	}
 	return s.Get(ctx, authUserID)
 }
+
+// AnswerResumeSharePrompt records the member's answer to the invitation to
+// share a resume for review. Share turns profile sharing on, which is what
+// makes an uploaded resume open for review, and needs a resume on file.
+// Both answers are safe to repeat.
+func (s Store) AnswerResumeSharePrompt(ctx context.Context, authUserID string, share bool) (Record, error) {
+	if !share {
+		// Only an open invitation can be dismissed, so a late "not now" cannot
+		// overwrite the record that the member shared.
+		if _, err := s.DB.Exec(ctx, `update csc.profiles set resume_share_prompt = 'dismissed'
+			where auth_user_id = $1::uuid and account_status = 'active'
+			and resume_share_prompt = 'pending'`, authUserID); err != nil {
+			return Record{}, err
+		}
+		return s.Get(ctx, authUserID)
+	}
+	var id string
+	err := s.DB.QueryRow(ctx, `update csc.profiles
+		set details_shared = true,
+		  resume_share_prompt = case when resume_share_prompt = 'none' then 'none' else 'shared' end
+		where auth_user_id = $1::uuid and account_status = 'active'
+		and first_name is not null and last_name is not null
+		and graduation_year is not null and cardinality(majors) > 0
+		and resume_asset_id is not null
+		returning id::text`, authUserID).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		record, lookupErr := s.Get(ctx, authUserID)
+		if lookupErr != nil {
+			return Record{}, lookupErr
+		}
+		if !record.Complete {
+			return Record{}, ErrIncomplete
+		}
+		return Record{}, ErrNoResume
+	}
+	if err != nil {
+		return Record{}, err
+	}
+	return s.Get(ctx, authUserID)
+}

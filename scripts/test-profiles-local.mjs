@@ -457,6 +457,74 @@ async function main() {
     ).equals(replacementPDF),
     "Old resume remained after replacement",
   );
+  stage = "resume sharing invitation";
+  const invited = async (who) =>
+    (await (await api(who, "/profile")).json()).resumeSharePrompt;
+  const answerInvite = (who, action) =>
+    api(who, "/profile/resume-share-prompt", "PUT", JSON.stringify({ action }));
+  const inviteState = (id) =>
+    sql(`select resume_share_prompt from csc.profiles where auth_user_id = '${id}'`);
+  check(
+    (await invited(other)) === false && inviteState(other.id) === "none",
+    "An account created after the migration was invited",
+  );
+  sql(
+    `update csc.profiles set resume_share_prompt = 'pending' where auth_user_id in ('${owner.id}', '${other.id}')`,
+  );
+  check(
+    (await invited(owner)) === false,
+    "A member whose resume is already shared was invited",
+  );
+  check((await invited(other)) === true, "An existing member was not invited");
+  for (const body of [JSON.stringify({ action: "share", userId: owner.id }), JSON.stringify({ action: true }), "{}"]) {
+    check(
+      (await api(other, "/profile/resume-share-prompt", "PUT", body)).status === 400,
+      "Invalid invitation answer was accepted",
+    );
+  }
+  check(
+    (await answerInvite(other, "share")).status === 409 && (await invited(other)) === true,
+    "A member with no resume was marked as sharing",
+  );
+  const dismissals = await Promise.all(
+    Array.from({ length: 6 }, () => answerInvite(other, "dismiss")),
+  );
+  check(
+    dismissals.every((response) => response.status === 200) &&
+      inviteState(other.id) === "dismissed" &&
+      (await invited(other)) === false,
+    "Concurrent dismissals failed",
+  );
+  check(
+    (await (await api(other, "/profile")).json()).detailsShared === false,
+    "Dismissing the invitation changed sharing",
+  );
+  sql(`update csc.profiles set resume_share_prompt = 'pending' where auth_user_id = '${other.id}'`);
+  check(
+    (await api(other, "/profile/resume", "PUT", pdf, "application/pdf")).status === 204,
+    "Resume upload for the invitation failed",
+  );
+  const accepted = await Promise.all(
+    Array.from({ length: 6 }, () => answerInvite(other, "share")),
+  );
+  const sharedProfile = await (await api(other, "/profile")).json();
+  check(
+    accepted.every((response) => response.status === 200) &&
+      sharedProfile.detailsShared === true &&
+      sharedProfile.resumeSharePrompt === false &&
+      inviteState(other.id) === "shared",
+    "Concurrent share answers failed",
+  );
+  check(
+    (await answerInvite(other, "dismiss")).status === 200 && inviteState(other.id) === "shared",
+    "A late dismissal replaced the shared answer",
+  );
+  // Leave the second member as the later stages expect: unshared, no resume.
+  check(
+    (await api(other, "/profile/sharing", "PUT", JSON.stringify({ shared: false }))).status === 200 &&
+      (await api(other, "/profile/resume", "DELETE")).status === 204,
+    "Could not restore the second member",
+  );
   stage = "avatar uploads and rejected-file preservation";
   const png = Buffer.from(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
