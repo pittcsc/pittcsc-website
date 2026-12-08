@@ -1,8 +1,6 @@
 name: Micronit review
 
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
   # Lets a collaborator write "@micronit <question>" or "@micronit review" on a pull request.
   issue_comment:
     types: [created]
@@ -12,12 +10,12 @@ permissions:
   pull-requests: write
 
 concurrency:
-  group: micronit-${{ github.event.pull_request.number || github.event.issue.number }}-${{ github.event_name }}-${{ github.event.comment.id }}
+  group: micronit-${{ github.event.issue.number }}-${{ github.event.comment.id }}
   cancel-in-progress: true
 
 jobs:
   review:
-    if: github.event_name != 'issue_comment' || (github.event.issue.pull_request && contains(github.event.comment.body, 'micronit'))
+    if: github.event.issue.pull_request && contains(github.event.comment.body, 'micronit')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

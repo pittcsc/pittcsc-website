@@ -338,6 +338,10 @@ ship a change that alters the compiled functions.
 PRs targeting `crm-expansion` or `master` run the same checks and a Gatsby build
 using mise. They do not deploy, start Supabase, or need production credentials.
 
+Micronit is optional. On a pull request, eligible collaborators can comment
+`@micronit review` for a review or `@micronit <question>` to ask about the
+changes. Opening a pull request or pushing commits does not run Micronit.
+
 ## Troubleshooting
 
 - **`mise` not found:** install it using the link above, then open a new terminal.
