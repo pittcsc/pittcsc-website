@@ -70,40 +70,40 @@ function sliceMotions(slices) {
   let delay = 0;
   return slices.map((slice, index) => {
     const sweep = ((slice.end - slice.start) * 180) / Math.PI;
-    const duration = Math.round(Math.min(680, Math.max(340, sweep * 3.4)));
+    const duration = Math.round(Math.min(420, Math.max(240, 180 + sweep * 0.85)));
     const motion = { slice, index, turn: `-${sweep}deg`, delay, duration };
-    delay += Math.round(duration * 0.62);
+    delay += Math.round(duration * 0.42);
     return motion;
   });
 }
 
 function Pie({ slices, colors, label }) {
   return (
-    <div className="csc-staff-points-pie">
-      <svg viewBox="0 0 200 200" role="img" aria-label={label}>
-        {sliceMotions(slices).map(({ slice, index, turn, delay, duration }) => (
-          <g
-            key={slice.id || slice.code || slice.name}
-            className="csc-pie-slice"
-            style={{
-              "--slice-turn": turn,
-              animationDelay: `${delay}ms`,
-              animationDuration: `${duration}ms`,
-            }}
+    <div className="csc-staff-points-pie" role="img" aria-label={label}>
+      {sliceMotions(slices).map(({ slice, index, turn, delay, duration }) => (
+        <svg
+          key={slice.id || slice.code || slice.name}
+          className="csc-pie-slice"
+          viewBox="0 0 200 200"
+          aria-hidden={index === 0 ? undefined : true}
+          style={{
+            "--slice-turn": turn,
+            animationDelay: `${delay}ms`,
+            animationDuration: `${duration}ms`,
+          }}
+        >
+          <path
+            d={piePath(slice.start, slice.end)}
+            fill={colors[index]}
+            stroke="#ffffff"
+            strokeWidth="1.5"
           >
-            <path
-              d={piePath(slice.start, slice.end)}
-              fill={colors[index]}
-              stroke="#ffffff"
-              strokeWidth="1.5"
-            >
-              <title>
-                {slice.name || slice.label}: {slice.points} points
-              </title>
-            </path>
-          </g>
-        ))}
-      </svg>
+            <title>
+              {slice.name || slice.label}: {slice.points} points
+            </title>
+          </path>
+        </svg>
+      ))}
     </div>
   );
 }
