@@ -72,3 +72,366 @@
     margin-top: 1.5rem;
   }
 }
+
+.csc-auth .csc-staff-points {
+  .csc-staff-points-heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    column-gap: 1.5rem;
+    margin-top: 1.25rem;
+  }
+  .csc-staff-points-heading h1 {
+    margin: 0;
+  }
+  .csc-staff-points-heading p {
+    max-width: 55rem;
+    margin-top: 0.75rem;
+  }
+  .csc-staff-points-switch {
+    flex: 0 0 auto;
+    width: auto;
+    min-height: 0;
+    margin-top: 0.4rem;
+    padding: 0.15rem 0;
+    border: 0;
+    border-radius: 0.2rem;
+    background: none;
+    color: $acc-muted;
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.4;
+    cursor: pointer;
+
+    &:hover:not(:disabled),
+    &:focus-visible {
+      background: none;
+      color: $acc-navy;
+      text-decoration: underline;
+    }
+  }
+
+  .csc-staff-points-charts {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1rem;
+    margin-top: 1.5rem;
+  }
+  .csc-staff-points-chart {
+    min-width: 0;
+    padding: 1.25rem;
+    border: 1px solid $acc-hairline;
+    border-radius: 0.85rem;
+    background: $acc-mist;
+  }
+  .csc-staff-points-chart-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 0.75rem 1rem;
+    margin-bottom: 1rem;
+  }
+  .csc-staff-points-chart h2 {
+    margin: 0;
+    color: $acc-navy;
+    font-size: 1.05rem;
+    font-weight: 700;
+  }
+  .csc-staff-points-chart-head p {
+    margin: 0.25rem 0 0;
+    color: $acc-muted;
+    font-size: 0.875rem;
+    line-height: 1.4;
+  }
+  .csc-staff-points-chart select {
+    flex: 0 0 auto;
+    width: auto;
+    height: 2.25rem;
+    margin-top: 0;
+    padding: 0 1.75rem 0 0.75rem;
+    border-width: 1px;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: $acc-navy;
+    background-color: #fff;
+  }
+  .csc-staff-points-chart-body > p {
+    margin: 0;
+    color: $acc-muted;
+  }
+
+  .csc-staff-points-pie svg {
+    display: block;
+    width: min(100%, 16rem);
+    height: auto;
+    margin: 0 auto;
+  }
+  .csc-staff-points-legend {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    margin: 1rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .csc-staff-points-legend li {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+    color: $acc-ink;
+    font-size: 0.9375rem;
+  }
+  .csc-staff-points-legend a,
+  .csc-staff-points-bar a,
+  .csc-staff-points-scatter-names a {
+    color: $acc-navy;
+    font-weight: 700;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+
+    &:hover,
+    &:focus-visible {
+      text-decoration: underline;
+    }
+  }
+  .csc-staff-points-swatch {
+    flex: 0 0 auto;
+    width: 0.7rem;
+    height: 0.7rem;
+    border-radius: 999px;
+  }
+
+  .csc-staff-points-bars {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    max-height: 26rem;
+    margin: 0;
+    padding: 0 0.15rem 0 0;
+    overflow: auto;
+    list-style: none;
+  }
+  .csc-staff-points-bar {
+    display: grid;
+    grid-template-columns: minmax(5.5rem, 9rem) minmax(0, 1fr) auto;
+    gap: 0.65rem;
+    align-items: center;
+  }
+  .csc-staff-points-bar-name {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    color: $acc-ink;
+    font-size: 0.9375rem;
+    font-weight: 700;
+  }
+  .csc-staff-points-track {
+    display: block;
+    height: 0.85rem;
+    overflow: hidden;
+    border-radius: 999px;
+    background: #fff;
+  }
+  .csc-staff-points-bar-fill {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    transform-origin: left center;
+  }
+  .csc-staff-points-bars.is-members .csc-staff-points-bar-fill {
+    background: $acc-navy;
+  }
+  .csc-staff-points-bars.is-members .csc-staff-points-bar:hover .csc-staff-points-bar-fill,
+  .csc-staff-points-bars.is-members
+    .csc-staff-points-bar:focus-within
+    .csc-staff-points-bar-fill {
+    background: $acc-gold;
+  }
+  .csc-staff-points-bar-value {
+    color: $acc-ink;
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .csc-staff-points-sankey {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  .csc-staff-points-sankey-wrap {
+    position: relative;
+  }
+  .csc-staff-points-sankey-label {
+    fill: $acc-ink;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .csc-staff-points-sankey-summary {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .csc-staff-points-scatter {
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+  }
+  .csc-staff-points-plot {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 10;
+  }
+  .csc-staff-points-plot > svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .csc-staff-points-axis {
+    stroke: $acc-line;
+    stroke-width: 1;
+  }
+  .csc-staff-points-axis-label {
+    fill: $acc-muted;
+    font-family: inherit;
+    font-size: 11px;
+  }
+  .csc-staff-points-dot {
+    position: absolute;
+    width: 0.85rem;
+    height: 0.85rem;
+    transform: translate(-50%, -50%);
+  }
+  .csc-staff-points-dot-mark {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    background: $acc-navy;
+    box-shadow: 0 0 0 2px #fff;
+  }
+  .csc-staff-points-dot:hover .csc-staff-points-dot-mark,
+  .csc-staff-points-dot:focus-visible .csc-staff-points-dot-mark,
+  .csc-staff-points-dot:focus-within .csc-staff-points-dot-mark {
+    background: $acc-gold;
+  }
+  .csc-staff-points-dot-tip {
+    position: absolute;
+    bottom: 100%;
+    left: 50%;
+    z-index: 1;
+    display: none;
+    min-width: max-content;
+    padding: 0.35rem 0.5rem;
+    transform: translateX(-50%);
+    border-radius: 0.45rem;
+    background: $acc-ink;
+    color: #fff;
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.35;
+  }
+  .csc-staff-points-dot:hover .csc-staff-points-dot-tip,
+  .csc-staff-points-dot:focus-visible .csc-staff-points-dot-tip,
+  .csc-staff-points-dot:focus-within .csc-staff-points-dot-tip {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+  }
+  .csc-staff-points-dot-tip a {
+    color: #fff;
+    font-weight: 600;
+    text-decoration: underline;
+  }
+  .csc-staff-points-scatter-names {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 0.85rem;
+    max-height: 7.5rem;
+    margin: 0;
+    padding: 0;
+    overflow: auto;
+    list-style: none;
+  }
+  .csc-staff-points-scatter-names li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.2rem 0.55rem;
+  }
+  .csc-staff-points-scatter-names li > span {
+    color: $acc-muted;
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+  .csc-staff-points-scatter-names a {
+    font-size: 0.875rem;
+  }
+
+  [role="alert"] .csc-auth-secondary {
+    width: auto;
+    margin-top: 0.75rem;
+  }
+
+  @media (max-width: 520px) {
+    .csc-staff-points-bar {
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas:
+        "name value"
+        "track track";
+    }
+    .csc-staff-points-bar a,
+    .csc-staff-points-bar-name {
+      grid-area: name;
+    }
+    .csc-staff-points-bar-value {
+      grid-area: value;
+    }
+    .csc-staff-points-track {
+      grid-area: track;
+    }
+    .csc-staff-points-chart-head {
+      flex-wrap: wrap;
+    }
+  }
+
+  @media (min-width: 840px) {
+    .csc-staff-points-charts {
+      grid-template-columns: 1fr 1fr;
+      align-items: start;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .csc-draw {
+      animation: csc-points-draw 400ms ease;
+    }
+    .csc-staff-points-bar-fill {
+      animation: csc-points-grow 400ms ease;
+    }
+  }
+}
+
+@keyframes csc-points-draw {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes csc-points-grow {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}

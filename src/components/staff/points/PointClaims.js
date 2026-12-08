@@ -1,7 +1,10 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { navigate } from "gatsby";
+import { visualizeRequested } from "../../../lib/staff/point-claims.mjs";
 import { staffToolPath } from "../../../lib/staff/tools.mjs";
 import MemberLink from "../../member/MemberLink";
 import StaffBreadcrumb from "../StaffBreadcrumb";
+import PointClaimCharts from "./PointClaimCharts";
 import "../../../styles/staff/points.scss";
 
 const dateLabel = (value) =>
@@ -9,7 +12,8 @@ const dateLabel = (value) =>
     new Date(value),
   );
 
-export default function PointClaims({ identity, request }) {
+export default function PointClaims({ identity, request, search = "" }) {
+  const visualize = visualizeRequested(search);
   const [data, setData] = useState(null);
   const [categories, setCategories] = useState([]);
   const [page, setPage] = useState(1);
@@ -19,6 +23,10 @@ export default function PointClaims({ identity, request }) {
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [editor, setEditor] = useState(null);
+  const [summary, setSummary] = useState(null);
+  const [chartError, setChartError] = useState("");
+  const [chartLoading, setChartLoading] = useState(false);
+  const [chartAttempt, setChartAttempt] = useState(0);
   const labels = useMemo(
     () => Object.fromEntries(categories.map((item) => [item.code, item.label])),
     [categories],
@@ -48,6 +56,32 @@ export default function PointClaims({ identity, request }) {
       });
     return () => controller.abort();
   }, [identity.id, request, attempt]);
+
+  useEffect(() => {
+    if (!visualize) return undefined;
+    const controller = new AbortController();
+    setChartError("");
+    setChartLoading(true);
+    request("/staff/points/summary", {
+      userID: identity.id,
+      signal: controller.signal,
+    })
+      .then((value) => {
+        if (!controller.signal.aborted) setSummary(value);
+      })
+      .catch((failure) => {
+        if (!controller.signal.aborted) setChartError(failure.message);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setChartLoading(false);
+      });
+    return () => controller.abort();
+  }, [visualize, identity.id, request, chartAttempt]);
+
+  function showCharts(next) {
+    const path = staffToolPath("point-claims");
+    navigate(next ? `${path}?view=visualize` : path);
+  }
 
   function start(claim, action) {
     setError("");
@@ -122,12 +156,51 @@ export default function PointClaims({ identity, request }) {
 
   return (
     <section className="csc-staff csc-staff-points">
-      <StaffBreadcrumb current="Point claims" />
-      <h1>Point claims</h1>
-      <p>
-        Review submitted links, correct mistakes, or reverse invalid awards.
-        Members earn points as soon as they submit.
-      </p>
+      <StaffBreadcrumb current={visualize ? "Visualize" : "Point claims"}>
+        {visualize ? (
+          <button type="button" onClick={() => showCharts(false)}>
+            Point claims
+          </button>
+        ) : null}
+      </StaffBreadcrumb>
+      <div className="csc-staff-points-heading">
+        <div>
+          <h1>Point claims</h1>
+          <p>
+            {visualize
+              ? "Awarded points by activity and by member."
+              : "Review submitted links, correct mistakes, or reverse invalid awards. Members earn points as soon as they submit."}
+          </p>
+        </div>
+        <button
+          type="button"
+          className="csc-staff-points-switch"
+          onClick={() => showCharts(!visualize)}
+        >
+          {visualize ? "Back" : "Visualize"}
+        </button>
+      </div>
+      {visualize ? (
+        <>
+          {chartError && (
+            <div role="alert">
+              <p>{chartError}</p>
+              <button
+                type="button"
+                className="csc-auth-secondary"
+                onClick={() => setChartAttempt((value) => value + 1)}
+              >
+                Retry
+              </button>
+            </div>
+          )}
+          {chartLoading && !summary && !chartError && (
+            <p role="status">Loading point charts…</p>
+          )}
+          {summary && <PointClaimCharts summary={summary} />}
+        </>
+      ) : (
+        <>
       {error && (
         <div role="alert">
           <p>{error}</p>
@@ -288,6 +361,8 @@ export default function PointClaims({ identity, request }) {
         >
           {loadingMore ? "Loading…" : "Load more claims"}
         </button>
+      )}
+        </>
       )}
     </section>
   );

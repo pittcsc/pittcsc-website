@@ -107,6 +107,31 @@ type StaffPage struct {
 	HasMore bool    `json:"hasMore"`
 }
 
+// ActivityTotal is one submission type. Points count awarded claims only.
+// Awarded, Revoked, and Withdrawn count claims in that current status.
+type ActivityTotal struct {
+	Code      string `json:"code"`
+	Label     string `json:"label"`
+	Points    int    `json:"points"`
+	Awarded   int    `json:"awarded"`
+	Revoked   int    `json:"revoked"`
+	Withdrawn int    `json:"withdrawn"`
+}
+
+// MemberTotal is one person on the staff chart. Points and Claims count
+// awarded claims only. People with no awarded points are omitted.
+type MemberTotal struct {
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Points int    `json:"points"`
+	Claims int    `json:"claims"`
+}
+
+type Summary struct {
+	Activities []ActivityTotal `json:"activities"`
+	Members    []MemberTotal   `json:"members"`
+}
+
 func ParsePage(raw string) (int, error) {
 	if raw == "" {
 		return 1, nil

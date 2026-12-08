@@ -25,6 +25,7 @@ type pointStore interface {
 	Foundry(context.Context, string) (points.FoundryStatus, error)
 	Withdraw(context.Context, string, string) (points.Claim, error)
 	StaffList(context.Context, int) (points.StaffPage, error)
+	StaffSummary(context.Context) (points.Summary, error)
 	Moderate(context.Context, string, string, string, string) (points.Claim, error)
 	Correct(context.Context, string, string, points.Correction) (points.Claim, error)
 }
@@ -210,6 +211,14 @@ func registerPointRoutes(mux *http.ServeMux, authentication authenticator, profi
 		}
 		writeJSON(w, result)
 	}))
+	mux.HandleFunc("GET /staff/points/summary", staff(func(w http.ResponseWriter, r *http.Request, _ auth.Identity) {
+		result, err := store.StaffSummary(r.Context())
+		if err != nil {
+			writePointError(w, err)
+			return
+		}
+		writeJSON(w, result)
+	}))
 	moderate := func(action string) http.HandlerFunc {
 		return staff(func(w http.ResponseWriter, r *http.Request, identity auth.Identity) {
 			if !pointClaimID.MatchString(r.PathValue("id")) {
@@ -270,7 +279,7 @@ func registerPointRoutes(mux *http.ServeMux, authentication authenticator, profi
 	}))
 	for _, path := range []string{
 		"/points/categories", "/points/me", "/points/leaderboard", "/points/leaderboard/{id}/submissions", "/points/foundry", "/points/claims", "/points/claims/{id}",
-		"/staff/points/claims", "/staff/points/claims/{id}", "/staff/points/claims/{id}/revoke", "/staff/points/claims/{id}/restore",
+		"/staff/points/claims", "/staff/points/summary", "/staff/points/claims/{id}", "/staff/points/claims/{id}/revoke", "/staff/points/claims/{id}/restore",
 	} {
 		mux.HandleFunc("OPTIONS "+path, func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusNoContent) })
 	}
