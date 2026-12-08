@@ -838,3 +838,107 @@ test("export-review: coordinate conversion, real PDF export, Markdown, and diff"
   assert.ok(diff.includes("Built API endpoints"));
   assert.ok(diff.includes("Architected 12 REST API endpoints serving 50k req/day"));
 });
+
+test("ats-xray: a missing contact link points at the header contact line", () => {
+  const styles = { f1: { fontFamily: "Helvetica" }, fBold: { fontFamily: "Helvetica-Bold" } };
+  const analyze = (contact, { tagline = false, bold = false } = {}) =>
+    analyzeAtsDocument([
+      {
+        pageWidth: 612,
+        pageHeight: 792,
+        styles,
+        items: [
+          pdfItem("Jordan Lee", 50, 740, { height: 16, fontName: "fBold" }),
+          ...(tagline
+            ? [pdfItem("SOFTWARE ENGINEER", 50, 731, { fontName: "fBold" })]
+            : []),
+          ...(contact
+            ? [pdfItem(contact, 50, 722, { fontName: bold ? "fBold" : "f1" })]
+            : []),
+          pdfItem("Education", 50, 700, { height: 12, fontName: "fBold" }),
+          pdfItem("University of Pittsburgh", 50, 684),
+        ],
+      },
+    ]);
+  const find = (doc) => doc.suggestions.find((s) => s.code === "MISSING_SPELLED_OUT_LINKS");
+
+  // "in/jordan-lee" is not a spelled-out LinkedIn link.
+  const doc = analyze("724-555-0100 | jordan@pitt.edu | in/jordan-lee | github.com/jordanlee");
+  const suggestion = find(doc);
+  const contact = doc.pages[0].lines.find((l) => l.text.includes("in/jordan-lee"));
+  assert.deepEqual(suggestion.lines, [{ pageNumber: 1, index: contact.index }]);
+  assert.equal(suggestion.location, "Header · Contact line");
+  assert.match(suggestion.original, /in\/jordan-lee/);
+  assert.match(suggestion.detail, /linkedin\.com\/in\/username/);
+
+  // A bold tagline above the contact line reads as a custom heading, and a
+  // bold contact line is still a contact line. Neither hides the line.
+  for (const options of [{ tagline: true }, { bold: true }, { tagline: true, bold: true }]) {
+    const styled = analyze("jordan@pitt.edu | in/jordan-lee | github.com/jordanlee", options);
+    const line = styled.pages[0].lines.find((l) => l.text.includes("in/jordan-lee"));
+    assert.deepEqual(find(styled).lines, [{ pageNumber: 1, index: line.index }]);
+  }
+
+  const lines = (items) =>
+    find(
+      analyzeAtsDocument([{ pageWidth: 612, pageHeight: 792, styles, items }]),
+    ).lines.map((l) => l.index);
+  const name = pdfItem("Jordan Lee", 50, 740, { height: 16, fontName: "fBold" });
+  const education = [
+    pdfItem("Education", 50, 640, { height: 12, fontName: "fBold" }),
+    pdfItem("University of Pittsburgh", 50, 624),
+  ];
+
+  // The header ends at a custom body section: a bullet that names GitHub
+  // under "SELECTED WORK" is not contact info.
+  assert.deepEqual(
+    lines([
+      name,
+      pdfItem("jordan@pitt.edu | in/jordan-lee", 50, 722),
+      pdfItem("SELECTED WORK", 50, 700, { fontName: "fBold" }),
+      pdfItem("- Built a CI pipeline with GitHub Actions", 50, 684),
+      ...education,
+    ]),
+    [2],
+  );
+  // The same bullet with no contact line above it is still not contact info.
+  assert.deepEqual(
+    lines([
+      name,
+      pdfItem("SELECTED WORK", 50, 700, { fontName: "fBold" }),
+      pdfItem("Built a CI pipeline with GitHub Actions", 50, 684),
+      ...education,
+    ]),
+    [],
+  );
+  // A standalone bold label reads as a heading and is still a contact line.
+  assert.deepEqual(
+    lines([
+      name,
+      pdfItem("jordan@pitt.edu", 50, 722),
+      pdfItem("LINKEDIN", 50, 706, { fontName: "fBold" }),
+      ...education,
+    ]),
+    [2, 3],
+  );
+  // "@" in a job title is not an email. An international number is a phone.
+  assert.deepEqual(
+    lines([
+      name,
+      pdfItem("Software Engineer @ Acme", 50, 722),
+      pdfItem("+44 20 7946 0958", 50, 706),
+      ...education,
+    ]),
+    [3],
+  );
+  // A year range is not a phone number.
+  assert.deepEqual(
+    lines([name, pdfItem("2025 - 2026", 50, 722), ...education]),
+    [],
+  );
+
+  // With no contact line there is nothing to point at.
+  const bare = find(analyze(null));
+  assert.deepEqual(bare.lines, []);
+  assert.equal(bare.location, "Whole resume");
+});

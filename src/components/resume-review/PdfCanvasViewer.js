@@ -452,10 +452,17 @@ const PdfPage = React.memo(function PdfPage({
           const focused =
             previewed || Boolean(xrayFocus?.keys.includes(lineKey));
           if (!xrayMode && !focused) return null;
+          // A located line takes the colour of its suggestion: a line with no
+          // finding of its own (a contact line missing a link) is not "clean".
+          // The rest of the overlay keeps each line's own status.
+          const tone =
+            (focused && (previewed ? xrayPreview : xrayFocus)?.tone) ||
+            line.status ||
+            "clean";
           return (
             <div
               key={`xray-${pageNumber}-${idx}`}
-              className={`csc-rr-xray-box is-${line.status || "clean"} ${
+              className={`csc-rr-xray-box is-${tone} ${
                 xrayMode ? "" : "is-locate"
               } ${hoveredXrayIdx === idx ? "is-hovered" : ""} ${
                 focused ? "is-focused" : ""
