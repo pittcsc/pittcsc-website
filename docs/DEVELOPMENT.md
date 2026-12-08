@@ -343,8 +343,10 @@ that the production deploy log does not say `0 new function(s) to upload` and th
 `/api/meet/health` reports the expected `node` version. If it did not upload them,
 ship a change that alters the compiled functions.
 
-PRs targeting `crm-expansion` or `master` run the same checks and a Gatsby build
-using mise. They do not deploy, start Supabase, or need production credentials.
+All PRs, including PRs stacked on feature branches, run `mise run lint`,
+`mise run check:tests`, and `mise run build` as separate steps in Development
+checks. The same workflow runs on pushes to `crm-expansion` and `master`. These
+checks do not deploy, start Supabase, or need production credentials.
 
 ## Troubleshooting
 

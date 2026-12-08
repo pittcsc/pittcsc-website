@@ -51,6 +51,10 @@ run = "npm run lint"
 [tasks.check]
 description = "Run ESLint, JavaScript tests, and Go tests, vet, and build; no Docker required"
 depends = ["lint"]
+run = [{ task = "check:tests" }]
+
+[tasks."check:tests"]
+description = "Run JavaScript tests and Go tests, vet, and build; no Docker required"
 run = ["npm test", "npm run test:api", "cd backend && go vet ./... && go build ./..."]
 
 [tasks.build]
