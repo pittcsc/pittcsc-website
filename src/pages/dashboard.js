@@ -7,6 +7,7 @@ import SessionStatus, {
 import { useAuth } from "../components/auth/AuthProvider";
 import { loginURL, safeReturnTo } from "../lib/auth/policy.mjs";
 import MyAccount from "../components/account/MyAccount";
+import ResumeSharePrompt from "../components/account/ResumeSharePrompt";
 import StaffDashboard from "../components/staff/StaffDashboard";
 import MemberHome from "../components/member/MemberHome";
 import PointsLeaderboard from "../components/points/PointsLeaderboard";
@@ -98,6 +99,12 @@ export default function Dashboard({ location }) {
         <p role="status">Taking you to profile setup…</p>
       ) : authenticated ? (
         <>
+          {auth.identity.complete && !account && !sharedReviewToken && (
+            <ResumeSharePrompt
+              key={`resume-prompt-${auth.identity.id}`}
+              identity={auth.identity}
+            />
+          )}
           {/^\/dashboard\/staff(?:\/|$)/.test(location.pathname) ? (
             <StaffDashboard
               key={auth.identity.id}
