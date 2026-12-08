@@ -17,10 +17,17 @@ import {
   syncMessage,
   templateReplacesEdits,
 } from "../../../lib/staff/events.mjs";
+import {
+  currentSemester,
+  eventSemester,
+  semesterForDate,
+  semesterLabel,
+} from "../../../lib/staff/semesters.mjs";
 import "../../../styles/staff/events.scss";
 import EventAttendance from "./EventAttendance";
 import EventExpenses from "./EventExpenses";
 import EventTemplatePicker from "./EventTemplatePicker";
+import DraftSchedule from "./DraftSchedule";
 import MemberLink from "../../member/MemberLink";
 import StaffBreadcrumb from "../StaffBreadcrumb";
 
@@ -226,6 +233,7 @@ function SyncStatus({ record }) {
 
 function EventEditor({
   selected,
+  semester = currentSemester(),
   identity,
   request,
   denied,
@@ -233,8 +241,13 @@ function EventEditor({
   onUseSource,
 }) {
   const [record, setRecord] = useState(null);
+  const initialForm = () => {
+    const value = eventForm();
+    value.placement.semester = semester;
+    return value;
+  };
   const [form, setForm] = useState(() => ({
-    ...eventForm(),
+    ...initialForm(),
     ...(selected.template && eventTemplateFields(selected.template)),
   }));
   const [loading, setLoading] = useState(
@@ -268,7 +281,9 @@ function EventEditor({
     setRecord(value);
     if (replaceForm) setForm(eventForm(value));
   };
-  const dirty = JSON.stringify(form) !== JSON.stringify(eventForm(record));
+  const dirty =
+    JSON.stringify(form) !==
+    JSON.stringify(record ? eventForm(record) : initialForm());
 
   useEffect(() => {
     const controller = new AbortController();
@@ -283,7 +298,7 @@ function EventEditor({
             setError("That event was cancelled. Choose another template.");
             return;
           }
-          setForm({ ...eventForm(), ...eventTemplateFields(source) });
+          setForm({ ...initialForm(), ...eventTemplateFields(source) });
           setNotice(`Template applied from “${source.title}”.`);
         })
         .catch((failure) => {
@@ -405,6 +420,22 @@ function EventEditor({
   const discardMessage = "Discard your unsaved event changes?";
   const draft = record?.status === "draft";
   const published = Boolean(record) && !draft;
+  const previousSemester = (record && eventSemester(record)) || semester;
+  const scheduleSemester =
+    semesterForDate(form.start || form.end || form.placement.date) ||
+    form.placement.semester;
+  const movedSemester =
+    scheduleSemester && scheduleSemester !== previousSemester;
+
+  function changeTime(field, value) {
+    setForm((old) => {
+      const updated = { ...old, [field]: value };
+      if (!updated.start && !updated.end && !old.placement.semester) {
+        updated.placement = { ...old.placement, semester: previousSemester };
+      }
+      return updated;
+    });
+  }
 
   function back() {
     if (!dirty || window.confirm(discardMessage))
@@ -570,8 +601,8 @@ function EventEditor({
                         event.nativeEvent.submitter?.value === "draft";
                       if (savingDraft && !form.title.trim()) {
                         setError("Enter a title before saving the draft.");
-                        event.currentTarget.elements
-                          .namedItem("event-title")
+                        event.currentTarget
+                          .querySelector("#event-title")
                           ?.focus();
                         return;
                       }
@@ -641,7 +672,7 @@ function EventEditor({
                               aria-describedby="event-timezone"
                               value={form.start}
                               onChange={(e) =>
-                                setForm({ ...form, start: e.target.value })
+                                changeTime("start", e.target.value)
                               }
                             />
                           </div>
@@ -657,12 +688,26 @@ function EventEditor({
                               aria-describedby="event-timezone"
                               value={form.end}
                               onChange={(e) =>
-                                setForm({ ...form, end: e.target.value })
+                                changeTime("end", e.target.value)
                               }
                             />
                           </div>
                         </div>
                       </div>
+                      {!published && !form.start && !form.end && (
+                        <DraftSchedule
+                          placement={form.placement}
+                          onChange={(placement) =>
+                            setForm({ ...form, placement })
+                          }
+                        />
+                      )}
+                      {movedSemester && (
+                        <p className="csc-events-note">
+                          This event will appear in{" "}
+                          {semesterLabel(scheduleSemester)} after saving.
+                        </p>
+                      )}
                       <div>
                         <label htmlFor="event-description">
                           Description{" "}
@@ -680,6 +725,32 @@ function EventEditor({
                             setForm({ ...form, description: e.target.value })
                           }
                         />
+                      </div>
+                      <div className="csc-events-times">
+                        <div>
+                          <label htmlFor="event-food">Food (staff only)</label>
+                          <input
+                            id="event-food"
+                            maxLength={500}
+                            value={form.food}
+                            onChange={(e) =>
+                              setForm({ ...form, food: e.target.value })
+                            }
+                          />
+                        </div>
+                        <div>
+                          <label htmlFor="event-speakers">
+                            Speaker(s) (staff only)
+                          </label>
+                          <input
+                            id="event-speakers"
+                            maxLength={500}
+                            value={form.speakers}
+                            onChange={(e) =>
+                              setForm({ ...form, speakers: e.target.value })
+                            }
+                          />
+                        </div>
                       </div>
                       <label
                         className="csc-events-foundry-toggle"

@@ -289,6 +289,13 @@ $events-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
       min-width: 0;
     }
   }
+  .csc-events-draft-placement {
+    display: grid;
+    gap: 0.5rem;
+    padding: 0.75rem;
+    border: 1px solid $acc-hairline;
+    border-radius: $acc-radius-control;
+  }
   .csc-events-messages {
     display: flex;
     flex-direction: column;
