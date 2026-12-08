@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faArrowUpRightFromSquare,
+  faChevronLeft,
+  faChevronRight,
   faCircleInfo,
 } from "@fortawesome/free-solid-svg-icons";
 import {
@@ -155,19 +157,21 @@ export default function Events({ identity, request, revalidate, search = "" }) {
           </div>
           <nav className="csc-events-semester-nav" aria-label="Event semesters">
             <button
-              className="csc-auth-secondary"
+              type="button"
+              aria-label="Previous semester"
               disabled={semester <= FIRST_SEMESTER}
               onClick={() => browseSemester(-1)}
             >
-              Previous semester
+              <FontAwesomeIcon icon={faChevronLeft} aria-hidden="true" />
             </button>
-            <h2>{semesterLabel(semester)}</h2>
+            <h2 aria-live="polite">{semesterLabel(semester)}</h2>
             <button
-              className="csc-auth-secondary"
+              type="button"
+              aria-label="Next semester"
               disabled={semester >= LAST_SEMESTER}
               onClick={() => browseSemester(1)}
             >
-              Next semester
+              <FontAwesomeIcon icon={faChevronRight} aria-hidden="true" />
             </button>
           </nav>
           <div className="csc-events-toolbar">

@@ -39,7 +39,7 @@ and [#164](https://github.com/pittcsc/pittcsc-website/issues/164):
 ## Semester planner
 
 Events opens to the current Pittsburgh semester: **Spring** (January 1–June 30)
-or **Fall** (July 1–December 31). Previous and next controls browse earlier and
+or **Fall** (July 1–December 31). The arrows by the semester name browse earlier and
 later semesters. Events are listed in date order, with unscheduled drafts at the
 bottom. **All** shows published events and drafts; **Past** and **Upcoming**
 show published events based on their end time, with in-progress events in Upcoming.

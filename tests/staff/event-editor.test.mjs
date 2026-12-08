@@ -6,6 +6,8 @@ import { act, create } from "react-test-renderer";
 import {
   currentSemester,
   eventSemester,
+  semesterLabel,
+  shiftSemester,
 } from "../../src/lib/staff/semesters.mjs";
 
 const require = createRequire(import.meta.url);
@@ -179,6 +181,21 @@ test("staff can use a newly published template, save a draft, reopen it, and pub
     );
   });
   t.after(() => act(() => view.unmount()));
+
+  const semester = currentSemester();
+  const semesterHeading = () => view.root.findByType("h2").children[0];
+  const clickArrow = (label) =>
+    act(async () =>
+      view.root
+        .findAllByType("button")
+        .find((node) => node.props["aria-label"] === label)
+        .props.onClick(),
+    );
+  assert.equal(semesterHeading(), semesterLabel(semester));
+  await clickArrow("Next semester");
+  assert.equal(semesterHeading(), semesterLabel(shiftSemester(semester, 1)));
+  await clickArrow("Previous semester");
+  assert.equal(semesterHeading(), semesterLabel(semester));
 
   await click(view, "New event");
   await enter(view, "title", "My workshop");

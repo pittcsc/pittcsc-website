@@ -693,10 +693,35 @@ $events-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 
   .csc-events-semester-nav {
     display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem 1rem;
-    justify-content: space-between;
+    gap: 0.5rem;
+    justify-content: center;
     margin-bottom: 1rem;
+
+    button {
+      width: 44px;
+      padding: 0;
+      border: 0;
+      color: $acc-navy;
+
+      &,
+      &:hover:not(:disabled),
+      &:disabled {
+        background: transparent;
+      }
+
+      &:hover:not(:disabled) {
+        color: $acc-navy-dark;
+      }
+
+      &:disabled {
+        color: $acc-muted;
+      }
+
+      &:focus-visible {
+        outline: 2px solid $acc-navy;
+        outline-offset: -4px;
+      }
+    }
 
     h2 {
       font-size: 1.25rem;
