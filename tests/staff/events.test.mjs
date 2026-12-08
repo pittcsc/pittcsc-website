@@ -47,7 +47,7 @@ test("an event template copies only editable details and preserves the new sched
     id: "old-event",
     title: "Workshop",
     location: "Room 101",
-    description: "Bring your résumé.",
+    description: "Bring your resume.",
     foundryEvent: true,
     startsAt: "2027-01-15T23:00:00Z",
     endsAt: "2027-01-16T00:00:00Z",
@@ -70,7 +70,7 @@ test("an event template copies only editable details and preserves the new sched
     {
       title: "Workshop",
       location: "Room 101",
-      description: "Bring your résumé.",
+      description: "Bring your resume.",
       start: "2027-02-15T18:00",
       end: "",
       foundryEvent: true,
