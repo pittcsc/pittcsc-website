@@ -70,20 +70,21 @@ function Pie({ slices, colors, label }) {
   return (
     <div className="csc-staff-points-pie">
       <svg viewBox="0 0 200 200" role="img" aria-label={label}>
-        {slices.map((slice, index) => (
-          <path
-            key={slice.id || slice.code || slice.name}
-            className="csc-draw"
-            d={piePath(slice.start, slice.end)}
-            fill={colors[index]}
-            stroke="#ffffff"
-            strokeWidth="1.5"
-          >
-            <title>
-              {slice.name || slice.label}: {slice.points} points
-            </title>
-          </path>
-        ))}
+        <g className="csc-pie-roll">
+          {slices.map((slice, index) => (
+            <path
+              key={slice.id || slice.code || slice.name}
+              d={piePath(slice.start, slice.end)}
+              fill={colors[index]}
+              stroke="#ffffff"
+              strokeWidth="1.5"
+            >
+              <title>
+                {slice.name || slice.label}: {slice.points} points
+              </title>
+            </path>
+          ))}
+        </g>
       </svg>
     </div>
   );
@@ -118,10 +119,40 @@ function Bars({ rows, linked, memberBars }) {
   );
 }
 
+function SankeyNode({ node, layout }) {
+  const color = node.code ? activityColor(node.code) : STATUS_COLORS[node.status];
+  const labelX = node.code ? node.x - 8 : node.x + layout.nodeWidth + 8;
+  return (
+    <g>
+      <rect
+        x={node.x}
+        y={node.y}
+        width={layout.nodeWidth}
+        height={node.h}
+        rx="4"
+        fill={color}
+      />
+      {node.showLabel && (
+        <text
+          className="csc-staff-points-sankey-label"
+          x={labelX}
+          y={node.y + node.h / 2}
+          textAnchor={node.code ? "end" : "start"}
+          dominantBaseline="middle"
+        >
+          {node.label}
+        </text>
+      )}
+      <title>
+        {node.label}: {node.total} claims
+      </title>
+    </g>
+  );
+}
+
 function Sankey({ activities }) {
   const layout = sankeyLayout(activities);
   if (!layout.links.length) return <p>No claims yet.</p>;
-  const nodes = [...layout.left, ...layout.right];
   return (
     <div className="csc-staff-points-sankey-wrap">
       <svg
@@ -133,55 +164,34 @@ function Sankey({ activities }) {
         <title id="points-sankey-title">
           Claims flowing from activity to current status
         </title>
-        {layout.links.map((link) => {
-          const activity = layout.left.find((node) => node.code === link.code);
-          return (
-            <path
-              key={`${link.code}-${link.status}`}
-              className="csc-draw"
-              d={sankeyPath(link)}
-              fill={link.color}
-              fillOpacity="0.38"
-            >
-              <title>
-                {activity?.label} to {STATUS_LABELS[link.status]}: {link.value}{" "}
-                claims
-              </title>
-            </path>
-          );
-        })}
-        {nodes.map((node) => {
-          const color = node.code
-            ? activityColor(node.code)
-            : STATUS_COLORS[node.status];
-          const labelX = node.code ? node.x - 8 : node.x + layout.nodeWidth + 8;
-          return (
-            <g key={node.code || node.status}>
-              <rect
-                x={node.x}
-                y={node.y}
-                width={layout.nodeWidth}
-                height={node.h}
-                rx="4"
-                fill={color}
-              />
-              {node.showLabel && (
-                <text
-                  className="csc-staff-points-sankey-label"
-                  x={labelX}
-                  y={node.y + node.h / 2}
-                  textAnchor={node.code ? "end" : "start"}
-                  dominantBaseline="middle"
-                >
-                  {node.label}
-                </text>
-              )}
-              <title>
-                {node.label}: {node.total} claims
-              </title>
-            </g>
-          );
-        })}
+        <g className="csc-sankey-source">
+          {layout.left.map((node) => (
+            <SankeyNode key={node.code} node={node} layout={layout} />
+          ))}
+        </g>
+        <g className="csc-sankey-flow">
+          {layout.links.map((link) => {
+            const activity = layout.left.find((node) => node.code === link.code);
+            return (
+              <path
+                key={`${link.code}-${link.status}`}
+                d={sankeyPath(link)}
+                fill={link.color}
+                fillOpacity="0.38"
+              >
+                <title>
+                  {activity?.label} to {STATUS_LABELS[link.status]}:{" "}
+                  {link.value} claims
+                </title>
+              </path>
+            );
+          })}
+        </g>
+        <g className="csc-sankey-target">
+          {layout.right.map((node) => (
+            <SankeyNode key={node.status} node={node} layout={layout} />
+          ))}
+        </g>
       </svg>
       <ul className="csc-staff-points-sankey-summary">
         {layout.links.map((link) => {
@@ -264,11 +274,15 @@ function Scatter({ members }) {
             {layout.maxPoints}
           </text>
         </svg>
-        {layout.groups.map((group) => {
+        {layout.groups.map((group, index) => {
           const sample = group.members[0];
           const names = group.members.map((member) => member.name).join(", ");
           const label = `${names}, ${sample.claims} claims, ${sample.points} points`;
-          const style = { left: `${group.left}%`, top: `${group.top}%` };
+          const style = {
+            left: `${group.left}%`,
+            top: `${group.top}%`,
+            "--dot-i": index,
+          };
           const only = group.members.length === 1 ? sample : null;
           const tip = (
             <span className="csc-staff-points-dot-tip">

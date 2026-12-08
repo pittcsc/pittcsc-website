@@ -410,11 +410,29 @@
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    .csc-draw {
-      animation: csc-points-draw 400ms ease;
+    .csc-pie-roll {
+      transform-box: view-box;
+      transform-origin: center;
+      animation: csc-pie-roll 780ms cubic-bezier(0.16, 0.84, 0.24, 1);
+    }
+    .csc-staff-points-legend {
+      animation: csc-points-draw 360ms ease 180ms both;
     }
     .csc-staff-points-bar-fill {
       animation: csc-points-grow 400ms ease;
+    }
+    .csc-sankey-source {
+      animation: csc-sankey-from-left 420ms ease both;
+    }
+    .csc-sankey-target {
+      animation: csc-sankey-from-right 420ms ease 640ms both;
+    }
+    .csc-sankey-flow {
+      animation: csc-sankey-draw 820ms cubic-bezier(0.22, 1, 0.36, 1) 160ms both;
+    }
+    .csc-staff-points-dot {
+      animation: csc-dot-float 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
+      animation-delay: calc(var(--dot-i, 0) * 60ms);
     }
   }
 }
@@ -433,5 +451,60 @@
   }
   to {
     transform: scaleX(1);
+  }
+}
+@keyframes csc-pie-roll {
+  0% {
+    opacity: 0;
+    transform: rotate(-240deg) scale(0.82);
+  }
+  40% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: rotate(0deg) scale(1);
+  }
+}
+@keyframes csc-sankey-draw {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+@keyframes csc-sankey-from-left {
+  from {
+    opacity: 0;
+    transform: translateX(-14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes csc-sankey-from-right {
+  from {
+    opacity: 0;
+    transform: translateX(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes csc-dot-float {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, calc(-50% + 16px)) scale(0.3);
+  }
+  70% {
+    opacity: 1;
+    transform: translate(-50%, calc(-50% - 5px)) scale(1.14);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
   }
 }

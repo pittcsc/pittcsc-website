@@ -254,6 +254,7 @@ test("staff can open the charts, switch them, and return to the list", async (t)
   });
   t.after(() => act(() => charts.unmount()));
   const rendered = JSON.stringify(charts.toJSON());
+  assert.match(rendered, /csc-pie-roll/);
   assert.match(rendered, /By activity/);
   assert.match(rendered, /By member/);
   assert.match(rendered, /Preston Probst/);
@@ -276,7 +277,9 @@ test("staff can open the charts, switch them, and return to the list", async (t)
   );
   const switched = JSON.stringify(charts.toJSON());
   assert.match(switched, /Claims by current status/);
+  assert.match(switched, /csc-sankey-flow/);
   assert.match(switched, /Awarded claims and points/);
+  assert.match(switched, /csc-staff-points-dot/);
   assert.match(switched, /Preston Probst/);
   await act(async () => button(charts, "Back").props.onClick());
   assert.equal(navigations.at(-1), "/dashboard/staff/point-claims");
