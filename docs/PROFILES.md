@@ -131,6 +131,14 @@ dates cannot replace employment suggestions.
 Leading middle initials are omitted from the suggested last name. These remain
 editable suggestions, not verified employment or identity information.
 
+## Resume reviews
+
+The Resume Reviews board, review buttons on member profiles, and shared review
+links require a browser viewport at least 768 CSS pixels wide and 600 CSS pixels
+tall. Smaller windows show “Please sign in to desktop or expand your screen.”
+Expanding the window opens or restores the review without reloading the page.
+Resume uploads and autofill in My Account remain available on smaller screens.
+
 ## Storage and authorization
 
 Migrations create `csc.profiles` and `csc.profile_assets` in a private schema.
