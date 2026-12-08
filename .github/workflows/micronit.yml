@@ -15,8 +15,9 @@ concurrency:
 jobs:
   review:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
-      - uses: pittcsc/micronit@3b0acd76cad1e807d73d9113488a2ad981e6c4ae # main, 2026-12-07
+      - uses: pittcsc/micronit@5db45c566be5317def53e430d220187cea9de382 # main, 2026-12-08
         with:
           gemini-api-key: ${{ secrets.GEMINI_API_KEY }}
+          nvidia-api-key: ${{ secrets.NVIDIA_API_KEY }}
