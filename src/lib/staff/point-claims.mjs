@@ -140,6 +140,22 @@ export function pieModel(items, limit) {
   return { total, slices };
 }
 
+// Drawn wedges stay inside their own final sector, so a reveal never paints
+// one slice on top of another.
+export function pieReveal(slices, progress) {
+  let cursor = 0;
+  const drawn = [];
+  slices.forEach((slice, index) => {
+    const sweep = slice.end - slice.start;
+    const amount = Math.min(sweep, Math.max(0, progress - cursor));
+    cursor += sweep;
+    if (amount > 0.004) {
+      drawn.push({ ...slice, index, end: slice.start + amount });
+    }
+  });
+  return drawn;
+}
+
 export function piePath(start, end, cx = 100, cy = 100, r = 72) {
   const sweep = end - start;
   if (sweep >= Math.PI * 2 - 1e-4) {

@@ -161,19 +161,13 @@
   }
 
   .csc-staff-points-pie {
-    position: relative;
     width: min(100%, 16rem);
     margin: 0 auto;
-    aspect-ratio: 1;
   }
   .csc-staff-points-pie .csc-pie-slice {
-    position: absolute;
-    inset: 0;
     display: block;
     width: 100%;
-    height: 100%;
-    margin: 0;
-    overflow: visible;
+    height: auto;
   }
   .csc-staff-points-legend {
     display: flex;
@@ -419,13 +413,6 @@
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    .csc-pie-slice {
-      transform-origin: center;
-      will-change: transform;
-      animation-name: csc-slice-roll;
-      animation-timing-function: cubic-bezier(0.25, 0.72, 0.3, 1);
-      animation-fill-mode: both;
-    }
     .csc-staff-points-legend {
       animation: csc-points-draw 360ms ease 180ms both;
     }
@@ -462,19 +449,6 @@
   }
   to {
     transform: scaleX(1);
-  }
-}
-@keyframes csc-slice-roll {
-  0% {
-    opacity: 0;
-    transform: rotate(var(--slice-turn));
-  }
-  12% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 1;
-    transform: rotate(0deg);
   }
 }
 @keyframes csc-sankey-draw {

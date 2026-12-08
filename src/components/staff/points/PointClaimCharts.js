@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import MemberLink from "../../member/MemberLink";
 import {
   ACTIVITY_CHARTS,
@@ -12,6 +12,7 @@ import {
   memberSliceColor,
   pieModel,
   piePath,
+  pieReveal,
   rankedActivities,
   rankedMembers,
   sankeyLayout,
@@ -66,35 +67,43 @@ function Legend({ slices, colors, linked }) {
   );
 }
 
-function sliceMotions(slices) {
-  let delay = 0;
-  return slices.map((slice, index) => {
-    const sweep = ((slice.end - slice.start) * 180) / Math.PI;
-    const duration = Math.round(Math.min(980, Math.max(620, 460 + sweep * 1.7)));
-    const motion = { slice, index, turn: `-${sweep}deg`, delay, duration };
-    delay += Math.round(duration * 0.58);
-    return motion;
-  });
-}
+const PIE_REVEAL_MS = 1300;
 
 function Pie({ slices, colors, label }) {
+  const total = slices.reduce((sum, slice) => sum + (slice.end - slice.start), 0);
+  const signature = slices.map((slice) => `${slice.start}:${slice.end}`).join("|");
+  const [progress, setProgress] = useState(0);
+
+  useEffect(() => {
+    const reduce =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const frameFn = globalThis.requestAnimationFrame;
+    if (reduce || total <= 0 || !frameFn) {
+      setProgress(total);
+      return undefined;
+    }
+    let frame = 0;
+    const started = performance.now();
+    const tick = (now) => {
+      const t = Math.min(1, (now - started) / PIE_REVEAL_MS);
+      const eased = 1 - (1 - t) ** 2;
+      setProgress(total * eased);
+      if (t < 1) frame = requestAnimationFrame(tick);
+    };
+    setProgress(0);
+    frame = frameFn(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [signature, total]);
+
   return (
-    <div className="csc-staff-points-pie" role="img" aria-label={label}>
-      {sliceMotions(slices).map(({ slice, index, turn, delay, duration }) => (
-        <svg
-          key={slice.id || slice.code || slice.name}
-          className="csc-pie-slice"
-          viewBox="0 0 200 200"
-          aria-hidden={index === 0 ? undefined : true}
-          style={{
-            "--slice-turn": turn,
-            animationDelay: `${delay}ms`,
-            animationDuration: `${duration}ms`,
-          }}
-        >
+    <div className="csc-staff-points-pie">
+      <svg className="csc-pie-slice" viewBox="0 0 200 200" role="img" aria-label={label}>
+        {pieReveal(slices, progress).map((slice) => (
           <path
+            key={slice.id || slice.code || slice.name}
             d={piePath(slice.start, slice.end)}
-            fill={colors[index]}
+            fill={colors[slice.index]}
             stroke="#ffffff"
             strokeWidth="1.5"
           >
@@ -102,8 +111,8 @@ function Pie({ slices, colors, label }) {
               {slice.name || slice.label}: {slice.points} points
             </title>
           </path>
-        </svg>
-      ))}
+        ))}
+      </svg>
     </div>
   );
 }

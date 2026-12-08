@@ -10,6 +10,7 @@ import {
   chartChoice,
   pieModel,
   piePath,
+  pieReveal,
   rankedMembers,
   sankeyLayout,
   scatterLayout,
@@ -178,6 +179,20 @@ test("pie paths cover the circle and group members past the top ten", () => {
   );
   assert.ok(Math.abs(sweep - Math.PI * 2) < 1e-9);
   assert.match(piePath(0, Math.PI * 2), /^M /);
+  const partial = pieReveal(
+    [
+      { name: "A", start: 0, end: 2 },
+      { name: "B", start: 2, end: 3 },
+    ],
+    2.4,
+  );
+  assert.deepEqual(
+    partial.map((slice) => [slice.name, slice.start, slice.end]),
+    [
+      ["A", 0, 2],
+      ["B", 2, 2.4],
+    ],
+  );
   assert.deepEqual(barWidths([0, 40, 80]), [0, 50, 100]);
 });
 
