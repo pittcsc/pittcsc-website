@@ -1,0 +1,23 @@
+name: Micronit review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: micronit-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: pittcsc/micronit@d686f968c7706bb24bf99da43471a77995880638 # main, 2026-12-08
+        with:
+          gemini-api-key: ${{ secrets.GEMINI_API_KEY }}
+          nvidia-api-key: ${{ secrets.NVIDIA_API_KEY }}

@@ -1,0 +1,19 @@
+instructions: |
+  This repository has a public Gatsby site and a CRM. Supabase Auth owns identities and sessions. The Go service owns CRM business logic, authorization and database access.
+  - Go handlers for protected requests must verify the access token and enforce the current database-backed roles, account status, ownership and allowed fields. UI guards are not a security boundary. Roles or user IDs sent by the browser are not authoritative.
+  - Roles are additive: member, foundry, staff, alumni. A user must not be able to give themselves staff or foundry.
+  - Private dashboard data must be fetched at runtime. It must not appear in Gatsby build-time data or generated public pages.
+  - Each schema or policy change must have a Supabase migration.
+  - Attendance needs an explicit authenticated confirmation. A QR scan, a GET request or login completion must not record attendance.
+  - Calendar and Drive retries and attendance submissions must be idempotent. A failure must not lose the event or create duplicate records.
+  - Variables with the GATSBY_ prefix are public. Privileged keys must stay on the server and must not be imported into browser code.
+  - The /meet tool has no accounts and is separate from CRM identities.
+
+paths:
+  ignore:
+    - "content/**"
+    - "static/**"
+    - "public/**"
+
+review:
+  skip_authors: ["dependabot[bot]"]
