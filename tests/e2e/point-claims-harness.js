@@ -67,12 +67,44 @@ function request(path) {
   });
 }
 
+function MemberPreview({ path, onBack }) {
+  const id = path.split("/").filter(Boolean).at(-1);
+  const member = summary.members.find((item) => item.id === id);
+  return React.createElement(
+    "section",
+    { className: "csc-staff csc-staff-points" },
+    React.createElement(
+      "button",
+      {
+        type: "button",
+        className: "csc-staff-points-switch",
+        onClick: onBack,
+      },
+      "Back",
+    ),
+    React.createElement("h1", null, member?.name || "Member"),
+    React.createElement(
+      "p",
+      null,
+      "On the real site this opens their page in Members. This preview only has the point claims screen.",
+    ),
+  );
+}
+
 function App() {
   const [search, setSearch] = useState(window.location.search);
+  const [memberPath, setMemberPath] = useState(null);
   window.__pointClaimsNavigate = (to) => {
     const url = new URL(to, "http://localhost");
     setSearch(url.search);
   };
+  window.__pointClaimsMember = setMemberPath;
+  if (memberPath) {
+    return React.createElement(MemberPreview, {
+      path: memberPath,
+      onBack: () => setMemberPath(null),
+    });
+  }
   return React.createElement(PointClaims, {
     identity: { id: "staff" },
     request,
