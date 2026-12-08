@@ -1,11 +1,11 @@
 export const EVENT_TIMEZONE = "America/New_York";
 
 export const eventFilters = [
+  ["all", "All"],
   ["upcoming", "Upcoming"],
   ["past", "Past"],
   ["drafts", "Drafts"],
   ["cancelled", "Cancelled"],
-  ["all", "All events"],
 ];
 
 export function eventPath(id, action = "") {

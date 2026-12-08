@@ -20,23 +20,28 @@ import {
 import {
   currentSemester,
   eventSemester,
+  FIRST_SEMESTER,
+  LAST_SEMESTER,
   semesterForDate,
   semesterLabel,
+  shiftSemester,
 } from "../../../lib/staff/semesters.mjs";
 import "../../../styles/staff/events.scss";
 import EventAttendance from "./EventAttendance";
 import EventExpenses from "./EventExpenses";
 import EventTemplatePicker from "./EventTemplatePicker";
 import DraftSchedule from "./DraftSchedule";
+import SemesterPlanner from "./SemesterPlanner";
 import MemberLink from "../../member/MemberLink";
 import StaffBreadcrumb from "../StaffBreadcrumb";
 
 export default function Events({ identity, request, revalidate, search = "" }) {
-  const [filter, setFilter] = useState("upcoming");
-  const [page, setPage] = useState(1);
+  const [semester, setSemester] = useState(currentSemester);
+  const [filter, setFilter] = useState("all");
   const [results, setResults] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [savedNotice, setSavedNotice] = useState(null);
   const [attempt, setAttempt] = useState(0);
   const [selected, setSelected] = useState(() => {
     const templateID = new URLSearchParams(search).get("template");
@@ -44,9 +49,44 @@ export default function Events({ identity, request, revalidate, search = "" }) {
       ? { id: crypto.randomUUID(), isNew: true, templateID }
       : null;
   });
+  const headingRef = useRef(null);
+  const previousSelection = useRef(selected?.id);
 
   function startEvent(template) {
+    setSavedNotice(null);
     setSelected({ id: crypto.randomUUID(), isNew: true, template });
+  }
+
+  function openEvent(id) {
+    setSavedNotice(null);
+    setSelected({ id });
+  }
+
+  function browseSemester(offset) {
+    setSavedNotice(null);
+    setLoading(true);
+    setSemester((old) => shiftSemester(old, offset));
+  }
+
+  function closeEditor() {
+    if (selected.templateID) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("template");
+      window.history.replaceState(window.history.state, "", url);
+    }
+    setLoading(true);
+    setSelected(null);
+  }
+
+  function finishSave(value, message) {
+    const destination = eventSemester(value) || currentSemester();
+    setSemester(destination);
+    if (filter !== "drafts" || value.status !== "draft") setFilter("all");
+    setSavedNotice({
+      message: `${message} ${value.title} is in ${semesterLabel(destination)}.`,
+      calendar: value.status === "active" && syncMessage(value),
+    });
+    closeEditor();
   }
 
   const denied = (failure) => {
@@ -58,10 +98,13 @@ export default function Events({ identity, request, revalidate, search = "" }) {
     const controller = new AbortController();
     setLoading(true);
     setError("");
-    request(`/staff/events?filter=${filter}&page=${page}`, {
-      userID: identity.id,
-      signal: controller.signal,
-    })
+    request(
+      `/staff/events/semester?${new URLSearchParams({ semester, filter })}`,
+      {
+        userID: identity.id,
+        signal: controller.signal,
+      },
+    )
       .then((value) => {
         if (!controller.signal.aborted) setResults(value);
       })
@@ -74,7 +117,14 @@ export default function Events({ identity, request, revalidate, search = "" }) {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [identity.id, request, filter, page, attempt, selected]);
+  }, [identity.id, request, filter, semester, attempt, selected]);
+
+  useEffect(() => {
+    if (previousSelection.current !== selected?.id) {
+      headingRef.current?.focus();
+      previousSelection.current = selected?.id;
+    }
+  }, [selected]);
 
   return (
     <section className="csc-staff csc-staff-events">
@@ -82,33 +132,44 @@ export default function Events({ identity, request, revalidate, search = "" }) {
         <EventEditor
           key={selected.id}
           selected={selected}
+          semester={semester}
+          headingRef={headingRef}
           identity={identity}
           request={request}
           denied={denied}
           onUseSource={startEvent}
-          onBack={(nextFilter) => {
-            if (nextFilter) {
-              setFilter(nextFilter);
-              setPage(1);
-            }
-            if (selected.templateID) {
-              const url = new URL(window.location.href);
-              url.searchParams.delete("template");
-              window.history.replaceState(window.history.state, "", url);
-            }
-            setSelected(null);
-          }}
+          onBack={closeEditor}
+          onSaved={finishSave}
         />
       ) : (
         <>
-          <StaffBreadcrumb current="All events" />
+          <StaffBreadcrumb current="Events" />
           <div className="csc-events-heading">
             <div>
-              <h1>Events</h1>
-              <p>Draft, publish, and manage CSC events.</p>
+              <h1 ref={headingRef} tabIndex={-1}>
+                Events
+              </h1>
+              <p>Plan and manage CSC events by semester.</p>
             </div>
-            <button onClick={() => startEvent()}>Create event</button>
+            <button onClick={() => startEvent()}>New event</button>
           </div>
+          <nav className="csc-events-semester-nav" aria-label="Event semesters">
+            <button
+              className="csc-auth-secondary"
+              disabled={semester <= FIRST_SEMESTER}
+              onClick={() => browseSemester(-1)}
+            >
+              Previous semester
+            </button>
+            <h2>{semesterLabel(semester)}</h2>
+            <button
+              className="csc-auth-secondary"
+              disabled={semester >= LAST_SEMESTER}
+              onClick={() => browseSemester(1)}
+            >
+              Next semester
+            </button>
+          </nav>
           <div className="csc-events-toolbar">
             <div
               className="csc-events-filters"
@@ -121,18 +182,24 @@ export default function Events({ identity, request, revalidate, search = "" }) {
                   className="csc-auth-secondary"
                   aria-pressed={filter === value}
                   onClick={() => {
+                    if (filter === value) return;
+                    setSavedNotice(null);
+                    setLoading(true);
                     setFilter(value);
-                    setPage(1);
                   }}
                 >
                   {label}
                 </button>
               ))}
             </div>
-            <span className="csc-events-chip">
-              America/New_York (Eastern Time)
-            </span>
+            <span className="csc-events-chip">Eastern Time</span>
           </div>
+          {savedNotice && (
+            <div className="csc-events-planner-notice">
+              <p role="status">{savedNotice.message}</p>
+              {savedNotice.calendar && <p>{savedNotice.calendar}</p>}
+            </div>
+          )}
           {error && (
             <div role="alert">
               <p>{error}</p>
@@ -149,71 +216,12 @@ export default function Events({ identity, request, revalidate, search = "" }) {
           ) : (
             !error &&
             results && (
-              <>
-                {results.events.length === 0 ? (
-                  <p className="csc-events-card csc-events-empty">
-                    {filter === "drafts"
-                      ? "No drafts to show."
-                      : `No ${filter === "all" ? "" : `${filter} `}events to show.`}
-                  </p>
-                ) : (
-                  <ul className="csc-events-card csc-events-list">
-                    {results.events.map((event) => (
-                      <li key={event.id}>
-                        <div>
-                          <div className="csc-events-row-heading">
-                            <h2>
-                              <button
-                                className="csc-events-title"
-                                onClick={() => setSelected({ id: event.id })}
-                              >
-                                {event.title}
-                              </button>
-                            </h2>
-                            {event.status === "cancelled" && (
-                              <span className="csc-events-badge">
-                                Cancelled
-                              </span>
-                            )}
-                            {event.status === "draft" && (
-                              <span className="csc-events-badge">Draft</span>
-                            )}
-                            {event.foundryEvent && (
-                              <span className="csc-events-badge">
-                                Foundry event
-                              </span>
-                            )}
-                          </div>
-                          <p>{eventSchedule(event)}</p>
-                          {event.location && <p>{event.location}</p>}
-                        </div>
-                        {event.status !== "draft" && (
-                          <SyncStatus record={event} />
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                {(page > 1 || results.hasMore) && (
-                  <nav className="csc-auth-actions" aria-label="Event pages">
-                    <button
-                      className="csc-auth-secondary"
-                      disabled={page <= 1}
-                      onClick={() => setPage((n) => n - 1)}
-                    >
-                      Previous
-                    </button>
-                    <span>Page {page}</span>
-                    <button
-                      className="csc-auth-secondary"
-                      disabled={!results.hasMore}
-                      onClick={() => setPage((n) => n + 1)}
-                    >
-                      Next
-                    </button>
-                  </nav>
-                )}
-              </>
+              <SemesterPlanner
+                semester={results.semester}
+                filter={filter}
+                events={results.events}
+                onOpen={openEvent}
+              />
             )
           )}
         </>
@@ -233,11 +241,13 @@ function SyncStatus({ record }) {
 
 function EventEditor({
   selected,
-  semester = currentSemester(),
+  semester,
+  headingRef,
   identity,
   request,
   denied,
   onBack,
+  onSaved,
   onUseSource,
 }) {
   const [record, setRecord] = useState(null);
@@ -374,7 +384,7 @@ function EventEditor({
           method: "DELETE",
           responseType: "empty",
         });
-        if (!lifetime.current.signal.aborted) onBack("drafts");
+        if (!lifetime.current.signal.aborted) onBack();
         return;
       }
       const saving = action === "save" || action === "draft";
@@ -390,20 +400,25 @@ function EventEditor({
         }),
       });
       if (lifetime.current.signal.aborted) return;
+      if (saving) {
+        onSaved(
+          value,
+          action === "draft"
+            ? "Draft saved."
+            : record?.status === "draft"
+              ? "Event published."
+              : "Event saved.",
+        );
+        return;
+      }
       accept(value);
       setConflict(false);
       setNotice(
-        action === "draft"
-          ? "Draft saved."
-          : action === "save"
-            ? record?.status === "draft"
-              ? "Event published."
-              : "Event saved."
-            : action === "cancel"
-              ? "Event cancelled."
-              : value.syncStatus === "synced"
-                ? "Calendar updated."
-                : "Calendar sync needs attention.",
+        action === "cancel"
+          ? "Event cancelled."
+          : value.syncStatus === "synced"
+            ? "Calendar updated."
+            : "Calendar sync needs attention.",
       );
       void loadHistory();
     } catch (failure) {
@@ -438,8 +453,7 @@ function EventEditor({
   }
 
   function back() {
-    if (!dirty || window.confirm(discardMessage))
-      onBack(draft ? "drafts" : undefined);
+    if (!dirty || window.confirm(discardMessage)) onBack();
   }
 
   function applyTemplate(event) {
@@ -529,12 +543,14 @@ function EventEditor({
         }}
       >
         <button type="button" disabled={Boolean(pending)} onClick={back}>
-          {draft ? "Drafts" : "All events"}
+          {semesterLabel(semester)}
         </button>
       </StaffBreadcrumb>
       <div className="csc-events-heading">
         <div>
-          <h1>{heading}</h1>
+          <h1 ref={headingRef} tabIndex={-1}>
+            {heading}
+          </h1>
           {record && <p>{record.title}</p>}
           {record && !cancelled && (
             <div className="csc-events-source-action">

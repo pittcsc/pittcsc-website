@@ -71,3 +71,33 @@ export function eventDate(event) {
 export function eventSemester(event) {
   return semesterForDate(eventDate(event)) || event.placement?.semester || "";
 }
+
+export function semesterGroups(semester, events, showEmpty) {
+  const weeks = semesterWeeks(semester).map((week) => ({
+    ...week,
+    events: [],
+  }));
+  const ideas = [];
+  for (const event of events) {
+    const date = eventDate(event);
+    const target = date || event.placement?.week;
+    const week = weeks.find(
+      ({ start, end }) => target >= start && target <= end,
+    );
+    (week?.events || ideas).push({ event, date });
+  }
+  // Dates first, then times within a date. Target-week-only drafts come last.
+  const slot = ({ event, date }) =>
+    `${date || "~"}${event.startsAt || event.endsAt || "~"}`;
+  for (const { events: rows } of weeks) {
+    rows.sort((a, b) => {
+      const left = slot(a);
+      const right = slot(b);
+      return (left > right) - (left < right);
+    });
+  }
+  return {
+    weeks: showEmpty ? weeks : weeks.filter((week) => week.events.length),
+    ideas,
+  };
+}
