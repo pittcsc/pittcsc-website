@@ -1,0 +1,13 @@
+# Generated npm, animation, and published Markdown files.
+/package-lock.json
+/src/animations/pittcscLogoAnimation.json
+/static/about.md
+/static/initiatives.md
+/static/join.md
+/static/sponsors.md
+
+# The development guide is formatted at its real path.
+/CONTRIBUTING.md
+
+# Keep the legacy webhook workflow out of formatting diffs until its hook is rotated.
+/.github/workflows/main.yml
