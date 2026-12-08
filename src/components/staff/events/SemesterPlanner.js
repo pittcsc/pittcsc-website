@@ -6,9 +6,8 @@ import {
 } from "../../../lib/staff/events.mjs";
 import {
   semesterDay,
-  semesterGroups,
   semesterLabel,
-  weekLabel,
+  semesterRows,
 } from "../../../lib/staff/semesters.mjs";
 
 const dayName = new Intl.DateTimeFormat("en-US", {
@@ -47,10 +46,20 @@ function timeRange(event, date) {
 
 function EventRow({ row: { event, date }, onOpen }) {
   const day = date && semesterDay(date);
+  const week = event.placement?.week;
   return (
     <tr>
       <td>
-        {day ? <time dateTime={date}>{dateLabel.format(day)}</time> : "TBD"}
+        {day ? (
+          <time dateTime={date}>{dateLabel.format(day)}</time>
+        ) : week ? (
+          <>
+            Week of{" "}
+            <time dateTime={week}>{dateLabel.format(semesterDay(week))}</time>
+          </>
+        ) : (
+          "Unscheduled"
+        )}
       </td>
       <td>{day ? dayName.format(day) : "—"}</td>
       <td>{timeRange(event, date)}</td>
@@ -87,91 +96,52 @@ function EventRow({ row: { event, date }, onOpen }) {
   );
 }
 
-function PlannerRows({ title, rows, onOpen, ideas = false }) {
-  return (
-    <tbody id={ideas ? "event-ideas" : undefined}>
-      <tr className="csc-events-planner-group">
-        <th scope="rowgroup" colSpan={7}>
-          {title}
-        </th>
-      </tr>
-      {rows.length ? (
-        rows.map((row) => (
-          <EventRow key={row.event.id} row={row} onOpen={onOpen} />
-        ))
-      ) : (
-        <tr>
-          <td className="csc-events-empty" colSpan={7}>
-            {ideas ? "No unscheduled ideas." : "No events planned."}
-          </td>
-        </tr>
-      )}
-    </tbody>
-  );
-}
-
 export default function SemesterPlanner({ semester, filter, events, onOpen }) {
-  const showEmpty = filter === "all";
-  if (!showEmpty && !events.length) {
+  if (!events.length) {
+    const eventLabel =
+      filter === "all"
+        ? "events"
+        : filter === "drafts"
+          ? "drafts"
+          : `${filter} events`;
     return (
       <p role="status" className="csc-events-card csc-events-empty">
-        No {filter === "drafts" ? "drafts" : `${filter} events`} in this
-        semester.
+        No {eventLabel} in this semester.
       </p>
     );
   }
-  const { weeks, ideas } = semesterGroups(semester, events, showEmpty);
   const label = `${semesterLabel(semester)} event planner`;
-  const showIdeas = showEmpty || ideas.length > 0;
   return (
-    <>
-      {showIdeas && (
-        <a className="csc-events-ideas-link" href="#event-ideas">
-          Jump to Ideas / Unscheduled
-        </a>
-      )}
-      <div
-        className="csc-events-planner-scroll"
-        role="region"
-        aria-label={label}
-        tabIndex={0}
-      >
-        <table className="csc-events-planner" aria-label={label}>
-          <thead>
-            <tr>
-              {[
-                "Date",
-                "Day",
-                "Time",
-                "Event",
-                "Location",
-                "Food",
-                "Speaker(s)",
-              ].map((name) => (
-                <th key={name} scope="col">
-                  {name}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          {weeks.map((week) => (
-            <PlannerRows
-              key={week.start}
-              title={weekLabel(week)}
-              rows={week.events}
-              onOpen={onOpen}
-            />
+    <div
+      className="csc-events-planner-scroll"
+      role="region"
+      aria-label={label}
+      tabIndex={0}
+    >
+      <table className="csc-events-planner" aria-label={label}>
+        <thead>
+          <tr>
+            {[
+              "Date",
+              "Day",
+              "Time",
+              "Event",
+              "Location",
+              "Food",
+              "Speaker(s)",
+            ].map((name) => (
+              <th key={name} scope="col">
+                {name}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {semesterRows(events).map((row) => (
+            <EventRow key={row.event.id} row={row} onOpen={onOpen} />
           ))}
-          {showIdeas && (
-            <PlannerRows
-              title="Ideas / Unscheduled"
-              rows={ideas}
-              onOpen={onOpen}
-              ideas
-            />
-          )}
-        </table>
-      </div>
-    </>
+        </tbody>
+      </table>
+    </div>
   );
 }

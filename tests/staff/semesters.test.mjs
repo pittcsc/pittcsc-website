@@ -3,7 +3,7 @@ import { test } from "node:test";
 import {
   currentSemester,
   eventSemester,
-  semesterGroups,
+  semesterRows,
   semesterWeeks,
   shiftSemester,
 } from "../../src/lib/staff/semesters.mjs";
@@ -23,7 +23,7 @@ test("semester boundaries use New York midnight and weeks clip at both ends", ()
   assert.equal(dst.end, "2027-03-14");
 });
 
-test("planner groups precise times, tentative dates, target weeks and ideas", () => {
+test("planner sorts dated and tentative rows, with unscheduled drafts last", () => {
   const events = [
     { id: "idea", placement: { semester: "2027-01-01" } },
     { id: "week", placement: { semester: "2027-01-01", week: "2027-06-28" } },
@@ -36,22 +36,17 @@ test("planner groups precise times, tentative dates, target weeks and ideas", ()
     },
     { id: "end-only", endsAt: "2027-07-01T01:00:00Z" },
   ];
-  const filtered = semesterGroups("2027-01-01", events, false);
-  assert.equal(filtered.weeks.length, 1);
   assert.deepEqual(
-    filtered.weeks[0].events.map(({ event, date }) => [event.id, date]),
+    semesterRows(events).map(({ event, date }) => [event.id, date]),
     [
+      ["week", ""],
       ["date", "2027-06-29"],
       ["end-only", "2027-06-30"],
       ["scheduled", "2027-06-30"],
-      ["week", ""],
+      ["idea", ""],
+      ["legacy", ""],
     ],
   );
-  assert.deepEqual(
-    filtered.ideas.map(({ event }) => event.id),
-    ["idea", "legacy"],
-  );
-  assert.equal(semesterGroups("2027-01-01", [], true).weeks.length, 27);
   assert.equal(eventSemester(events[4]), "2027-01-01");
   assert.equal(
     eventSemester({ startsAt: "2027-07-01T04:00:00Z" }),

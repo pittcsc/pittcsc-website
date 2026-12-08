@@ -3,7 +3,10 @@ import { createRequire } from "node:module";
 import test from "node:test";
 import React from "react";
 import { act, create } from "react-test-renderer";
-import { currentSemester, eventSemester } from "../../src/lib/staff/semesters.mjs";
+import {
+  currentSemester,
+  eventSemester,
+} from "../../src/lib/staff/semesters.mjs";
 
 const require = createRequire(import.meta.url);
 const gatsbyRequire = createRequire(require.resolve("gatsby/package.json"));
@@ -29,10 +32,11 @@ function loadComponent(name, overrides = {}) {
   return module.exports.default;
 }
 
+const SemesterPlanner = loadComponent("SemesterPlanner");
 const Events = loadComponent("Events", {
   "./EventTemplatePicker": loadComponent("EventTemplatePicker"),
   "./DraftSchedule": loadComponent("DraftSchedule"),
-  "./SemesterPlanner": loadComponent("SemesterPlanner"),
+  "./SemesterPlanner": SemesterPlanner,
   "./EventAttendance": () =>
     React.createElement("h2", null, "Attendance tools"),
   "./EventExpenses": () => React.createElement("h2", null, "Spending tools"),
@@ -61,6 +65,38 @@ const submit = (view, label) =>
       nativeEvent: { submitter: button(view, label).props },
     }),
   );
+
+test("the semester table has one continuous list without week separator rows", async (t) => {
+  const events = [
+    { id: "ideas", title: "Unscheduled idea", status: "draft" },
+    { id: "late", title: "November talk", placement: { date: "2027-11-12" } },
+    {
+      id: "early",
+      title: "August workshop",
+      placement: { week: "2027-08-02" },
+    },
+  ];
+  let view;
+  await act(async () => {
+    view = create(
+      React.createElement(SemesterPlanner, {
+        semester: "2027-07-01",
+        filter: "all",
+        events,
+      }),
+    );
+  });
+  t.after(() => act(() => view.unmount()));
+  const rows = view.root.findByType("tbody").findAllByType("tr");
+  assert.deepEqual(
+    rows.map((row) => row.findByType("button").children[0]),
+    ["August workshop", "November talk", "Unscheduled idea"],
+  );
+  const targetDate = rows[0].findAllByType("td")[0];
+  assert.equal(targetDate.children[0], "Week of");
+  assert.equal(targetDate.findByType("time").props.dateTime, "2027-08-02");
+  assert.equal(rows[2].findAllByType("td")[0].children[0], "Unscheduled");
+});
 
 test("staff can use a newly published template, save a draft, reopen it, and publish it", async (t) => {
   const source = {

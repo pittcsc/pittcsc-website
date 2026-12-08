@@ -730,11 +730,6 @@ $events-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
   .csc-events-empty {
     color: $acc-muted;
   }
-  .csc-events-ideas-link {
-    display: inline-block;
-    margin-bottom: 0.5rem;
-    font-size: 0.875rem;
-  }
   .csc-events-planner-notice {
     margin-bottom: 0.75rem;
     padding: 0.75rem 1rem;
@@ -778,23 +773,10 @@ $events-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
       background: $acc-navy;
       color: #fff;
     }
-    thead th:nth-child(1) { width: 11%; }
+    thead th:nth-child(1) { width: 13%; }
     thead th:nth-child(2) { width: 7%; }
     thead th:nth-child(3) { width: 16%; }
-    thead th:nth-child(4) { width: 25%; }
-
-    .csc-events-planner-group th {
-      padding-block: 0.3rem;
-      background: $acc-navy-soft;
-      color: $acc-navy;
-    }
-    .csc-events-empty {
-      padding-block: 0.25rem;
-      font-size: 0.8125rem;
-    }
-    #event-ideas {
-      scroll-margin-top: 2.5rem;
-    }
+    thead th:nth-child(4) { width: 23%; }
   }
   .csc-events-planner-badges {
     display: flex;

@@ -40,15 +40,14 @@ and [#164](https://github.com/pittcsc/pittcsc-website/issues/164):
 
 Events opens to the current Pittsburgh semester: **Spring** (January 1–June 30)
 or **Fall** (July 1–December 31). Previous and next controls browse earlier and
-later semesters. Rows are grouped Monday–Sunday, clipped to the semester dates.
-**All** shows published events, drafts, and empty weeks; **Past** and **Upcoming**
+later semesters. Events are listed in date order, with unscheduled drafts at the
+bottom. **All** shows published events and drafts; **Past** and **Upcoming**
 show published events based on their end time, with in-progress events in Upcoming.
-**Drafts** and **Cancelled** show only those statuses. Filtered views hide empty
-weeks.
+**Drafts** and **Cancelled** show only those statuses.
 
 Select an event name to open its editor. **New event** opens the same editor with
-the viewed semester preselected. A draft can stay in **Ideas / Unscheduled**, go
-in a target week, or have a date with time TBD. Once a start time is set, its
+the viewed semester preselected. A draft can stay **Unscheduled**, get a target
+week, or have a date with time TBD. Once a start time is set, its
 Pittsburgh date determines placement; a legacy end-only draft uses its end date.
 Unassigned drafts without dates appear in the current semester until staff assign
 them. The editor flags cross-semester moves before saving and returns to the
