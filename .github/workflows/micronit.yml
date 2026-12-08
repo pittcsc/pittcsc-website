@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: pittcsc/micronit@5db45c566be5317def53e430d220187cea9de382 # main, 2026-12-08
+      - uses: pittcsc/micronit@d686f968c7706bb24bf99da43471a77995880638 # main, 2026-12-08
         with:
           gemini-api-key: ${{ secrets.GEMINI_API_KEY }}
           nvidia-api-key: ${{ secrets.NVIDIA_API_KEY }}
