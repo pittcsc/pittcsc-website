@@ -88,3 +88,20 @@ func TestGenerateShareToken(t *testing.T) {
 		t.Fatalf("unexpected tokens: %q %q", t1, t2)
 	}
 }
+
+func TestReviewWithoutTimestampsSerializesNull(t *testing.T) {
+	raw, err := json.Marshal(Review{})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	var decoded map[string]any
+	if err := json.Unmarshal(raw, &decoded); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	for _, field := range []string{"updatedAt", "resumeUpdatedAt"} {
+		value, present := decoded[field]
+		if !present || value != nil {
+			t.Fatalf("%s = %v, want null so clients do not render the zero time", field, value)
+		}
+	}
+}

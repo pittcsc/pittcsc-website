@@ -227,7 +227,7 @@ export default function ResumeReviewsBoard({ identity }) {
       resolvedCount,
       remaining,
       revisionsCount,
-      updatedAt: myResumeMeta.updatedAt,
+      updatedAt: myResumeMeta.resumeUpdatedAt,
     };
   }, [myResumeMeta]);
 
