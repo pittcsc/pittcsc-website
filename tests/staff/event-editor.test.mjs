@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import test from "node:test";
 import React from "react";
 import { act, create } from "react-test-renderer";
+import { currentSemester, eventSemester } from "../../src/lib/staff/semesters.mjs";
 
 const require = createRequire(import.meta.url);
 const gatsbyRequire = createRequire(require.resolve("gatsby/package.json"));
@@ -30,6 +31,8 @@ function loadComponent(name, overrides = {}) {
 
 const Events = loadComponent("Events", {
   "./EventTemplatePicker": loadComponent("EventTemplatePicker"),
+  "./DraftSchedule": loadComponent("DraftSchedule"),
+  "./SemesterPlanner": loadComponent("SemesterPlanner"),
   "./EventAttendance": () =>
     React.createElement("h2", null, "Attendance tools"),
   "./EventExpenses": () => React.createElement("h2", null, "Spending tools"),
@@ -97,9 +100,15 @@ test("staff can use a newly published template, save a draft, reopen it, and pub
       searches.push(Object.fromEntries(params));
       return { events: params.has("q") ? [source] : [source, draftSource] };
     }
-    if (path.includes("filter=past")) return { events: [] };
-    if (path.includes("filter=drafts")) return { events: saved ? [saved] : [] };
-    if (path.includes("filter=upcoming")) return { events: [] };
+    if (path.startsWith("/staff/events/semester?")) {
+      const params = new URLSearchParams(path.split("?")[1]);
+      const semester = params.get("semester");
+      const visible =
+        saved &&
+        eventSemester(saved) === semester &&
+        (params.get("filter") === "all" || saved.status === "draft");
+      return { semester, events: visible ? [saved] : [] };
+    }
     if (path.endsWith("/history")) return { entries: [] };
     if (options.method === "PUT") {
       const { title, location, description, foundryEvent, start, end, draft } =
@@ -135,7 +144,7 @@ test("staff can use a newly published template, save a draft, reopen it, and pub
   });
   t.after(() => act(() => view.unmount()));
 
-  await click(view, "Create event");
+  await click(view, "New event");
   await enter(view, "title", "My workshop");
   await enter(view, "start", "2027-01-15T18:00");
   await click(view, "Use an event as a template");
@@ -191,6 +200,8 @@ test("staff can use a newly published template, save a draft, reopen it, and pub
   await submit(view, "Save event");
   assert.equal(writes[1].draft, false);
   assert.equal(writes[1].path, writes[0].path);
+  assert.match(JSON.stringify(view.toJSON()), /Event published/);
+  await click(view, source.title);
   assert.match(JSON.stringify(view.toJSON()), /Attendance tools/);
   assert.match(JSON.stringify(view.toJSON()), /Spending tools/);
   assert.equal(button(view, "Save draft"), undefined);
@@ -203,15 +214,16 @@ test("event details reuse saved values and keep unsaved edits in the original ta
     location: "Room 3",
     description: "From the saved draft",
     foundryEvent: true,
-    startsAt: "2027-01-15T23:00:00Z",
+    startsAt: `${currentSemester().slice(0, 7)}-15T23:00:00Z`,
     status: "draft",
     syncStatus: "not_published",
     version: 3,
   };
   async function request(path, options) {
     assert.equal(options.method, undefined);
-    if (path.includes("filter=drafts")) return { events: [source] };
-    if (path.includes("filter=upcoming")) return { events: [] };
+    if (path.startsWith("/staff/events/semester?")) {
+      return { semester: eventSemester(source), events: [source] };
+    }
     if (path.endsWith("/history")) return { entries: [] };
     assert.equal(path, "/staff/events/saved-draft");
     return source;
