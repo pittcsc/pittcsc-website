@@ -410,10 +410,12 @@
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    .csc-pie-roll {
+    .csc-pie-slice {
       transform-box: view-box;
       transform-origin: center;
-      animation: csc-pie-roll 780ms cubic-bezier(0.16, 0.84, 0.24, 1);
+      animation-name: csc-slice-roll;
+      animation-timing-function: cubic-bezier(0.16, 0.84, 0.24, 1);
+      animation-fill-mode: both;
     }
     .csc-staff-points-legend {
       animation: csc-points-draw 360ms ease 180ms both;
@@ -453,17 +455,17 @@
     transform: scaleX(1);
   }
 }
-@keyframes csc-pie-roll {
+@keyframes csc-slice-roll {
   0% {
     opacity: 0;
-    transform: rotate(-240deg) scale(0.82);
+    transform: rotate(var(--slice-turn));
   }
-  40% {
+  20% {
     opacity: 1;
   }
   100% {
     opacity: 1;
-    transform: rotate(0deg) scale(1);
+    transform: rotate(0deg);
   }
 }
 @keyframes csc-sankey-draw {

@@ -66,14 +66,32 @@ function Legend({ slices, colors, linked }) {
   );
 }
 
+function sliceMotions(slices) {
+  let delay = 0;
+  return slices.map((slice, index) => {
+    const sweep = ((slice.end - slice.start) * 180) / Math.PI;
+    const duration = Math.round(Math.min(680, Math.max(340, sweep * 3.4)));
+    const motion = { slice, index, turn: `-${sweep}deg`, delay, duration };
+    delay += Math.round(duration * 0.62);
+    return motion;
+  });
+}
+
 function Pie({ slices, colors, label }) {
   return (
     <div className="csc-staff-points-pie">
       <svg viewBox="0 0 200 200" role="img" aria-label={label}>
-        <g className="csc-pie-roll">
-          {slices.map((slice, index) => (
+        {sliceMotions(slices).map(({ slice, index, turn, delay, duration }) => (
+          <g
+            key={slice.id || slice.code || slice.name}
+            className="csc-pie-slice"
+            style={{
+              "--slice-turn": turn,
+              animationDelay: `${delay}ms`,
+              animationDuration: `${duration}ms`,
+            }}
+          >
             <path
-              key={slice.id || slice.code || slice.name}
               d={piePath(slice.start, slice.end)}
               fill={colors[index]}
               stroke="#ffffff"
@@ -83,8 +101,8 @@ function Pie({ slices, colors, label }) {
                 {slice.name || slice.label}: {slice.points} points
               </title>
             </path>
-          ))}
-        </g>
+          </g>
+        ))}
       </svg>
     </div>
   );

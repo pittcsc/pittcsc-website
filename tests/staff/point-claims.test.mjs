@@ -254,7 +254,7 @@ test("staff can open the charts, switch them, and return to the list", async (t)
   });
   t.after(() => act(() => charts.unmount()));
   const rendered = JSON.stringify(charts.toJSON());
-  assert.match(rendered, /csc-pie-roll/);
+  assert.match(rendered, /csc-pie-slice/);
   assert.match(rendered, /By activity/);
   assert.match(rendered, /By member/);
   assert.match(rendered, /Preston Probst/);
