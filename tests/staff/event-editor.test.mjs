@@ -3,6 +3,12 @@ import { createRequire } from "node:module";
 import test from "node:test";
 import React from "react";
 import { act, create } from "react-test-renderer";
+import {
+  currentSemester,
+  eventSemester,
+  semesterLabel,
+  shiftSemester,
+} from "../../src/lib/staff/semesters.mjs";
 
 const require = createRequire(import.meta.url);
 const gatsbyRequire = createRequire(require.resolve("gatsby/package.json"));
@@ -28,8 +34,11 @@ function loadComponent(name, overrides = {}) {
   return module.exports.default;
 }
 
+const SemesterPlanner = loadComponent("SemesterPlanner");
 const Events = loadComponent("Events", {
   "./EventTemplatePicker": loadComponent("EventTemplatePicker"),
+  "./DraftSchedule": loadComponent("DraftSchedule"),
+  "./SemesterPlanner": SemesterPlanner,
   "./EventAttendance": () =>
     React.createElement("h2", null, "Attendance tools"),
   "./EventExpenses": () => React.createElement("h2", null, "Spending tools"),
@@ -58,6 +67,104 @@ const submit = (view, label) =>
       nativeEvent: { submitter: button(view, label).props },
     }),
   );
+
+test("the semester table has one continuous list without week separator rows", async (t) => {
+  const events = [
+    { id: "ideas", title: "Unscheduled idea", status: "draft" },
+    { id: "late", title: "November talk", placement: { date: "2027-11-12" } },
+    {
+      id: "early",
+      title: "August workshop",
+      placement: { week: "2027-08-02" },
+    },
+  ];
+  let view;
+  await act(async () => {
+    view = create(
+      React.createElement(SemesterPlanner, {
+        semester: "2027-07-01",
+        filter: "all",
+        events,
+      }),
+    );
+  });
+  t.after(() => act(() => view.unmount()));
+  const rows = view.root.findByType("tbody").findAllByType("tr");
+  assert.deepEqual(
+    rows.map((row) => row.findByType("button").children[0]),
+    ["August workshop", "November talk", "Unscheduled idea"],
+  );
+  const targetDate = rows[0].findAllByType("td")[0];
+  assert.equal(targetDate.children[0], "Week of");
+  assert.equal(targetDate.findByType("time").props.dateTime, "2027-08-02");
+  assert.equal(rows[2].findAllByType("td")[0].children[0], "Unscheduled");
+});
+
+test("the semester planner shows when a cancelled event's calendar removal is unconfirmed", async (t) => {
+  const events = [
+    {
+      id: "cancelled-disabled",
+      title: "Cancelled workshop",
+      status: "cancelled",
+      syncStatus: "disabled",
+    },
+    {
+      id: "active-disabled",
+      title: "Published workshop",
+      status: "active",
+      syncStatus: "disabled",
+    },
+    {
+      id: "cancelled-pending",
+      title: "Cancelled talk",
+      status: "cancelled",
+      syncStatus: "pending",
+    },
+    {
+      id: "cancelled-failed",
+      title: "Cancelled meetup",
+      status: "cancelled",
+      syncStatus: "failed",
+    },
+  ].map((event) => ({ ...event, startsAt: "2027-08-10T22:00:00Z" }));
+  let view;
+  await act(async () => {
+    view = create(
+      React.createElement(SemesterPlanner, {
+        semester: "2027-07-01",
+        filter: "all",
+        events,
+      }),
+    );
+  });
+  t.after(() => act(() => view.unmount()));
+
+  const badges = (title) =>
+    view.root
+      .findAllByType("tr")
+      .find((row) =>
+        row.findAllByType("button").some((node) => node.children[0] === title),
+      )
+      .findAllByType("span");
+  const labels = (title) => badges(title).map((badge) => badge.children[0]);
+  assert.deepEqual(labels("Cancelled workshop"), [
+    "Cancelled",
+    "Calendar removal not confirmed",
+  ]);
+  assert.match(
+    badges("Cancelled workshop")[1].props.className,
+    /\bcsc-events-sync-disabled\b/,
+  );
+  assert.deepEqual(labels("Published workshop"), []);
+  assert.deepEqual(labels("Cancelled talk"), [
+    "Cancelled",
+    "Calendar removal pending",
+  ]);
+  assert.deepEqual(labels("Cancelled meetup"), [
+    "Cancelled",
+    "Calendar removal failed",
+  ]);
+});
 
 test("staff can use a newly published template, save a draft, reopen it, and publish it", async (t) => {
   const source = {
@@ -97,9 +204,15 @@ test("staff can use a newly published template, save a draft, reopen it, and pub
       searches.push(Object.fromEntries(params));
       return { events: params.has("q") ? [source] : [source, draftSource] };
     }
-    if (path.includes("filter=past")) return { events: [] };
-    if (path.includes("filter=drafts")) return { events: saved ? [saved] : [] };
-    if (path.includes("filter=upcoming")) return { events: [] };
+    if (path.startsWith("/staff/events/semester?")) {
+      const params = new URLSearchParams(path.split("?")[1]);
+      const semester = params.get("semester");
+      const visible =
+        saved &&
+        eventSemester(saved) === semester &&
+        (params.get("filter") === "all" || saved.status === "draft");
+      return { semester, events: visible ? [saved] : [] };
+    }
     if (path.endsWith("/history")) return { entries: [] };
     if (options.method === "PUT") {
       const { title, location, description, foundryEvent, start, end, draft } =
@@ -135,7 +248,22 @@ test("staff can use a newly published template, save a draft, reopen it, and pub
   });
   t.after(() => act(() => view.unmount()));
 
-  await click(view, "Create event");
+  const semester = currentSemester();
+  const semesterHeading = () => view.root.findByType("h2").children[0];
+  const clickArrow = (label) =>
+    act(async () =>
+      view.root
+        .findAllByType("button")
+        .find((node) => node.props["aria-label"] === label)
+        .props.onClick(),
+    );
+  assert.equal(semesterHeading(), semesterLabel(semester));
+  await clickArrow("Next semester");
+  assert.equal(semesterHeading(), semesterLabel(shiftSemester(semester, 1)));
+  await clickArrow("Previous semester");
+  assert.equal(semesterHeading(), semesterLabel(semester));
+
+  await click(view, "New event");
   await enter(view, "title", "My workshop");
   await enter(view, "start", "2027-01-15T18:00");
   await click(view, "Use an event as a template");
@@ -191,6 +319,8 @@ test("staff can use a newly published template, save a draft, reopen it, and pub
   await submit(view, "Save event");
   assert.equal(writes[1].draft, false);
   assert.equal(writes[1].path, writes[0].path);
+  assert.match(JSON.stringify(view.toJSON()), /Event published/);
+  await click(view, source.title);
   assert.match(JSON.stringify(view.toJSON()), /Attendance tools/);
   assert.match(JSON.stringify(view.toJSON()), /Spending tools/);
   assert.equal(button(view, "Save draft"), undefined);
@@ -203,15 +333,16 @@ test("event details reuse saved values and keep unsaved edits in the original ta
     location: "Room 3",
     description: "From the saved draft",
     foundryEvent: true,
-    startsAt: "2027-01-15T23:00:00Z",
+    startsAt: `${currentSemester().slice(0, 7)}-15T23:00:00Z`,
     status: "draft",
     syncStatus: "not_published",
     version: 3,
   };
   async function request(path, options) {
     assert.equal(options.method, undefined);
-    if (path.includes("filter=drafts")) return { events: [source] };
-    if (path.includes("filter=upcoming")) return { events: [] };
+    if (path.startsWith("/staff/events/semester?")) {
+      return { semester: eventSemester(source), events: [source] };
+    }
     if (path.endsWith("/history")) return { entries: [] };
     assert.equal(path, "/staff/events/saved-draft");
     return source;

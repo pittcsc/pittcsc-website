@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import { parse } from "dotenv";
 import { createClient } from "@supabase/supabase-js";
 import { localServiceRoleKey } from "./local-dev.mjs";
+import { semesterWeeks } from "../src/lib/staff/semesters.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const OPERATOR = "local-seed";
@@ -334,6 +335,53 @@ async function seedOptionalResumeReviews(apiURL, memberToken, foundryToken) {
   return true;
 }
 
+async function seedSemesterDrafts(apiURL, staffToken) {
+  const response = await apiRequest(
+    apiURL,
+    "/staff/events/semester",
+    staffToken,
+  );
+  check(response.ok, "Could not load the staff semester planner for seeding.");
+  const { semester } = await response.json();
+  const weeks = semesterWeeks(semester);
+  const drafts = [
+    {
+      title: "[Demo] Alumni panel",
+      speakers: "Two alumni to invite",
+      placement: { semester },
+    },
+    {
+      title: "[Demo] Interview prep",
+      food: "Pizza (tentative)",
+      placement: { semester, week: weeks[4].start },
+    },
+    {
+      title: "[Demo] Git workshop",
+      location: "Sennott 5317 (tentative)",
+      placement: { date: weeks[8].start },
+    },
+  ];
+  for (const [index, draft] of drafts.entries()) {
+    const id = `00000000-0000-4000-8000-${semester.replaceAll("-", "")}${String(index + 1).padStart(4, "0")}`;
+    const path = `/staff/events/${id}`;
+    const existing = await apiRequest(apiURL, path, staffToken);
+    if (existing.ok) continue;
+    check(
+      existing.status === 404,
+      "Could not check for an existing demo event.",
+    );
+    const saved = await apiRequest(apiURL, path, staffToken, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...draft, draft: true, version: 0 }),
+    });
+    check(
+      saved.ok,
+      `Could not save a staff semester planner fixture (${saved.status}).`,
+    );
+  }
+}
+
 export async function seedLocalAccounts(config = readLocalSeedConfig()) {
   localOrigin(config.authURL);
   localOrigin(config.apiURL);
@@ -451,6 +499,7 @@ export async function seedLocalAccounts(config = readLocalSeedConfig()) {
     if (persona.staff) staffToken = token;
   }
 
+  await seedSemesterDrafts(config.apiURL, staffToken);
   const seededReviews = await seedOptionalResumeReviews(
     config.apiURL,
     tokens.get("csc-demo-member@pitt.edu"),

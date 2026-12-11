@@ -12,6 +12,14 @@ provides a title, description, location, and Foundry designation.
 An unpublished event that any active staff member can resume. It becomes
 available to members through the usual event channels when published.
 
+**Planning semester**:
+The half-year used to plan CSC events in Pittsburgh time: Spring is January 1
+through June 30, and Fall is July 1 through December 31.
+
+**Target week**:
+The week staff are aiming for when a draft has no specific event date. Weeks
+begin on Monday and stop at planning semester boundaries.
+
 ## Attendance
 
 **Academic year**:

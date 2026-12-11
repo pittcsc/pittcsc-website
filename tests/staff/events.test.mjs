@@ -31,6 +31,9 @@ test("event forms always use New York wall time, across winter and summer", () =
       description: "",
       start: "2027-01-15T18:00",
       end: "2027-01-15T19:00",
+      food: "",
+      speakers: "",
+      placement: { semester: "", week: "", date: "" },
       foundryEvent: false,
       version: 3,
     },
@@ -54,6 +57,9 @@ test("an event template copies only editable details and preserves the new sched
     version: 7,
     calendarEventId: "old-calendar-event",
     attendanceUrl: "/attendance/old-event",
+    food: "Last year's pizza",
+    speakers: "Last year's speaker",
+    placement: { semester: "2027-01-01", date: "2027-02-22" },
   });
   const form = { ...eventForm(), start: "2027-02-15T18:00" };
   assert.equal(templateReplacesEdits(form, template), false);
@@ -73,10 +79,21 @@ test("an event template copies only editable details and preserves the new sched
       description: "Bring your resume.",
       start: "2027-02-15T18:00",
       end: "",
+      food: "",
+      speakers: "",
+      placement: { semester: "", week: "", date: "" },
       foundryEvent: true,
       version: 0,
     },
   );
+});
+
+test("editor round-trips staff notes and draft placement", () => {
+  const placement = { semester: "2027-01-01", week: "", date: "2027-02-15" };
+  const form = eventForm({ food: "Pizza", speakers: "Jamie", placement });
+  assert.equal(form.food, "Pizza");
+  assert.equal(form.speakers, "Jamie");
+  assert.deepEqual(form.placement, placement);
 });
 
 test("draft schedules accept absent or partial times", () => {

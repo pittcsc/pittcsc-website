@@ -20,6 +20,7 @@ import (
 
 type eventStore interface {
 	List(context.Context, string, int) (events.Page, error)
+	ListSemester(context.Context, string, string) (events.SemesterEvents, error)
 	ListTemplates(context.Context, string, string, int) (events.Page, error)
 	ListUpcoming(context.Context, string) (events.MemberEvents, error)
 	Get(context.Context, string) (events.Event, error)
@@ -66,6 +67,8 @@ func safeCSVCell(value string) string {
 
 func writeEventError(w http.ResponseWriter, err error) {
 	switch {
+	case errors.Is(err, events.ErrPlanning):
+		writeJSONError(w, 400, "Choose a valid semester, week, or draft date. Food and speakers must each be at most 500 characters on one line.")
 	case errors.Is(err, events.ErrInvalid):
 		writeJSONError(w, 400, "Check the event fields: title (200 characters), location (500), optional description (5,000), and a valid list page.")
 	case errors.Is(err, events.ErrTime):
@@ -151,6 +154,15 @@ func registerEventRoutes(mux *http.ServeMux, frontendOrigin string, authenticati
 		} else {
 			result, err = store.List(r.Context(), filter, page)
 		}
+		if err != nil {
+			writeEventError(w, err)
+			return
+		}
+		writeJSON(w, result)
+	}))
+	mux.HandleFunc("GET /staff/events/semester", guard(func(w http.ResponseWriter, r *http.Request, _ auth.Identity) {
+		query := r.URL.Query()
+		result, err := store.ListSemester(r.Context(), query.Get("semester"), query.Get("filter"))
 		if err != nil {
 			writeEventError(w, err)
 			return
@@ -303,7 +315,7 @@ func registerEventRoutes(mux *http.ServeMux, frontendOrigin string, authenticati
 			writeJSON(w, result)
 		}))
 	}
-	for _, path := range []string{"/events/upcoming", "/staff/events", "/staff/events/{id}", "/staff/events/{id}/history", "/staff/events/{id}/attendance", "/staff/events/{id}/attendance.csv", "/staff/events/{id}/cancel", "/staff/events/{id}/sync", "/attendance/{id}"} {
+	for _, path := range []string{"/events/upcoming", "/staff/events", "/staff/events/semester", "/staff/events/{id}", "/staff/events/{id}/history", "/staff/events/{id}/attendance", "/staff/events/{id}/attendance.csv", "/staff/events/{id}/cancel", "/staff/events/{id}/sync", "/attendance/{id}"} {
 		mux.HandleFunc("OPTIONS "+path, func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusNoContent) })
 	}
 }

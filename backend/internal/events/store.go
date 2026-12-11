@@ -27,14 +27,17 @@ type Store struct {
 
 const columns = `id::text, title, location, description, starts_at, ends_at, timezone,
 	status, version, created_by::text, created_at, updated_at, calendar_id,
-	calendar_event_id, calendar_url, sync_status, sync_error, synced_at, foundry_event`
+	calendar_event_id, calendar_url, sync_status, sync_error, synced_at, foundry_event,
+	food, speakers, coalesce(to_char(draft_semester, 'YYYY-MM-DD'), ''),
+	coalesce(to_char(draft_week, 'YYYY-MM-DD'), ''), coalesce(to_char(draft_date, 'YYYY-MM-DD'), '')`
 
 func scanEvent(row pgx.Row) (Event, error) {
 	var e Event
 	var startsAt, endsAt *time.Time
 	err := row.Scan(&e.ID, &e.Title, &e.Location, &e.Description, &startsAt, &endsAt, &e.Timezone,
 		&e.Status, &e.Version, &e.CreatedBy, &e.CreatedAt, &e.UpdatedAt, &e.CalendarID,
-		&e.CalendarEventID, &e.CalendarURL, &e.SyncStatus, &e.SyncError, &e.SyncedAt, &e.FoundryEvent)
+		&e.CalendarEventID, &e.CalendarURL, &e.SyncStatus, &e.SyncError, &e.SyncedAt, &e.FoundryEvent,
+		&e.Food, &e.Speakers, &e.Placement.Semester, &e.Placement.Week, &e.Placement.Date)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Event{}, ErrNotFound
 	}
@@ -251,6 +254,16 @@ func (s Store) Save(ctx context.Context, actor, id string, input Input) (Event, 
 	if !input.EndsAt.IsZero() {
 		endsAt = &input.EndsAt
 	}
+	food, speakers, placement := e.Food, e.Speakers, e.Placement
+	if input.Food != nil {
+		food = *input.Food
+	}
+	if input.Speakers != nil {
+		speakers = *input.Speakers
+	}
+	if input.Placement != nil {
+		placement = *input.Placement
+	}
 	action := ""
 	if errors.Is(err, ErrNotFound) {
 		if input.Version != 0 {
@@ -265,9 +278,12 @@ func (s Store) Save(ctx context.Context, actor, id string, input Input) (Event, 
 			foundryEvent = *input.FoundryEvent
 		}
 		e, err = scanEvent(tx.QueryRow(ctx, `insert into csc.events
-			(id, title, location, description, starts_at, ends_at, created_by, calendar_id, calendar_event_id, foundry_event, status, sync_status)
-			values ($1::uuid, $2, $3, $4, $5, $6, $7::uuid, $8, $9, $10, $11, $12) returning `+columns,
-			id, input.Title, input.Location, input.Description, startsAt, endsAt, actor, calendarID, "csc"+strings.ReplaceAll(id, "-", ""), foundryEvent, status, syncStatus))
+			(id, title, location, description, starts_at, ends_at, created_by, calendar_id, calendar_event_id, foundry_event,
+			 status, sync_status, food, speakers, draft_semester, draft_week, draft_date)
+			values ($1::uuid, $2, $3, $4, $5, $6, $7::uuid, $8, $9, $10, $11, $12, $13, $14,
+			 nullif($15, '')::date, nullif($16, '')::date, nullif($17, '')::date) returning `+columns,
+			id, input.Title, input.Location, input.Description, startsAt, endsAt, actor, calendarID,
+			"csc"+strings.ReplaceAll(id, "-", ""), foundryEvent, status, syncStatus, food, speakers, placement.Semester, placement.Week, placement.Date))
 		action = "created"
 		if input.Draft {
 			action = "draft_created"
@@ -295,8 +311,10 @@ func (s Store) Save(ctx context.Context, actor, id string, input Input) (Event, 
 				action = "published"
 			}
 			e, err = scanEvent(tx.QueryRow(ctx, `update csc.events set title=$2, location=$3, description=$4,
-				starts_at=$5, ends_at=$6, foundry_event=$7, status=$8, sync_status=$9, version=version+1, updated_at=now(), sync_error=''
-				where id=$1::uuid returning `+columns, id, input.Title, input.Location, input.Description, startsAt, endsAt, foundryEvent, status, syncStatus))
+				starts_at=$5, ends_at=$6, foundry_event=$7, status=$8, sync_status=$9, version=version+1, updated_at=now(), sync_error='',
+				food=$10, speakers=$11, draft_semester=nullif($12, '')::date, draft_week=nullif($13, '')::date, draft_date=nullif($14, '')::date
+				where id=$1::uuid returning `+columns, id, input.Title, input.Location, input.Description, startsAt, endsAt,
+				foundryEvent, status, syncStatus, food, speakers, placement.Semester, placement.Week, placement.Date))
 		}
 	}
 	if err != nil {

@@ -206,6 +206,7 @@ async function main() {
   stage = "anonymous and non-staff access denial";
   const operations = [
     ["GET", "/staff/events"],
+    ["GET", "/staff/events/semester"],
     ["GET", path],
     ["GET", `${path}/history`],
     ["PUT", path, input],
@@ -246,6 +247,138 @@ async function main() {
       (await api(a, path, "PUT", invalid)).status === 400,
       "Invalid event accepted",
     );
+
+  stage = "semester planner placement, filters, and private notes";
+  const plannerPath = `/staff/events/${randomUUID()}`;
+  const plannerList = async (semester, filter) => {
+    const params = new URLSearchParams({ semester, filter });
+    return json(await api(a, `/staff/events/semester?${params}`));
+  };
+  const currentPlan = await plannerList("", "drafts");
+  const legacy = await json(
+    await api(a, plannerPath, "PUT", { title: "Legacy idea", draft: true }),
+  );
+  check(
+    currentPlan.semester &&
+      (await plannerList("", "all")).events.some(
+        (e) => e.id === legacy.id && !e.placement,
+      ),
+    "Unassigned draft was not shown in the current semester",
+  );
+  const spring = "2040-01-01";
+  const fall = "2040-07-01";
+  const draftPlan = {
+    title: "Planner fixture",
+    draft: true,
+    version: legacy.version,
+    food: "Private menu",
+    speakers: "Private invitations",
+    placement: { semester: spring, week: "2040-02-06" },
+  };
+  check(
+    (
+      await api(a, plannerPath, "PUT", {
+        ...draftPlan,
+        placement: { semester: spring, week: fall },
+      })
+    ).status === 400,
+    "Out-of-semester target week accepted",
+  );
+  const planned = await json(await api(a, plannerPath, "PUT", draftPlan));
+  const retry = await json(await api(a, plannerPath, "PUT", draftPlan));
+  check(
+    retry.version === planned.version,
+    "Draft planning retry duplicated the edit",
+  );
+  check(
+    (await plannerList(spring, "drafts")).events.some(
+      (e) =>
+        e.id === planned.id &&
+        e.placement?.week === "2040-02-06" &&
+        e.food === draftPlan.food &&
+        e.speakers === draftPlan.speakers,
+    ),
+    "Target-week draft was not returned with its planning notes",
+  );
+  check(
+    !(await plannerList("", "all")).events.some((e) => e.id === planned.id) ||
+      currentPlan.semester === spring,
+    "Assigned draft still appeared in the current semester",
+  );
+  const moved = await json(
+    await api(b, plannerPath, "PUT", {
+      ...draftPlan,
+      version: planned.version,
+      placement: { date: "2040-07-01" },
+    }),
+  );
+  check(
+    moved.placement?.semester === fall &&
+      !(await plannerList(spring, "all")).events.some(
+        (e) => e.id === moved.id,
+      ) &&
+      (await plannerList(fall, "all")).events.some((e) => e.id === moved.id) &&
+      !(await plannerList(fall, "upcoming")).events.some(
+        (e) => e.id === moved.id,
+      ),
+    "Date-only draft did not move to Fall or was included in Upcoming",
+  );
+  let plannerEvent = await json(
+    await api(a, plannerPath, "PUT", {
+      ...input,
+      title: moved.title,
+      version: moved.version,
+      start: "2040-07-01T00:00",
+      end: "2040-07-01T01:00",
+    }),
+  );
+  check(
+    !plannerEvent.placement &&
+      plannerEvent.food === draftPlan.food &&
+      (await plannerList(fall, "upcoming")).events.some(
+        (e) => e.id === moved.id,
+      ) &&
+      !(await plannerList(fall, "drafts")).events.some(
+        (e) => e.id === moved.id,
+      ),
+    "Publishing did not use the actual start date or preserve omitted notes",
+  );
+  const publicView = await json(await api(member, `/attendance/${moved.id}`));
+  check(
+    !Object.hasOwn(publicView, "food") &&
+      !Object.hasOwn(publicView, "speakers"),
+    "Private notes leaked to a member view",
+  );
+  plannerEvent = await json(
+    await api(a, `${plannerPath}/cancel`, "POST", {
+      version: plannerEvent.version,
+    }),
+  );
+  check(
+    (await plannerList(fall, "cancelled")).events.some(
+      (e) => e.id === plannerEvent.id,
+    ) &&
+      !(await plannerList(fall, "all")).events.some(
+        (e) => e.id === plannerEvent.id,
+      ),
+    "Cancelled event was not exclusive to the Cancelled filter",
+  );
+  const pastPlannerEvent = await json(
+    await api(a, `/staff/events/${randomUUID()}`, "PUT", {
+      ...input,
+      start: "2001-06-30T23:59",
+      end: "2001-07-01T01:00",
+    }),
+  );
+  check(
+    (await plannerList("2001-01-01", "past")).events.some(
+      (e) => e.id === pastPlannerEvent.id,
+    ) &&
+      !(await plannerList("2001-07-01", "past")).events.some(
+        (e) => e.id === pastPlannerEvent.id,
+      ),
+    "An overnight past event was not grouped solely by its Pittsburgh start date",
+  );
 
   stage = "Foundry event eligibility, staff grants, and idempotent retries";
   const foundryID = randomUUID();
@@ -394,6 +527,8 @@ async function main() {
       await api(member, "/points/claims", "POST", {
         category: "paper",
         url: `https://example.com/foundry-fixture/${suffix}/${n}`,
+        summary:
+          "Synthetic paper summary for the local Foundry eligibility check.",
         affirmed: true,
       }),
       201,
@@ -660,8 +795,21 @@ async function main() {
   );
   const { currentYear } = await json(await api(a, reportPath));
   const fixtureName = `Attendance ${suffix}`;
-  await json(await api(member, "/profile", "PUT", { firstName: fixtureName }));
-  await json(await api(b, "/profile", "PUT", { firstName: fixtureName }));
+  const reportMember = await fixture("report");
+  await json(await api(reportMember, "/auth/session"));
+  for (const [account, lastName] of [
+    [reportMember, "Member2"],
+    [b, "Member1"],
+  ]) {
+    await json(
+      await api(account, "/profile", "PUT", {
+        firstName: fixtureName,
+        lastName,
+        graduationYear: 2028,
+        majors: ["Computer Science"],
+      }),
+    );
+  }
   for (const [date, time, end] of [
     [`${currentYear}-07-31`, "23:59", `${currentYear}-08-01T00:30`],
     [`${currentYear}-08-01`, "00:00", `${currentYear}-08-01T00:30`],
@@ -676,7 +824,7 @@ async function main() {
         end,
       }),
     );
-    await json(await api(member, `/attendance/${eventID}`, "POST"));
+    await json(await api(reportMember, `/attendance/${eventID}`, "POST"));
   }
   const matching = `${reportPath}?q=${encodeURIComponent(fixtureName)}`;
   const current = await json(await api(a, matching));
@@ -685,7 +833,7 @@ async function main() {
     "Search did not return both active fixture members",
   );
   check(
-    current.members[0].id === member.id &&
+    current.members[0].id === reportMember.id &&
       current.members[0].eventsAttended === 2 &&
       current.members[0].lastEventTitle ===
         `[Local fixture] ${currentYear}-08-01 18:00` &&
@@ -700,6 +848,7 @@ async function main() {
     previous.members[0].id === b.id &&
       previous.members[0].eventsAttended === 0 &&
       previous.members[0].lastEventStart === null &&
+      previous.members[1].id === reportMember.id &&
       previous.members[1].eventsAttended === 1 &&
       previous.members[1].lastEventTitle ===
         `[Local fixture] ${currentYear}-07-31 23:59`,
@@ -707,7 +856,7 @@ async function main() {
   );
   const minimum = await json(await api(a, `${matching}&minEvents=2`));
   check(
-    minimum.members.length === 1 && minimum.members[0].id === member.id,
+    minimum.members.length === 1 && minimum.members[0].id === reportMember.id,
     "Minimum event count must include members at the threshold and exclude lower counts",
   );
   const reportCSV = await api(
@@ -845,7 +994,7 @@ async function main() {
     "Logged-out session accepted",
   );
   console.log(
-    "PASS: Foundry event restrictions, 30-day staff grants, points eligibility, grant and check-in retries, event and attendance authorization, staff-only spending, receipts, budget export, stable QR destinations, private roster and CSV export, staff edits, cancellation, fixtures, disabled mode, simulated Google retries, revocation, suspension, and logout",
+    "PASS: semester placement and filters, private planning notes, Foundry event restrictions, 30-day staff grants, points eligibility, grant and check-in retries, event and attendance authorization, staff-only spending, receipts, budget export, stable QR destinations, private roster and CSV export, staff edits, cancellation, fixtures, disabled mode, simulated Google retries, revocation, suspension, and logout",
   );
 }
 

@@ -289,6 +289,13 @@ $events-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
       min-width: 0;
     }
   }
+  .csc-events-draft-placement {
+    display: grid;
+    gap: 0.5rem;
+    padding: 0.75rem;
+    border: 1px solid $acc-hairline;
+    border-radius: $acc-radius-control;
+  }
   .csc-events-messages {
     display: flex;
     flex-direction: column;
@@ -682,7 +689,45 @@ $events-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
     white-space: pre-wrap;
   }
 
-  // List ------------------------------------------------------------------
+  // Semester planner ------------------------------------------------------
+
+  .csc-events-semester-nav {
+    display: flex;
+    gap: 0.5rem;
+    justify-content: center;
+    margin-bottom: 1rem;
+
+    button {
+      width: 44px;
+      padding: 0;
+      border: 0;
+      color: $acc-navy;
+
+      &,
+      &:hover:not(:disabled),
+      &:disabled {
+        background: transparent;
+      }
+
+      &:hover:not(:disabled) {
+        color: $acc-navy-dark;
+      }
+
+      &:disabled {
+        color: $acc-muted;
+      }
+
+      &:focus-visible {
+        outline: 2px solid $acc-navy;
+        outline-offset: -4px;
+      }
+    }
+
+    h2 {
+      font-size: 1.25rem;
+      font-weight: 700;
+    }
+  }
 
   .csc-events-toolbar {
     display: flex;
@@ -710,30 +755,70 @@ $events-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
   .csc-events-empty {
     color: $acc-muted;
   }
-  .csc-events-list {
-    padding-block: 0.5rem;
-    list-style: none;
+  .csc-events-planner-notice {
+    margin-bottom: 0.75rem;
+    padding: 0.75rem 1rem;
+    border: 1px solid $acc-line;
+    border-radius: $acc-radius-control;
+    background: $acc-navy-soft;
+  }
+  .csc-events-planner-scroll {
+    max-height: min(68vh, 46rem);
+    overflow: auto;
+    border: 1px solid $acc-line;
+    border-radius: $acc-radius-control;
+    background: #fff;
+  }
+  .csc-events-planner {
+    width: 100%;
+    min-width: 54rem;
+    border-spacing: 0;
+    table-layout: fixed;
+    font-size: 0.875rem;
 
-    li {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.5rem 1.5rem;
-      padding: 1.25rem 0;
+    th,
+    td {
+      padding: 0.45rem 0.65rem;
+      border-bottom: 1px solid $acc-hairline;
+      border-right: 1px solid $acc-hairline;
+      vertical-align: top;
+      text-align: left;
       overflow-wrap: anywhere;
+    }
+    tr > :last-child {
+      border-right: 0;
+    }
+    tbody:last-child tr:last-child > * {
+      border-bottom: 0;
+    }
+    thead th {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      background: $acc-navy;
+      color: #fff;
+    }
+    thead th:nth-child(1) {
+      width: 13%;
+    }
+    thead th:nth-child(2) {
+      width: 7%;
+    }
+    thead th:nth-child(3) {
+      width: 16%;
+    }
+    thead th:nth-child(4) {
+      width: 23%;
+    }
+  }
+  .csc-events-planner-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    font-weight: 400;
 
-      > div {
-        flex: 1 1 18rem;
-        min-width: 0;
-      }
-    }
-    li + li {
-      border-top: 1px solid $acc-hairline;
-    }
-    p {
+    &:not(:empty) {
       margin-top: 0.25rem;
-      font-size: 0.9375rem;
     }
   }
   .csc-events-row-heading {
@@ -857,10 +942,6 @@ $events-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
     border-radius: 1rem;
     background: $acc-hairline;
     font-size: 0.8rem;
-  }
-  > nav.csc-auth-actions {
-    justify-content: center;
-    margin-top: 1.25rem;
   }
 
   // Responsive ------------------------------------------------------------

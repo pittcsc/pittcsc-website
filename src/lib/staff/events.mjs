@@ -1,11 +1,11 @@
 export const EVENT_TIMEZONE = "America/New_York";
 
 export const eventFilters = [
+  ["all", "All"],
   ["upcoming", "Upcoming"],
   ["past", "Past"],
   ["drafts", "Drafts"],
   ["cancelled", "Cancelled"],
-  ["all", "All events"],
 ];
 
 export function eventPath(id, action = "") {
@@ -37,6 +37,13 @@ export function eventForm(record) {
     description: record?.description || "",
     start: localEventTime(record?.startsAt),
     end: localEventTime(record?.endsAt),
+    food: record?.food || "",
+    speakers: record?.speakers || "",
+    placement: {
+      semester: record?.placement?.semester || "",
+      week: record?.placement?.week || "",
+      date: record?.placement?.date || "",
+    },
     foundryEvent: Boolean(record?.foundryEvent),
     version: record?.version || 0,
   };

@@ -36,14 +36,35 @@ and [#164](https://github.com/pittcsc/pittcsc-website/issues/164):
 - Recurring/all-day events, invitations, Drive/Slides, and importing existing
   Google events are outside this release. Attendance is described below.
 
+## Semester planner
+
+Events opens to the current Pittsburgh semester: **Spring** (January 1–June 30)
+or **Fall** (July 1–December 31). The arrows by the semester name browse earlier and
+later semesters. Events are listed in date order, with unscheduled drafts at the
+bottom. **All** shows published events and drafts; **Past** and **Upcoming**
+show published events based on their end time, with in-progress events in Upcoming.
+**Drafts** and **Cancelled** show only those statuses.
+
+Select an event name to open its editor. **New event** opens the same editor with
+the viewed semester preselected. A draft can stay **Unscheduled**, get a target
+week, or have a date with time TBD. Once a start time is set, its
+Pittsburgh date determines placement; a legacy end-only draft uses its end date.
+Unassigned drafts without dates appear in the current semester until staff assign
+them. The editor flags cross-semester moves before saving and returns to the
+destination semester after a save.
+
+**Food** and **Speaker(s)** are optional staff-only planning notes, with up to
+500 characters each. They are excluded from member views and Google Calendar.
+
 ## Templates and drafts
 
-On **Create event**, open **Use an event as a template**. Search the full event
+From the new event editor, open **Use an event as a template**. Search the full event
 history by title or location and filter for **All**, **Drafts**, or **Published**.
 The picker shows the most recently updated matches first, with the status, date,
 and location on each result.
 
-The form copies the title, location, description, and Foundry designation. It
+The form copies the title, location, description, and Foundry designation. Food
+and speaker notes are not copied. The form
 keeps any dates already entered and asks before replacing edited details. Staff
 can also select **Use as template** from an open draft or published event. If the
 source has unsaved edits, the action opens its saved details in a new tab and
@@ -211,6 +232,9 @@ the top of the page while delivery is unconfirmed, and in the **Manage event** c
 otherwise. If the Google entry was manually
 deleted, this action recreates it. A failed cancellation prominently reports that
 the Google entry may remain public and offers **Retry calendar removal**.
+If calendar delivery is disabled when staff cancel an event, the semester planner
+shows **Calendar removal not confirmed** alongside **Cancelled**. Staff can use
+**Retry calendar removal** in the event editor after reconnecting Google Calendar.
 
 A timed-out browser or process can leave delivery pending. Staff reload the event
 and sync again to confirm Google state. If Google is updated but saving the result
@@ -250,30 +274,36 @@ The staff event routes below require active staff and return uncached private
 responses. The member list and attendance routes require an active signed-in
 account.
 
-| Request                                                    | Purpose                                                                                                        |
-| ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `GET /events/upcoming`                                     | Three upcoming or in-progress CRM events for the member home                                                   |
-| `GET /staff/events?filter=upcoming&page=1`                 | List 25 events with filters for upcoming, past, drafts, cancelled, or all                                      |
-| `GET /staff/events?filter=templates&page=1`                | List 25 template candidates. Optional `q` searches title and location and `status` accepts `draft` or `active` |
-| `GET /staff/events/{id}`                                   | Saved event and delivery status                                                                                |
-| `PUT /staff/events/{id}`                                   | Save a draft, publish a draft, or save a published event                                                       |
-| `DELETE /staff/events/{id}?version=1`                      | Delete a draft at the version staff last read                                                                  |
-| `POST /staff/events/{id}/cancel`                           | Save cancellation, then attempt calendar removal                                                               |
-| `POST /staff/events/{id}/sync`                             | Explicit delivery/removal of the latest saved record                                                           |
-| `GET /staff/events/{id}/history?before=`                   | History, newest first, 25 entries; cursor is the last audit ID                                                 |
-| `GET /staff/events/{id}/expenses`                          | Total spent (cents, sum of receipts) and receipt list with amounts                                             |
-| `PUT /staff/events/{id}/receipts/{receiptId}?amountCents=` | Upload one receipt image and its amount under a client-generated UUID                                          |
-| `GET /staff/events/{id}/receipts/{receiptId}`              | Receipt image                                                                                                  |
-| `PUT /staff/events/{id}/receipts/{receiptId}/amount`       | Change `{"amountCents", "previousAmountCents"}`; returns the updated total and receipts                        |
-| `GET /staff/events/{id}/budget-package`                    | PDF of the numbered attendee table followed by every receipt image                                             |
-| `DELETE /staff/events/{id}/receipts/{receiptId}`           | Remove a receipt; repeat removals succeed                                                                      |
+| Request                                                     | Purpose                                                                                                                                                                 |
+| ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /events/upcoming`                                      | Three upcoming or in-progress CRM events for the member home                                                                                                            |
+| `GET /staff/events/semester?semester=2027-01-01&filter=all` | All matching events in one semester, without event pagination. Omit `semester` for the current Pittsburgh semester and `filter` for `all` (published events and drafts) |
+| `GET /staff/events?filter=upcoming&page=1`                  | Paginated staff event list retained for existing API callers                                                                                                            |
+| `GET /staff/events?filter=templates&page=1`                 | List 25 template candidates. Optional `q` searches title and location and `status` accepts `draft` or `active`                                                          |
+| `GET /staff/events/{id}`                                    | Saved event and delivery status                                                                                                                                         |
+| `PUT /staff/events/{id}`                                    | Save a draft, publish a draft, or save a published event                                                                                                                |
+| `DELETE /staff/events/{id}?version=1`                       | Delete a draft at the version staff last read                                                                                                                           |
+| `POST /staff/events/{id}/cancel`                            | Save cancellation, then attempt calendar removal                                                                                                                        |
+| `POST /staff/events/{id}/sync`                              | Explicit delivery/removal of the latest saved record                                                                                                                    |
+| `GET /staff/events/{id}/history?before=`                    | History, newest first, 25 entries; cursor is the last audit ID                                                                                                          |
+| `GET /staff/events/{id}/expenses`                           | Total spent (cents, sum of receipts) and receipt list with amounts                                                                                                      |
+| `PUT /staff/events/{id}/receipts/{receiptId}?amountCents=`  | Upload one receipt image and its amount under a client-generated UUID                                                                                                   |
+| `GET /staff/events/{id}/receipts/{receiptId}`               | Receipt image                                                                                                                                                           |
+| `PUT /staff/events/{id}/receipts/{receiptId}/amount`        | Change `{"amountCents", "previousAmountCents"}`; returns the updated total and receipts                                                                                 |
+| `GET /staff/events/{id}/budget-package`                     | PDF of the numbered attendee table followed by every receipt image                                                                                                      |
+| `DELETE /staff/events/{id}/receipts/{receiptId}`            | Remove a receipt; repeat removals succeed                                                                                                                               |
 
 Save JSON accepts `title`, `location`, `description`, `start`, `end`,
-`foundryEvent`, `version`, and `draft`. Send `draft: true` to create or edit an
+`foundryEvent`, `food`, `speakers`, `placement`, `version`, and `draft`. Send `draft: true` to create or edit an
 unpublished draft. Omit it or send `false` for a published save with calendar
 sync. Dates use `YYYY-MM-DDTHH:mm` in New York. Use version 0 for creation and
 the returned version for edits. Cancellation JSON contains `version`. The API
 owns actor, calendar IDs, timezone, and event status. GET requests are read-only.
+For a draft without timestamps, `placement` can hold a semester start
+(`YYYY-01-01` or `YYYY-07-01`), an optional target week (its first day within the
+semester), or a date (`YYYY-MM-DD`) that determines the semester. An empty
+placement object clears the assignment. Omitted planning fields are preserved on
+edit where applicable; publication clears tentative placement.
 
 ## Server configuration and calendar ownership
 
@@ -320,6 +350,8 @@ and [service-account authorization](https://developers.google.com/identity/proto
 Run `mise run check` and `mise run build`. Unit tests cover denied access across
 role combinations, protected fields, validation/DST, Google payloads, outages,
 lost responses, insertion conflicts, manual deletion, and idempotent removal.
+`mise run seed` also adds example unscheduled, target-week, and date-only drafts
+for the current semester without overwriting edits to existing demo events.
 
 With local Supabase and the updated Go API running in disabled mode:
 
