@@ -56,6 +56,7 @@ type resumeReviewStub struct {
 func newResumeReviewStub() *resumeReviewStub {
 	token := "tok_1234567890abcdef1234567890ab"
 	creator := "verified-owner"
+	seededAt := time.Unix(1700000000, 0).UTC()
 	return &resumeReviewStub{
 		review: resumereview.Review{
 			ID:              "44444444-4444-4444-8444-444444444444",
@@ -67,7 +68,7 @@ func newResumeReviewStub() *resumeReviewStub {
 			SharePermission: "view",
 			Annotations:     json.RawMessage(`{"comments":[]}`),
 			Version:         1,
-			UpdatedAt:       time.Unix(1700000000, 0).UTC(),
+			UpdatedAt:       &seededAt,
 			Revisions:       []resumereview.RevisionSummary{},
 			AudioNotes:      []resumereview.AudioMeta{},
 		},

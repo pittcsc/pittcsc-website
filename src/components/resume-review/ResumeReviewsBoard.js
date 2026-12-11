@@ -12,6 +12,10 @@ import {
 import { getAuthClient } from "../../lib/auth/client";
 import { createAccountClient } from "../../lib/account/client.mjs";
 import { normalizeReviewState } from "../../lib/resume-review/review-state.mjs";
+import {
+  resumeReviewViewportMessage,
+  useResumeReviewViewport,
+} from "../../lib/resume-review/viewport.mjs";
 import MemberLink from "../member/MemberLink";
 import MemberAvatar from "../member/MemberAvatar";
 import ResumeReviewModal from "./ResumeReviewModal";
@@ -60,6 +64,26 @@ function formatGradYear(year) {
 }
 
 export default function ResumeReviewsBoard({ identity }) {
+  const { fits, hasFit } = useResumeReviewViewport();
+
+  return (
+    <>
+      {fits === false && (
+        <section className="csc-rrb csc-rrb-header-copy">
+          <h1>Resume Reviews</h1>
+          <p>{resumeReviewViewportMessage}</p>
+        </section>
+      )}
+      {hasFit && (
+        <div hidden={!fits}>
+          <ResumeReviewsWorkspace identity={identity} />
+        </div>
+      )}
+    </>
+  );
+}
+
+function ResumeReviewsWorkspace({ identity }) {
   const request = useMemo(
     () =>
       createAccountClient({
@@ -227,7 +251,7 @@ export default function ResumeReviewsBoard({ identity }) {
       resolvedCount,
       remaining,
       revisionsCount,
-      updatedAt: myResumeMeta.updatedAt,
+      updatedAt: myResumeMeta.resumeUpdatedAt,
     };
   }, [myResumeMeta]);
 

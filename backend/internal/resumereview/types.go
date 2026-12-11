@@ -40,6 +40,9 @@ type ReviewSummary struct {
 	UpdatedAt     time.Time `json:"updatedAt"`
 }
 
+// UpdatedAt is nil until a review row exists, so the zero time never reaches
+// clients as a real date. ResumeUpdatedAt is separate because the review changes
+// on each comment, and clients need the upload time of the file itself.
 type Review struct {
 	ID              string            `json:"id"`
 	CandidateUserID string            `json:"candidateUserId"`
@@ -53,7 +56,8 @@ type Review struct {
 	Annotations     json.RawMessage   `json:"annotationsJson"`
 	Version         int               `json:"version"`
 	UpdatedBy       *string           `json:"updatedBy"`
-	UpdatedAt       time.Time         `json:"updatedAt"`
+	UpdatedAt       *time.Time        `json:"updatedAt"`
+	ResumeUpdatedAt *time.Time        `json:"resumeUpdatedAt"`
 	Revisions       []RevisionSummary `json:"revisions"`
 	AudioNotes      []AudioMeta       `json:"audioNotes"`
 	Reviews         []ReviewSummary   `json:"reviews"`

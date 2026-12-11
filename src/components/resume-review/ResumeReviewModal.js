@@ -1,6 +1,7 @@
 import React, {
   useCallback,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -42,6 +43,10 @@ import {
   analyzeAtsDocument,
   applyDismissals,
 } from "../../lib/resume-review/ats-xray.mjs";
+import {
+  resumeReviewViewportMessage,
+  useResumeReviewViewport,
+} from "../../lib/resume-review/viewport.mjs";
 import MarkupToolbar from "./MarkupToolbar";
 import PdfCanvasViewer from "./PdfCanvasViewer";
 import ReviewSidebar from "./ReviewSidebar";
@@ -141,6 +146,10 @@ function ResumeReviewDialog({
   initialOpenShare,
   backLabel,
 }) {
+  const { fits, hasFit } = useResumeReviewViewport();
+  const workspaceRef = useRef(null);
+  const viewportDialogRef = useRef(null);
+  const viewportTitleID = useId();
   const isSharedMode = Boolean(shareToken);
   const request = useMemo(
     () =>
@@ -388,6 +397,7 @@ function ResumeReviewDialog({
     document.body.style.overflow = "hidden";
 
     const onKeyDown = (e) => {
+      if (!workspaceRef.current || workspaceRef.current.hidden) return;
       if (e.key === "Escape") {
         e.preventDefault();
         e.stopPropagation();
@@ -465,8 +475,16 @@ function ResumeReviewDialog({
     };
   }, []);
 
+  useEffect(() => {
+    const dialog = viewportDialogRef.current;
+    if (!dialog) return;
+    dialog.showModal();
+    return () => dialog.close();
+  }, [fits]);
+
   // Load resume PDF + review state
   useEffect(() => {
+    if (!hasFit) return;
     const controller = new AbortController();
     setLoading(true);
     setLoadError("");
@@ -525,7 +543,7 @@ function ResumeReviewDialog({
 
     void load();
     return () => controller.abort();
-  }, [isSharedMode, shareToken, memberId, identity?.id, request]);
+  }, [hasFit, isSharedMode, shareToken, memberId, identity?.id, request]);
 
   const handlePageItemsExtracted = useCallback((pageNumber, items, size) => {
     setExtractedPages((prev) => ({
@@ -985,17 +1003,19 @@ function ResumeReviewDialog({
     reviewMeta?.candidateName || memberName || "Candidate";
 
   useEffect(() => {
-    if (typeof document === "undefined") return undefined;
+    if (!hasFit) return;
     const prevTitle = document.title;
     document.title = `Resume Review: ${candidateDisplayName} | PittCSC`;
     return () => {
       document.title = prevTitle;
     };
-  }, [candidateDisplayName]);
+  }, [hasFit, candidateDisplayName]);
 
-  return (
+  const workspace = hasFit && (
     <div
+      ref={workspaceRef}
       className="csc-resume-review-backdrop"
+      hidden={!fits}
       onClick={(e) => {
         if (e.target === e.currentTarget) void handleClose();
       }}
@@ -1167,6 +1187,7 @@ function ResumeReviewDialog({
               shareToken={reviewMeta?.shareToken || ""}
               onUpdateShare={handleUpdateShare}
               initialOpenShare={initialOpenShare}
+              visible={fits}
             />
             {sidebarCollapsed && (
               <button
@@ -1503,5 +1524,29 @@ function ResumeReviewDialog({
         </div>
       </div>
     </div>
+  );
+
+  return (
+    <>
+      {workspace}
+      {fits === false && (
+        <dialog
+          ref={viewportDialogRef}
+          className="csc-rr-viewport-dialog"
+          aria-labelledby={viewportTitleID}
+          aria-describedby={`${viewportTitleID}-message`}
+          onCancel={(event) => {
+            event.preventDefault();
+            void handleClose();
+          }}
+        >
+          <h2 id={viewportTitleID}>Resume Review</h2>
+          <p id={`${viewportTitleID}-message`}>{resumeReviewViewportMessage}</p>
+          <button type="button" onClick={() => void handleClose()}>
+            Close
+          </button>
+        </dialog>
+      )}
+    </>
   );
 }

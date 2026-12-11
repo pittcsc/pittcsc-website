@@ -307,6 +307,51 @@ const VAGUE_QUANTIFIER_REGEX = /\b(?:many|various|several|numerous|multiple)\b/i
 const EMAIL_REGEX = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i;
 const GITHUB_URL_REGEX = /github\.com\/[A-Za-z0-9_-]+/i;
 const LINKEDIN_URL_REGEX = /linkedin\.com\/in\/[A-Za-z0-9_-]+/i;
+const STANDARD_SECTION_NAMES = new Set(SECTION_PATTERNS.map((p) => p.name));
+const HEADER_LINE_LIMIT = 8;
+const CONTACT_URL_REGEX = /(?:github|linkedin)\.com|\bin\/[\w-]+/i;
+// A contact label opens the line or one of its "|" parts: "LinkedIn",
+// "GitHub: jordanlee". "Built a pipeline with GitHub Actions" is not one.
+const CONTACT_LABEL_REGEX =
+  /^(?:linkedin|github|e-?mail|phone|mobile|portfolio|website)\b/i;
+const PHONE_CANDIDATE_REGEX = /\+?\d[\d\s().-]{6,}\d/g;
+const YEAR_RANGE_REGEX = /^\d{4}\s*[-.]\s*\d{4}$/;
+
+// Covers "+44 20 7946 0958" as well as "724-555-0100". The digit count keeps
+// years, GPAs, and ZIP codes out.
+function hasPhoneNumber(text) {
+  return (text.match(PHONE_CANDIDATE_REGEX) || []).some((candidate) => {
+    const digits = candidate.replace(/\D/g, "").length;
+    return digits >= 7 && digits <= 15 && !YEAR_RANGE_REGEX.test(candidate.trim());
+  });
+}
+
+function isContactLine(line) {
+  if (line.bullet) return false;
+  return (
+    EMAIL_REGEX.test(line.text) ||
+    CONTACT_URL_REGEX.test(line.text) ||
+    hasPhoneNumber(line.text) ||
+    line.text.split(/\s*[|•·]\s*/).some((part) => CONTACT_LABEL_REGEX.test(part))
+  );
+}
+
+// The header runs from the top of page 1 to the first body section. A bold
+// tagline under the name reads as a custom heading, so a custom heading ends
+// the header only after the contact details. A bold "LINKEDIN" label also
+// reads as a heading, so contact lines are recognised before headings are.
+function headerContactLines(lines) {
+  const found = [];
+  for (const line of lines.slice(0, HEADER_LINE_LIMIT)) {
+    if (isContactLine(line)) {
+      found.push(line);
+      continue;
+    }
+    if (!line.isSectionHeading) continue;
+    if (STANDARD_SECTION_NAMES.has(line.section) || found.length > 0) break;
+  }
+  return found;
+}
 const C_CPP_COMBINED_REGEX = /\bC\s*\/\s*C\+\+/i;
 // Only tools every applicant is assumed to have. Specialised tools (CLion,
 // GDB, CMake, Jira) show real experience and are not filler.
@@ -721,11 +766,15 @@ function buildSuggestions(analyzedPages, warnings) {
       category: "practices",
       title: w.code,
       ...SUGGESTION_META[w.code],
-      location: w.pageNumber > 1 ? `Page ${w.pageNumber}` : "Whole resume",
+      location: w.anchorLines?.length
+        ? "Header · Contact line"
+        : w.pageNumber > 1
+          ? `Page ${w.pageNumber}`
+          : "Whole resume",
       detail: w.message,
-      original: null,
+      original: w.anchorText || null,
       suggestedText: null,
-      lines: [],
+      lines: w.anchorLines || [],
     });
   });
   const order = SUGGESTION_CATEGORIES.map((c) => c.id);
@@ -936,10 +985,18 @@ export function analyzeAtsDocument(pages = []) {
     if (!LINKEDIN_URL_REGEX.test(rawText)) {
       missingLinks.push("linkedin.com/in/username");
     }
+    // A missing link has no line of its own, so point at the contact line
+    // where the reader has to add it.
+    const contactLines = headerContactLines(analyzedPages[0]?.lines || []);
     warnings.push({
       code: "MISSING_SPELLED_OUT_LINKS",
       severity: "low",
       pageNumber: 1,
+      anchorLines: contactLines.map((l) => ({
+        pageNumber: analyzedPages[0].pageNumber,
+        index: l.index,
+      })),
+      anchorText: contactLines.map((l) => l.text).join(" ") || null,
       message: `Spell out header contact info in plain text (${missingLinks.join(", ")}) so portals and printed copies preserve links.`,
     });
   }

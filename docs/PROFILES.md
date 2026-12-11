@@ -34,7 +34,7 @@ protected request. Removing a required field revokes access until it is restored
 | Bio | Optional, up to 2000 characters |
 | Personal website | Optional full HTTPS URL, up to 500 characters |
 | Contact email | Optional valid email, up to 254 characters; must differ from the current verified Pitt sign-in address |
-| Coffee chats, mentorship, referrals, résumé reviews | Optional yes/no offers, defaulting to no |
+| Coffee chats, mentorship, referrals, resume reviews | Optional yes/no offers, defaulting to no |
 
 An incomplete profile is filled in three questions, and each **Next**
 saves, so leaving mid-flow keeps what was answered and returns to the first
@@ -57,7 +57,7 @@ members, including staff. The owner can stop sharing without deleting saved
 information. Removing a required completion field or suspending the account
 clears sharing in the same database update; completing or reinstating it requires
 a new Share action. The Members directory never includes the sign-in email or
-résumé. The contact email is displayed only on the member detail page and is not verified or
+resume. The contact email is displayed only on the member detail page and is not verified or
 used to sign in.
 
 Members whose saved graduation year is no later than the current New York year
@@ -130,6 +130,14 @@ Combined Leadership & Projects headings end work extraction so club/project
 dates cannot replace employment suggestions.
 Leading middle initials are omitted from the suggested last name. These remain
 editable suggestions, not verified employment or identity information.
+
+## Resume reviews
+
+The Resume Reviews board, review buttons on member profiles, and shared review
+links require a browser viewport at least 768 CSS pixels wide and 600 CSS pixels
+tall. Smaller windows show “Please sign in to desktop or expand your screen.”
+Expanding the window opens or restores the review without reloading the page.
+Resume uploads and autofill in My Account remain available on smaller screens.
 
 ## Storage and authorization
 

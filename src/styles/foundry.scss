@@ -19,7 +19,8 @@ $foundry-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 
   .csc-auth-header {
     background: $foundry-night;
-    border-bottom-color: #ffffff1a;
+    color: $foundry-text;
+    border-bottom: 1px solid #ffffff1a;
 
     .csc-auth-logo {
       color: $foundry-text;

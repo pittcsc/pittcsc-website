@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -221,13 +222,15 @@ func (s Store) DeleteReview(ctx context.Context, candidateID, reviewID, actorID 
 func (s Store) getOrInitReviewTx(ctx context.Context, tx pgx.Tx, candidateID, reviewID string) (Review, error) {
 	var candidateName string
 	var resumeAssetID *string
-	err := tx.QueryRow(ctx, `select `+profile.DisplayNameSQL+`, p.resume_asset_id::text
+	var resumeUpdatedAt *time.Time
+	err := tx.QueryRow(ctx, `select `+profile.DisplayNameSQL+`, p.resume_asset_id::text, a.updated_at
 		from csc.profiles p
 		join auth.users u on u.id = p.auth_user_id
+		left join csc.profile_assets a on a.id = p.resume_asset_id and a.auth_user_id = p.auth_user_id
 		where p.auth_user_id = $1::uuid
 		  and p.account_status = 'active'
 		  and u.deleted_at is null`, candidateID).
-		Scan(&candidateName, &resumeAssetID)
+		Scan(&candidateName, &resumeAssetID, &resumeUpdatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Review{}, ErrNotFound
 	}
@@ -237,6 +240,7 @@ func (s Store) getOrInitReviewTx(ctx context.Context, tx pgx.Tx, candidateID, re
 
 	var review Review
 	review.CandidateName = candidateName
+	review.ResumeUpdatedAt = resumeUpdatedAt
 	var rawAnnotations []byte
 
 	if reviewID != "" {

@@ -44,8 +44,13 @@ run = "node scripts/local-dev.mjs start"
 description = "Stop local Supabase, preserving its data"
 run = "./node_modules/.bin/supabase stop"
 
+[tasks.lint]
+description = "Run ESLint on Gatsby, JavaScript tooling, and tests; no Docker required"
+run = "npm run lint"
+
 [tasks.check]
-description = "Run JavaScript tests and Go tests, vet, and build; no Docker required"
+description = "Run ESLint, JavaScript tests, and Go tests, vet, and build; no Docker required"
+depends = ["lint"]
 run = ["npm test", "npm run test:api", "cd backend && go vet ./... && go build ./..."]
 
 [tasks.build]

@@ -45,6 +45,7 @@ export default function ShareAndExportBar({
   shareToken,
   onUpdateShare,
   initialOpenShare = false,
+  visible,
 }) {
   const [openMenu, setOpenMenu] = useState(
     initialOpenShare && canManageShare ? "share" : null,
@@ -65,7 +66,7 @@ export default function ShareAndExportBar({
   const wrapRef = useRef(null);
 
   useEffect(() => {
-    if (!openMenu) return undefined;
+    if (!visible || !openMenu) return undefined;
     const onPointerDown = (e) => {
       if (wrapRef.current && !wrapRef.current.contains(e.target)) {
         setOpenMenu(null);
@@ -83,7 +84,7 @@ export default function ShareAndExportBar({
       document.removeEventListener("pointerdown", onPointerDown);
       document.removeEventListener("keydown", onKeyDown, true);
     };
-  }, [openMenu]);
+  }, [visible, openMenu]);
 
   const shareUrl =
     typeof window !== "undefined" && shareToken

@@ -1,0 +1,139 @@
+// Invitation to share a resume for review (ResumeSharePrompt). A native
+// <dialog>, so the browser supplies the focus trap and the Escape key.
+
+@import "./helpers/account-tokens";
+
+dialog.csc-resume-prompt {
+  width: min(26rem, calc(100vw - 2rem));
+  margin: auto;
+  padding: 2rem;
+  border: 0;
+  border-radius: $acc-radius-card;
+  background: #fff;
+  color: $acc-ink;
+  box-shadow: 0 24px 64px #1b2a4a40;
+  box-sizing: border-box;
+  text-align: center;
+  outline: none;
+
+  &::backdrop {
+    background: #1b2a4a8c;
+  }
+
+  &[open] {
+    animation: csc-resume-prompt-in 180ms ease-out;
+  }
+
+  .csc-resume-prompt-icon {
+    display: grid;
+    place-items: center;
+    width: 3.5rem;
+    height: 3.5rem;
+    margin: 0 auto 1.25rem;
+    border-radius: 50%;
+    background: $acc-navy-soft;
+    color: $acc-navy;
+    font-size: 1.5rem;
+  }
+
+  h2 {
+    margin: 0 0 0.5rem;
+    font-size: 1.5rem;
+    line-height: 1.2;
+    font-weight: 800;
+    color: $acc-ink;
+  }
+
+  p {
+    margin: 0;
+    font-size: 1rem;
+    line-height: 1.55;
+    color: $acc-body;
+  }
+
+  .csc-resume-prompt-note {
+    margin-top: 0.75rem;
+    font-size: 0.875rem;
+    color: $acc-muted;
+  }
+
+  .csc-resume-prompt-error {
+    margin-top: 1rem;
+    padding: 0.75rem 1rem;
+    border-radius: $acc-radius-control;
+    background: $acc-error-bg;
+    color: $acc-error-ink;
+    font-size: 0.9375rem;
+    text-align: left;
+  }
+
+  .csc-resume-prompt-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin-top: 1.5rem;
+  }
+
+  .csc-resume-prompt-primary {
+    @include acc-button-primary;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    box-sizing: border-box;
+    text-decoration: none;
+  }
+
+  .csc-resume-prompt-quiet {
+    min-height: 44px;
+    width: 100%;
+    border: 0;
+    border-radius: $acc-radius-control;
+    background: transparent;
+    color: $acc-muted;
+    font: inherit;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+      background: $acc-mist;
+      color: $acc-ink;
+    }
+    &:disabled {
+      cursor: not-allowed;
+      opacity: 0.6;
+    }
+  }
+
+  :is(a, button):focus-visible {
+    outline: 3px solid $acc-gold;
+    outline-offset: 2px;
+  }
+
+  // On a phone the dialog sits at the bottom, within reach of a thumb.
+  @media (max-width: 480px) {
+    width: 100%;
+    max-width: 100%;
+    margin: auto 0 0;
+    padding: 1.75rem 1.25rem calc(1.25rem + env(safe-area-inset-bottom));
+    border-radius: $acc-radius-card $acc-radius-card 0 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &[open] {
+      animation: none;
+    }
+  }
+}
+
+@keyframes csc-resume-prompt-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
