@@ -20,5 +20,3 @@ supabase/signing_keys.json
 # Per-checkout development process ownership records.
 .dev-processes/
 
-# Browser screenshots from the point-claims end-to-end test.
-.e2e-shots/
