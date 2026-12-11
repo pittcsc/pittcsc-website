@@ -798,10 +798,18 @@ $events-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
       background: $acc-navy;
       color: #fff;
     }
-    thead th:nth-child(1) { width: 13%; }
-    thead th:nth-child(2) { width: 7%; }
-    thead th:nth-child(3) { width: 16%; }
-    thead th:nth-child(4) { width: 23%; }
+    thead th:nth-child(1) {
+      width: 13%;
+    }
+    thead th:nth-child(2) {
+      width: 7%;
+    }
+    thead th:nth-child(3) {
+      width: 16%;
+    }
+    thead th:nth-child(4) {
+      width: 23%;
+    }
   }
   .csc-events-planner-badges {
     display: flex;

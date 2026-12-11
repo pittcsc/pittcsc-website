@@ -147,7 +147,9 @@ function upstashAdapter(url, token) {
     }
 
     if (res.status === 401 || res.status === 403) {
-      throw new Error("Upstash rejected the token (check UPSTASH_REDIS_REST_TOKEN).");
+      throw new Error(
+        "Upstash rejected the token (check UPSTASH_REDIS_REST_TOKEN).",
+      );
     }
 
     const body = await res.text();
@@ -171,11 +173,19 @@ function upstashAdapter(url, token) {
       return raw ? JSON.parse(raw) : null;
     },
     async put(code, value) {
-      await call(["SET", `meet:${code}`, JSON.stringify(value), "EX", TTL_SECONDS]);
+      await call([
+        "SET",
+        `meet:${code}`,
+        JSON.stringify(value),
+        "EX",
+        TTL_SECONDS,
+      ]);
     },
     async read(code) {
       const raw = await call(["GET", `meet:${code}`]);
-      return raw ? { value: JSON.parse(raw), token: raw } : { value: null, token: null };
+      return raw
+        ? { value: JSON.parse(raw), token: raw }
+        : { value: null, token: null };
     },
     async writeIfUnchanged(code, value, token) {
       // Compare-and-set against the exact previous serialization. Redis runs the
@@ -189,8 +199,13 @@ function upstashAdapter(url, token) {
         "return 0",
       ].join("\n");
       const ok = await call([
-        "EVAL", script, "1", `meet:${code}`,
-        JSON.stringify(value), token == null ? "" : token, String(TTL_SECONDS),
+        "EVAL",
+        script,
+        "1",
+        `meet:${code}`,
+        JSON.stringify(value),
+        token == null ? "" : token,
+        String(TTL_SECONDS),
       ]);
       return Number(ok) === 1;
     },
@@ -229,7 +244,8 @@ function pickAdapter() {
   const url = process.env.UPSTASH_REDIS_REST_URL;
   const token = process.env.UPSTASH_REDIS_REST_TOKEN;
 
-  const seen = (v) => (v === undefined ? "absent" : v.trim() === "" ? "empty" : "set");
+  const seen = (v) =>
+    v === undefined ? "absent" : v.trim() === "" ? "empty" : "set";
   envAtInit = {
     UPSTASH_REDIS_REST_URL: seen(url),
     UPSTASH_REDIS_REST_TOKEN: seen(token),
@@ -240,12 +256,14 @@ function pickAdapter() {
   } else {
     adapter = fileAdapter();
     const ephemeral =
-      process.env.NETLIFY || process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME;
+      process.env.NETLIFY ||
+      process.env.VERCEL ||
+      process.env.AWS_LAMBDA_FUNCTION_NAME;
     if (ephemeral && !process.env.MEET_DATA_DIR) {
       console.warn(
         "[meet] Using the local file store on a serverless host — meetings will not " +
           "survive between instances. Set UPSTASH_REDIS_REST_URL and " +
-          "UPSTASH_REDIS_REST_TOKEN for durable storage."
+          "UPSTASH_REDIS_REST_TOKEN for durable storage.",
       );
     }
   }
@@ -297,14 +315,16 @@ export async function mutateMeeting(code, fn) {
       await new Promise((r) => setTimeout(r, 15 * (attempt + 1)));
     }
 
-    const err = new Error("That meeting is being updated by too many people at once.");
+    const err = new Error(
+      "That meeting is being updated by too many people at once.",
+    );
     err.statusCode = 409;
     throw err;
   });
 
   const tail = next.then(
     () => undefined,
-    () => undefined
+    () => undefined,
   );
   chains.set(code, tail);
 

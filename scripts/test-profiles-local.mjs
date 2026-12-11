@@ -184,9 +184,12 @@ async function main() {
     firstName: "Fixture",
     lastName: `Member${suffix.slice(0, 8)}`,
     preferredName: "Test",
-    graduationYear: Number(new Intl.DateTimeFormat("en-US", {
-      year: "numeric", timeZone: "America/New_York",
-    }).format(new Date())),
+    graduationYear: Number(
+      new Intl.DateTimeFormat("en-US", {
+        year: "numeric",
+        timeZone: "America/New_York",
+      }).format(new Date()),
+    ),
     majors: ["Computer Science", "Mathematics"],
   };
   const saved = await put(owner, complete);
@@ -215,16 +218,18 @@ async function main() {
     "Optional career details could not be saved",
   );
   check(
-    (await put(owner, { ...career, personalWebsite: "javascript:alert(1)" })).status === 400,
+    (await put(owner, { ...career, personalWebsite: "javascript:alert(1)" }))
+      .status === 400,
     "Unsafe website accepted",
   );
   check(
-    (await put(owner, { ...career, contactEmail: owner.email.toUpperCase() })).status === 400,
+    (await put(owner, { ...career, contactEmail: owner.email.toUpperCase() }))
+      .status === 400,
     "Sign-in email accepted as contact email",
   );
   check(
-    (await put(owner, { ...career, contactEmail: "alternate@pitt.edu" })).status === 200 &&
-      (await put(owner, career)).status === 200,
+    (await put(owner, { ...career, contactEmail: "alternate@pitt.edu" }))
+      .status === 200 && (await put(owner, career)).status === 200,
     "An alternate Pitt contact address was rejected",
   );
   check(
@@ -272,7 +277,14 @@ async function main() {
     "Incomplete member read a profile",
   );
   check(
-    (await api(other, "/profile/sharing", "PUT", JSON.stringify({ shared: true }))).status === 403,
+    (
+      await api(
+        other,
+        "/profile/sharing",
+        "PUT",
+        JSON.stringify({ shared: true }),
+      )
+    ).status === 403,
     "Incomplete member changed sharing",
   );
   check(
@@ -301,7 +313,10 @@ async function main() {
   const companyMatches = await (
     await api(other, "/members?company=pnC&alumni=1")
   ).json();
-  check(companyMatches.total === 0, "Alumni filter included an unclaimed member");
+  check(
+    companyMatches.total === 0,
+    "Alumni filter included an unclaimed member",
+  );
   check(
     (await api(other, "/profile/alumni", "PUT")).status === 409,
     "Future graduation year was allowed to claim alumni status",
@@ -312,24 +327,38 @@ async function main() {
   );
   const hidden = await (await api(other, `/members/${owner.id}`)).json();
   check(
-    hidden.currentCompany === null && hidden.contactEmail === null &&
-      hidden.githubUsername === null && !hidden.offersMentorship && !hidden.hasAvatar,
+    hidden.currentCompany === null &&
+      hidden.contactEmail === null &&
+      hidden.githubUsername === null &&
+      !hidden.offersMentorship &&
+      !hidden.hasAvatar,
     "Optional member details were visible before sharing",
   );
-  for (const body of [JSON.stringify({ shared: true, userId: other.id }), JSON.stringify({ shared: "yes" })]) {
-    check((await api(owner, "/profile/sharing", "PUT", body)).status === 400,
-      "Invalid sharing body was accepted");
+  for (const body of [
+    JSON.stringify({ shared: true, userId: other.id }),
+    JSON.stringify({ shared: "yes" }),
+  ]) {
+    check(
+      (await api(owner, "/profile/sharing", "PUT", body)).status === 400,
+      "Invalid sharing body was accepted",
+    );
   }
-  const share = (shared) => api(owner, "/profile/sharing", "PUT", JSON.stringify({ shared }));
+  const share = (shared) =>
+    api(owner, "/profile/sharing", "PUT", JSON.stringify({ shared }));
   for (let i = 0; i < 2; i++) {
     check((await share(true)).status === 200, "Sharing retry failed");
   }
   const claims = await Promise.all(
     Array.from({ length: 8 }, () => api(owner, "/profile/alumni", "PUT")),
   );
-  check(claims.every((response) => response.status === 200), "Concurrent alumni claims failed");
   check(
-    sql(`select count(*) from csc.role_audit where target_user_id = '${owner.id}' and role = 'alumni' and action = 'grant'`) === "1",
+    claims.every((response) => response.status === 200),
+    "Concurrent alumni claims failed",
+  );
+  check(
+    sql(
+      `select count(*) from csc.role_audit where target_user_id = '${owner.id}' and role = 'alumni' and action = 'grant'`,
+    ) === "1",
     "Alumni claim was not idempotently audited",
   );
   const claimedSession = await (await api(owner, "/auth/session")).json();
@@ -337,53 +366,105 @@ async function main() {
     claimedSession.roles.includes("member") &&
       claimedSession.roles.includes("alumni") &&
       !claimedSession.roles.includes("staff") &&
-      (await api(owner, "/profile/alumni", "PUT", JSON.stringify({ role: "staff" }))).status === 400,
+      (
+        await api(
+          owner,
+          "/profile/alumni",
+          "PUT",
+          JSON.stringify({ role: "staff" }),
+        )
+      ).status === 400,
     "Alumni self-service changed another role or accepted role fields",
   );
   const alumniMatches = await (
     await api(other, `/members?q=Test&company=pnC&alumni=1`)
   ).json();
   check(
-    alumniMatches.members.some((member) => member.id === owner.id && member.currentCompany === "PNC Bank" && member.jobTitle === "Software Engineer" && member.isAlumni),
+    alumniMatches.members.some(
+      (member) =>
+        member.id === owner.id &&
+        member.currentCompany === "PNC Bank" &&
+        member.jobTitle === "Software Engineer" &&
+        member.isAlumni,
+    ),
     "Combined alumni and partial company filter missed the member",
   );
-  sql(`insert into csc.user_roles (auth_user_id, role) values ('${owner.id}', 'foundry')`);
-  check((await api(owner, "/profile/alumni", "DELETE", JSON.stringify({ userId: other.id }))).status === 400,
-    "Alumni removal accepted a target user");
+  sql(
+    `insert into csc.user_roles (auth_user_id, role) values ('${owner.id}', 'foundry')`,
+  );
+  check(
+    (
+      await api(
+        owner,
+        "/profile/alumni",
+        "DELETE",
+        JSON.stringify({ userId: other.id }),
+      )
+    ).status === 400,
+    "Alumni removal accepted a target user",
+  );
   const removals = await Promise.all(
     Array.from({ length: 8 }, () => api(owner, "/profile/alumni", "DELETE")),
   );
-  check(removals.every((response) => response.status === 200), "Concurrent alumni removals failed");
+  check(
+    removals.every((response) => response.status === 200),
+    "Concurrent alumni removals failed",
+  );
   const unclaimed = await (await api(owner, "/profile")).json();
   const unclaimedSession = await (await api(owner, "/auth/session")).json();
   check(
-    !unclaimed.alumniClaimed && !unclaimed.isAlumni &&
-      unclaimedSession.roles.includes("member") && unclaimedSession.roles.includes("foundry") &&
+    !unclaimed.alumniClaimed &&
+      !unclaimed.isAlumni &&
+      unclaimedSession.roles.includes("member") &&
+      unclaimedSession.roles.includes("foundry") &&
       !unclaimedSession.roles.includes("alumni") &&
-      !(await (await api(other, "/members?alumni=1")).json()).members.some((member) => member.id === owner.id) &&
-      sql(`select count(*) from csc.role_audit where target_user_id = '${owner.id}' and role = 'alumni' and action = 'revoke'`) === "1",
+      !(await (await api(other, "/members?alumni=1")).json()).members.some(
+        (member) => member.id === owner.id,
+      ) &&
+      sql(
+        `select count(*) from csc.role_audit where target_user_id = '${owner.id}' and role = 'alumni' and action = 'revoke'`,
+      ) === "1",
     "Alumni removal did not clear only the label or was not idempotently audited",
   );
-  check((await api(owner, "/profile/alumni", "PUT")).status === 200,
-    "Alumni reclaim after removal failed");
-  check((await put(owner, { ...career, graduationYear: complete.graduationYear + 1 })).status === 200,
-    "Future-year profile edit failed");
+  check(
+    (await api(owner, "/profile/alumni", "PUT")).status === 200,
+    "Alumni reclaim after removal failed",
+  );
+  check(
+    (
+      await put(owner, {
+        ...career,
+        graduationYear: complete.graduationYear + 1,
+      })
+    ).status === 200,
+    "Future-year profile edit failed",
+  );
   check(
     (await (await api(owner, "/profile")).json()).alumniClaimed &&
       !(await (await api(owner, "/profile")).json()).isAlumni &&
-      !(await (await api(other, "/members?alumni=1")).json()).members.some((member) => member.id === owner.id) &&
-      (await (await api(other, `/members/${owner.id}`)).json()).currentCompany === "PNC Bank",
+      !(await (await api(other, "/members?alumni=1")).json()).members.some(
+        (member) => member.id === owner.id,
+      ) &&
+      (await (await api(other, `/members/${owner.id}`)).json())
+        .currentCompany === "PNC Bank",
     "Future year kept alumni presentation or incorrectly hid shared member details",
   );
-  check((await api(owner, "/profile/alumni", "DELETE")).status === 200 &&
-      !(await (await api(owner, "/profile")).json()).alumniClaimed,
-    "Future graduation year prevented alumni removal");
-  check((await put(owner, career)).status === 200,
-    "Eligible graduation year restore failed");
-  check((await api(owner, "/profile/alumni", "PUT")).status === 200,
-    "Alumni reclaim after graduation year restore failed");
   check(
-    (await (await api(other, "/members?company=google&alumni=1")).json()).total === 0,
+    (await api(owner, "/profile/alumni", "DELETE")).status === 200 &&
+      !(await (await api(owner, "/profile")).json()).alumniClaimed,
+    "Future graduation year prevented alumni removal",
+  );
+  check(
+    (await put(owner, career)).status === 200,
+    "Eligible graduation year restore failed",
+  );
+  check(
+    (await api(owner, "/profile/alumni", "PUT")).status === 200,
+    "Alumni reclaim after graduation year restore failed",
+  );
+  check(
+    (await (await api(other, "/members?company=google&alumni=1")).json())
+      .total === 0,
     "Company filter included a different employer",
   );
   const privateSearch = await (
@@ -407,7 +488,8 @@ async function main() {
   check((await share(false)).status === 200, "Unsharing failed");
   check(
     (await (await api(other, "/members?company=pnC")).json()).total === 0 &&
-      (await (await api(other, `/members/${owner.id}`)).json()).contactEmail === null,
+      (await (await api(other, `/members/${owner.id}`)).json()).contactEmail ===
+        null,
     "Unshared details leaked through search or profile",
   );
   check((await share(true)).status === 200, "Re-sharing failed");
@@ -463,7 +545,9 @@ async function main() {
   const answerInvite = (who, action) =>
     api(who, "/profile/resume-share-prompt", "PUT", JSON.stringify({ action }));
   const inviteState = (id) =>
-    sql(`select resume_share_prompt from csc.profiles where auth_user_id = '${id}'`);
+    sql(
+      `select resume_share_prompt from csc.profiles where auth_user_id = '${id}'`,
+    );
   check(
     (await invited(other)) === false && inviteState(other.id) === "none",
     "An account created after the migration was invited",
@@ -476,14 +560,20 @@ async function main() {
     "A member whose resume is already shared was invited",
   );
   check((await invited(other)) === true, "An existing member was not invited");
-  for (const body of [JSON.stringify({ action: "share", userId: owner.id }), JSON.stringify({ action: true }), "{}"]) {
+  for (const body of [
+    JSON.stringify({ action: "share", userId: owner.id }),
+    JSON.stringify({ action: true }),
+    "{}",
+  ]) {
     check(
-      (await api(other, "/profile/resume-share-prompt", "PUT", body)).status === 400,
+      (await api(other, "/profile/resume-share-prompt", "PUT", body)).status ===
+        400,
       "Invalid invitation answer was accepted",
     );
   }
   check(
-    (await answerInvite(other, "share")).status === 409 && (await invited(other)) === true,
+    (await answerInvite(other, "share")).status === 409 &&
+      (await invited(other)) === true,
     "A member with no resume was marked as sharing",
   );
   const dismissals = await Promise.all(
@@ -499,9 +589,12 @@ async function main() {
     (await (await api(other, "/profile")).json()).detailsShared === false,
     "Dismissing the invitation changed sharing",
   );
-  sql(`update csc.profiles set resume_share_prompt = 'pending' where auth_user_id = '${other.id}'`);
+  sql(
+    `update csc.profiles set resume_share_prompt = 'pending' where auth_user_id = '${other.id}'`,
+  );
   check(
-    (await api(other, "/profile/resume", "PUT", pdf, "application/pdf")).status === 204,
+    (await api(other, "/profile/resume", "PUT", pdf, "application/pdf"))
+      .status === 204,
     "Resume upload for the invitation failed",
   );
   const accepted = await Promise.all(
@@ -516,12 +609,20 @@ async function main() {
     "Concurrent share answers failed",
   );
   check(
-    (await answerInvite(other, "dismiss")).status === 200 && inviteState(other.id) === "shared",
+    (await answerInvite(other, "dismiss")).status === 200 &&
+      inviteState(other.id) === "shared",
     "A late dismissal replaced the shared answer",
   );
   // Leave the second member as the later stages expect: unshared, no resume.
   check(
-    (await api(other, "/profile/sharing", "PUT", JSON.stringify({ shared: false }))).status === 200 &&
+    (
+      await api(
+        other,
+        "/profile/sharing",
+        "PUT",
+        JSON.stringify({ shared: false }),
+      )
+    ).status === 200 &&
       (await api(other, "/profile/resume", "DELETE")).status === 204,
     "Could not restore the second member",
   );
@@ -609,10 +710,14 @@ async function main() {
   }
   check(
     !(await (await api(owner, "/profile")).json()).detailsShared &&
-      (await (await api(other, `/members/${owner.id}`)).json()).contactEmail === null,
+      (await (await api(other, `/members/${owner.id}`)).json()).contactEmail ===
+        null,
     "Reinstatement restored sharing without consent",
   );
-  check((await share(true)).status === 200, "Sharing after reinstatement failed");
+  check(
+    (await share(true)).status === 200,
+    "Sharing after reinstatement failed",
+  );
   stage = "idempotent file removal";
   for (const kind of ["avatar", "resume"]) {
     for (let i = 0; i < 2; i++)
@@ -661,14 +766,20 @@ async function main() {
     share(true),
     put(owner, { ...complete, majors: [] }),
   ]);
-  check(race.every((response) => response.status === 200 || response.status === 403),
-    "Concurrent sharing/profile write failed unexpectedly");
+  check(
+    race.every(
+      (response) => response.status === 200 || response.status === 403,
+    ),
+    "Concurrent sharing/profile write failed unexpectedly",
+  );
   check(
     !(await (await api(owner, "/profile")).json()).detailsShared,
     "Concurrent write left an incomplete profile shared",
   );
-  check((await put(owner, complete)).status === 200,
-    "Recovery after concurrent write failed");
+  check(
+    (await put(owner, complete)).status === 200,
+    "Recovery after concurrent write failed",
+  );
   stage = "immediate logout rejection";
   check(
     !(await owner.client.auth.signOut({ scope: "local" })).error,

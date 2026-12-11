@@ -16,7 +16,6 @@ const DOWNLOAD_NAME = "pittcsc-qr";
 const buttonBase =
   "rounded-lg px-5 py-3 font-semibold transition disabled:cursor-not-allowed disabled:opacity-40";
 
-
 const QrPage = () => {
   const [link, setLink] = useState("");
   const [whiteBackground, setWhiteBackground] = useState(false);
@@ -136,7 +135,10 @@ const QrPage = () => {
                   }`}
                 />
               </button>
-              <label htmlFor="qr-background" className="cursor-pointer text-sm text-gray-700">
+              <label
+                htmlFor="qr-background"
+                className="cursor-pointer text-sm text-gray-700"
+              >
                 White background
               </label>
             </div>
@@ -162,7 +164,10 @@ const QrPage = () => {
               }}
               aria-label="QR code preview"
             >
-              <div ref={previewRef} className="[&>canvas]:h-auto [&>canvas]:w-full" />
+              <div
+                ref={previewRef}
+                className="[&>canvas]:h-auto [&>canvas]:w-full"
+              />
             </div>
             {!hasLink && (
               <p className="mt-3 text-sm text-gray-400">

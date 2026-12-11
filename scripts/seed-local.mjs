@@ -20,7 +20,12 @@ const OPERATOR = "local-seed";
 // Each row is [text, x, y, size, bold].
 const SAMPLE_RESUME_LINES = [
   ["Jordan Lee", 50, 740, 18, true],
-  ["jordan@pitt.edu | github.com/jordanlee | linkedin.com/in/jordanlee", 50, 722, 10],
+  [
+    "jordan@pitt.edu | github.com/jordanlee | linkedin.com/in/jordanlee",
+    50,
+    722,
+    10,
+  ],
   ["Education", 50, 696, 12, true],
   ["University of Pittsburgh, B.S. Computer Science", 50, 680, 10, true],
   ["Expected May 2027", 470, 680, 10],
@@ -30,14 +35,29 @@ const SAMPLE_RESUME_LINES = [
   ["Experience", 50, 612, 12, true],
   ["Software Engineering Intern, Example Corp", 50, 596, 10, true],
   ["May 2026 - Aug 2026", 462, 596, 10],
-  ["- Reduced API p95 latency by 34% across 120k daily requests using Redis caching.", 50, 582, 10],
-  ["- Built a dashboard for the operations team that tracks deploy health and", 50, 568, 10],
+  [
+    "- Reduced API p95 latency by 34% across 120k daily requests using Redis caching.",
+    50,
+    582,
+    10,
+  ],
+  [
+    "- Built a dashboard for the operations team that tracks deploy health and",
+    50,
+    568,
+    10,
+  ],
   ["serves 1,200 weekly users.", 58, 556, 10],
   ["- Helped the team with backend tasks and code reviews.", 50, 542, 10],
   ["- Implemented a new onboarding flow for the mobile app.", 50, 528, 10],
   ["Projects", 50, 502, 12, true],
   ["Log Compactor", 50, 486, 10, true],
-  ["- Engineered a distributed log compactor handling 18k writes/sec.", 50, 472, 10],
+  [
+    "- Engineered a distributed log compactor handling 18k writes/sec.",
+    50,
+    472,
+    10,
+  ],
   ["- Wrote my own parser because we needed custom syntax.", 50, 458, 10],
   ["Skills", 50, 432, 12, true],
   ["Languages: C/C++, Python, Go, TypeScript", 50, 416, 10],
@@ -251,10 +271,23 @@ async function apiRequest(apiURL, path, token, options = {}) {
 // resume. This puts a seeded account in the state of one that existed before
 // it, so the invitation can be seen locally. It does not reopen an answer.
 function askToShareResume(email) {
-  if (!/^[a-z0-9-]+@pitt\.edu$/.test(email)) throw new Error("Unexpected seed email.");
+  if (!/^[a-z0-9-]+@pitt\.edu$/.test(email))
+    throw new Error("Unexpected seed email.");
   const result = spawnSync(
     "docker",
-    ["exec", "-i", "supabase_db_pittcsc-website", "psql", "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-q"],
+    [
+      "exec",
+      "-i",
+      "supabase_db_pittcsc-website",
+      "psql",
+      "-U",
+      "postgres",
+      "-d",
+      "postgres",
+      "-v",
+      "ON_ERROR_STOP=1",
+      "-q",
+    ],
     {
       input: `update csc.profiles set resume_share_prompt = 'pending'
         where resume_share_prompt = 'none'
@@ -303,7 +336,11 @@ async function seedOptionalResumeReviews(apiURL, memberToken, foundryToken) {
 }
 
 async function seedSemesterDrafts(apiURL, staffToken) {
-  const response = await apiRequest(apiURL, "/staff/events/semester", staffToken);
+  const response = await apiRequest(
+    apiURL,
+    "/staff/events/semester",
+    staffToken,
+  );
   check(response.ok, "Could not load the staff semester planner for seeding.");
   const { semester } = await response.json();
   const weeks = semesterWeeks(semester);
@@ -329,7 +366,10 @@ async function seedSemesterDrafts(apiURL, staffToken) {
     const path = `/staff/events/${id}`;
     const existing = await apiRequest(apiURL, path, staffToken);
     if (existing.ok) continue;
-    check(existing.status === 404, "Could not check for an existing demo event.");
+    check(
+      existing.status === 404,
+      "Could not check for an existing demo event.",
+    );
     const saved = await apiRequest(apiURL, path, staffToken, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
@@ -493,7 +533,9 @@ if (
         );
       }
       if (accounts[0]?.seededReviews) {
-        console.log("\n  Seeded sample resume reviews at /dashboard/resume-reviews.");
+        console.log(
+          "\n  Seeded sample resume reviews at /dashboard/resume-reviews.",
+        );
       }
     })
     .catch((error) => {

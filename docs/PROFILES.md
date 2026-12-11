@@ -22,19 +22,19 @@ file uploads but cannot use dashboard, points, event, attendance, or staff
 features. The same gate applies to all roles and is rechecked by Go on every
 protected request. Removing a required field revokes access until it is restored.
 
-| Field | Rule |
-| --- | --- |
-| First, last, preferred name | Trimmed text, up to 100 characters each; preferred name is optional for completion |
-| Graduation year | One integer from 1900 through 2100, or blank while incomplete |
-| Majors | Up to eight entries of 120 characters each. The account form offers Computer Science, Information Science, Data Science, Computer Engineering, and Other with a text field. Existing custom majors remain editable; duplicates ignoring case are rejected |
-| GitHub, LeetCode, LinkedIn | Optional bare usernames, never URLs; a pasted profile URL is reduced to its handle in the browser |
-| Profile picture | Optional JPEG, PNG, or WebP; at most 5 MiB, 4096 pixels per side and 16 megapixels |
-| Resume | Optional PDF, at most 10 MiB |
-| Current company, job title, location | Optional free text, up to 160 characters each |
-| Bio | Optional, up to 2000 characters |
-| Personal website | Optional full HTTPS URL, up to 500 characters |
-| Contact email | Optional valid email, up to 254 characters; must differ from the current verified Pitt sign-in address |
-| Coffee chats, mentorship, referrals, resume reviews | Optional yes/no offers, defaulting to no |
+| Field                                               | Rule                                                                                                                                                                                                                                                      |
+| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| First, last, preferred name                         | Trimmed text, up to 100 characters each; preferred name is optional for completion                                                                                                                                                                        |
+| Graduation year                                     | One integer from 1900 through 2100, or blank while incomplete                                                                                                                                                                                             |
+| Majors                                              | Up to eight entries of 120 characters each. The account form offers Computer Science, Information Science, Data Science, Computer Engineering, and Other with a text field. Existing custom majors remain editable; duplicates ignoring case are rejected |
+| GitHub, LeetCode, LinkedIn                          | Optional bare usernames, never URLs; a pasted profile URL is reduced to its handle in the browser                                                                                                                                                         |
+| Profile picture                                     | Optional JPEG, PNG, or WebP; at most 5 MiB, 4096 pixels per side and 16 megapixels                                                                                                                                                                        |
+| Resume                                              | Optional PDF, at most 10 MiB                                                                                                                                                                                                                              |
+| Current company, job title, location                | Optional free text, up to 160 characters each                                                                                                                                                                                                             |
+| Bio                                                 | Optional, up to 2000 characters                                                                                                                                                                                                                           |
+| Personal website                                    | Optional full HTTPS URL, up to 500 characters                                                                                                                                                                                                             |
+| Contact email                                       | Optional valid email, up to 254 characters; must differ from the current verified Pitt sign-in address                                                                                                                                                    |
+| Coffee chats, mentorship, referrals, resume reviews | Optional yes/no offers, defaulting to no                                                                                                                                                                                                                  |
 
 An incomplete profile is filled in three questions, and each **Next**
 saves, so leaving mid-flow keeps what was answered and returns to the first
@@ -159,20 +159,20 @@ accounts receive 403. Payloads cannot change identity, status, email, roles, or
 file references. Ownership always comes from the verified identity. Responses use
 `Cache-Control: no-store`; file access also requires a bearer token.
 
-| Endpoint | Behavior |
-| --- | --- |
-| `GET /auth/session` | Provision/check profile, return current verified Auth identity |
-| `GET /profile` | Own fields, completion, email, file flags, and update timestamp |
-| `PUT /profile` | Replace editable profile fields; omitted or blank fields are cleared; role fields are rejected |
-| `PUT /profile/alumni` | Self-assign alumni to the verified caller; empty body; repeat calls are safe |
-| `DELETE /profile/alumni` | Remove the verified caller's alumni role; empty body; repeat calls are safe |
-| `PUT /profile/sharing` | Set `{ "shared": true/false }` for the verified, completed owner; repeat calls are safe |
-| `GET /profile/avatar`, `GET /profile/resume` | Retrieve own file; missing files return 404 |
-| `PUT /profile/avatar`, `PUT /profile/resume` | Validate and replace own file from a raw binary request body |
-| `DELETE /profile/avatar`, `DELETE /profile/resume` | Remove own file; repeated removal succeeds |
-| `GET /members?q=&company=&alumni=1&page=1` | Paginated active, completed directory; optional name, case-insensitive partial current-company, and alumni filters combine with AND |
-| `GET /members/{id}` | Member profile with name, majors, year, optional handles/career details/help offers, alumni label, all-time points, and 7-day rank |
-| `GET /members/{id}/avatar` | Authenticated avatar bytes for an eligible profile |
+| Endpoint                                           | Behavior                                                                                                                            |
+| -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /auth/session`                                | Provision/check profile, return current verified Auth identity                                                                      |
+| `GET /profile`                                     | Own fields, completion, email, file flags, and update timestamp                                                                     |
+| `PUT /profile`                                     | Replace editable profile fields; omitted or blank fields are cleared; role fields are rejected                                      |
+| `PUT /profile/alumni`                              | Self-assign alumni to the verified caller; empty body; repeat calls are safe                                                        |
+| `DELETE /profile/alumni`                           | Remove the verified caller's alumni role; empty body; repeat calls are safe                                                         |
+| `PUT /profile/sharing`                             | Set `{ "shared": true/false }` for the verified, completed owner; repeat calls are safe                                             |
+| `GET /profile/avatar`, `GET /profile/resume`       | Retrieve own file; missing files return 404                                                                                         |
+| `PUT /profile/avatar`, `PUT /profile/resume`       | Validate and replace own file from a raw binary request body                                                                        |
+| `DELETE /profile/avatar`, `DELETE /profile/resume` | Remove own file; repeated removal succeeds                                                                                          |
+| `GET /members?q=&company=&alumni=1&page=1`         | Paginated active, completed directory; optional name, case-insensitive partial current-company, and alumni filters combine with AND |
+| `GET /members/{id}`                                | Member profile with name, majors, year, optional handles/career details/help offers, alumni label, all-time points, and 7-day rank  |
+| `GET /members/{id}/avatar`                         | Authenticated avatar bytes for an eligible profile                                                                                  |
 
 These member endpoints require the viewer's completed active account. Staff can
 open an active incomplete profile by ID from User Management, but incomplete

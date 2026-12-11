@@ -25,7 +25,7 @@ export function useInitiativeImages() {
       allFile(
         filter: {
           sourceInstanceName: { eq: "images" }
-          relativeDirectory: { regex: "/^initiatives(?!\\/offer-plus)/" }
+          relativeDirectory: { regex: "/^initiatives(?!/offer-plus)/" }
         }
       ) {
         nodes {

@@ -26,7 +26,9 @@ export function toNormalizedPoint(
   }
   const x = clamp01((clientX - containerRect.left) / containerRect.width);
   const y = clamp01((clientY - containerRect.top) / containerRect.height);
-  const p = Number.isFinite(pressure) ? Math.max(0.1, Math.min(1, pressure)) : 0.5;
+  const p = Number.isFinite(pressure)
+    ? Math.max(0.1, Math.min(1, pressure))
+    : 0.5;
   return [x, y, p];
 }
 
@@ -98,7 +100,9 @@ export function renderFreehandSvgPath(
     thinning: isHighlighter ? 0 : 0.5,
     smoothing: 0.5,
     streamline: 0.5,
-    simulatePressure: !normalizedPoints.some((p) => p[2] !== undefined && p[2] !== 0.5),
+    simulatePressure: !normalizedPoints.some(
+      (p) => p[2] !== undefined && p[2] !== 0.5,
+    ),
     ...options,
   };
 
@@ -116,7 +120,10 @@ export function getArrowGeometry(start, end, pageW = 1000, pageH = 1294) {
   const dy = y2 - y1;
   const len = Math.hypot(dx, dy);
   const angle = Math.atan2(dy, dx);
-  const headLen = Math.min(Math.max(10, pageW * 0.018), Math.max(8, len * 0.35));
+  const headLen = Math.min(
+    Math.max(10, pageW * 0.018),
+    Math.max(8, len * 0.35),
+  );
 
   const barb1 = [
     x2 - headLen * Math.cos(angle - Math.PI / 6),

@@ -4,7 +4,6 @@ import { Link } from "gatsby";
 // import Lottie from "react-lottie";
 import { StaticImage } from "gatsby-plugin-image";
 
-
 import { getAcademicYear } from "../utils/dates";
 
 import animationData from "../animations/pittcscLogoAnimation.json";
@@ -171,7 +170,7 @@ const IndexPage = ({ data }) => {
       (event) =>
         new Date(event.date.start).getTime() >= new Date().getTime() &&
         new Date(event.date.start).getTime() <=
-        new Date(new Date().getTime() + 14 * 24 * 60 * 60 * 1000)
+          new Date(new Date().getTime() + 14 * 24 * 60 * 60 * 1000),
     );
   console.log(futureEvents);
 
@@ -263,7 +262,8 @@ const IndexPage = ({ data }) => {
                 className="relative z-10 w-3/4 mt-8 text-base md:text-xl xl:text-2xl font-semibold leading-relaxed text-slate-800 xl:w-3/4"
               >
                 <span className="inline-block bg-yellow-400/20 pl-2 pr-1 py-1 rounded">
-                  Proudly pushing the boundaries on what it means to be a Pitt student.
+                  Proudly pushing the boundaries on what it means to be a Pitt
+                  student.
                 </span>
               </motion.p>
               <motion.div
@@ -388,15 +388,24 @@ const IndexPage = ({ data }) => {
                   </p>
                   <p className="xl:text-md mt-4 block leading-loose">
                     {`As ${CLUB_POSITIONING.largestOrgClaim} and a partner of the ${CLUB_POSITIONING.schoolPartnerName}, we serve ${CLUB_STATS.members.value} members across all majors. Our programs include `}
-                    <Link to="/initiatives/z2o/" className="underline hover:text-primary">
+                    <Link
+                      to="/initiatives/z2o/"
+                      className="underline hover:text-primary"
+                    >
                       Zero to Offer
                     </Link>
                     {", "}
-                    <Link to="/initiatives/foundry/" className="underline hover:text-primary">
+                    <Link
+                      to="/initiatives/foundry/"
+                      className="underline hover:text-primary"
+                    >
                       Foundry
                     </Link>
                     {", "}
-                    <Link to="/initiatives/launchpad/" className="underline hover:text-primary">
+                    <Link
+                      to="/initiatives/launchpad/"
+                      className="underline hover:text-primary"
+                    >
                       Launchpad
                     </Link>
                     {", "}

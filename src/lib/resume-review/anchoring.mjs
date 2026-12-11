@@ -16,10 +16,16 @@ export function domRectsToNormalizedRects(
     if (r.width <= minSize || r.height <= minSize) continue;
     const x = clamp01((r.left - containerRect.left) / containerRect.width);
     const y = clamp01((r.top - containerRect.top) / containerRect.height);
-    const right = clamp01((r.right ?? r.left + r.width) - containerRect.left === 0
-      ? 0
-      : ((r.right ?? r.left + r.width) - containerRect.left) / containerRect.width);
-    const bottom = clamp01(((r.bottom ?? r.top + r.height) - containerRect.top) / containerRect.height);
+    const right = clamp01(
+      (r.right ?? r.left + r.width) - containerRect.left === 0
+        ? 0
+        : ((r.right ?? r.left + r.width) - containerRect.left) /
+            containerRect.width,
+    );
+    const bottom = clamp01(
+      ((r.bottom ?? r.top + r.height) - containerRect.top) /
+        containerRect.height,
+    );
     const w = Math.max(0, right - x);
     const h = Math.max(0, bottom - y);
     if (w > 0 && h > 0) {
@@ -158,13 +164,24 @@ export function resolveTextQuoteAnchor(
 
       for (const start of matches) {
         const end = start + exact.length;
-        const actualPrefix = text.slice(Math.max(0, start - prefix.length), start);
-        const actualSuffix = text.slice(end, Math.min(text.length, end + suffix.length));
-        const prefixScore = prefix ? commonSuffixLength(actualPrefix, prefix) / prefix.length : 0;
-        const suffixScore = suffix ? commonPrefixLength(actualSuffix, suffix) / suffix.length : 0;
+        const actualPrefix = text.slice(
+          Math.max(0, start - prefix.length),
+          start,
+        );
+        const actualSuffix = text.slice(
+          end,
+          Math.min(text.length, end + suffix.length),
+        );
+        const prefixScore = prefix
+          ? commonSuffixLength(actualPrefix, prefix) / prefix.length
+          : 0;
+        const suffixScore = suffix
+          ? commonPrefixLength(actualSuffix, suffix) / suffix.length
+          : 0;
         const posDistance =
           positionSelector && Number.isFinite(positionSelector.start)
-            ? Math.abs(start - positionSelector.start) / Math.max(1, text.length)
+            ? Math.abs(start - positionSelector.start) /
+              Math.max(1, text.length)
             : 0;
         const score = prefixScore + suffixScore - posDistance * 0.1;
 
@@ -174,7 +191,10 @@ export function resolveTextQuoteAnchor(
             end,
             exact,
             score,
-            confidence: Math.min(1, Math.max(0.5, (prefixScore + suffixScore) / 2)),
+            confidence: Math.min(
+              1,
+              Math.max(0.5, (prefixScore + suffixScore) / 2),
+            ),
           };
         }
       }
@@ -230,10 +250,12 @@ export function resolveTextQuoteAnchor(
 function collectTextNodes(rootEl) {
   const nodes = [];
   if (!rootEl) return nodes;
-  const doc = rootEl.ownerDocument || (typeof document !== "undefined" ? document : null);
+  const doc =
+    rootEl.ownerDocument || (typeof document !== "undefined" ? document : null);
   if (!doc || typeof doc.createTreeWalker !== "function") return nodes;
 
-  const NodeFilterRef = typeof NodeFilter !== "undefined" ? NodeFilter : { SHOW_TEXT: 4 };
+  const NodeFilterRef =
+    typeof NodeFilter !== "undefined" ? NodeFilter : { SHOW_TEXT: 4 };
   const walker = doc.createTreeWalker(rootEl, NodeFilterRef.SHOW_TEXT, null);
   let offset = 0;
   let node = walker.nextNode();
@@ -311,14 +333,20 @@ export function resolveAnchorToDomRange(
   positionSelector = null,
 ) {
   if (!containerEl) return null;
-  const doc = containerEl.ownerDocument || (typeof document !== "undefined" ? document : null);
+  const doc =
+    containerEl.ownerDocument ||
+    (typeof document !== "undefined" ? document : null);
   if (!doc) return null;
 
   const nodes = collectTextNodes(containerEl);
   if (nodes.length === 0) return null;
 
   const fullText = nodes.map((n) => n.node.nodeValue || "").join("");
-  const resolved = resolveTextQuoteAnchor(fullText, quoteSelector, positionSelector);
+  const resolved = resolveTextQuoteAnchor(
+    fullText,
+    quoteSelector,
+    positionSelector,
+  );
   if (!resolved) return null;
 
   let startNode = null;
@@ -327,7 +355,11 @@ export function resolveAnchorToDomRange(
   let endLocal = 0;
 
   for (const entry of nodes) {
-    if (!startNode && resolved.start >= entry.start && resolved.start <= entry.end) {
+    if (
+      !startNode &&
+      resolved.start >= entry.start &&
+      resolved.start <= entry.end
+    ) {
       startNode = entry.node;
       startLocal = resolved.start - entry.start;
     }

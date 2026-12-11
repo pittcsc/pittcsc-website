@@ -71,7 +71,9 @@ test("review-state: schema, comment CRUD, and inline rewrite diffs", () => {
   assert.ok(RUBRIC_TAGS.includes("Quantify Impact"));
   assert.ok(RUBRIC_TAGS.includes("ATS Risk"));
 
-  const normalized = normalizeReviewState({ comments: [{ id: "c1", body: "Hi" }] });
+  const normalized = normalizeReviewState({
+    comments: [{ id: "c1", body: "Hi" }],
+  });
   assert.equal(normalized.version, 1);
   assert.equal(normalized.comments.length, 1);
   assert.deepEqual(normalized.strokes, []);
@@ -296,7 +298,12 @@ test("canvas-markup: zoom scaling and SVG geometry for all tools", () => {
 // ---------------------------------------------------------------------------
 // 4. ats-xray.mjs
 // ---------------------------------------------------------------------------
-function pdfItem(str, x, y, { width = str.length * 5, height = 10, fontName = "f1" } = {}) {
+function pdfItem(
+  str,
+  x,
+  y,
+  { width = str.length * 5, height = 10, fontName = "f1" } = {},
+) {
   return {
     str,
     transform: [height, 0, 0, height, x, y],
@@ -319,15 +326,35 @@ test("ats-xray: reading order, section detection, and multi-column/PUA warnings"
     styles,
     items: [
       pdfItem("Jordan Lee", 50, 740, { height: 16, fontName: "fBold" }),
-      pdfItem("jordan@pitt.edu | github.com/jordanlee | linkedin.com/in/jordanlee", 50, 722),
+      pdfItem(
+        "jordan@pitt.edu | github.com/jordanlee | linkedin.com/in/jordanlee",
+        50,
+        722,
+      ),
       pdfItem("Education", 50, 700, { height: 12, fontName: "fBold" }),
-      pdfItem("University of Pittsburgh - B.S. Computer Science | GPA 3.85", 50, 682),
+      pdfItem(
+        "University of Pittsburgh - B.S. Computer Science | GPA 3.85",
+        50,
+        682,
+      ),
       pdfItem("Experience", 50, 640, { height: 12, fontName: "fBold" }),
       pdfItem("Software Engineering Intern", 50, 622, { fontName: "fBold" }),
-      pdfItem("- Reduced API p95 latency by 34% across 120k daily requests using Redis caching.", 50, 606),
-      pdfItem("- Built automated CI test suite covering 45+ endpoints.", 50, 590),
+      pdfItem(
+        "- Reduced API p95 latency by 34% across 120k daily requests using Redis caching.",
+        50,
+        606,
+      ),
+      pdfItem(
+        "- Built automated CI test suite covering 45+ endpoints.",
+        50,
+        590,
+      ),
       pdfItem("Projects", 50, 560, { height: 12, fontName: "fBold" }),
-      pdfItem("- Engineered distributed log compactor handling 18k writes/sec.", 50, 544),
+      pdfItem(
+        "- Engineered distributed log compactor handling 18k writes/sec.",
+        50,
+        544,
+      ),
       pdfItem("Skills", 50, 510, { height: 12, fontName: "fBold" }),
       pdfItem("TypeScript, Go, PostgreSQL", 50, 492),
     ],
@@ -481,13 +508,19 @@ test("ats-xray: line-level guide inspector tags each line with status, reason, a
   const abbreviated = analyzeAtsPage({
     pageWidth: 612,
     pageHeight: 792,
-    items: [pdfItem("Acme Corp", 50, 700), pdfItem("Sep. 2025 – Jan. 2026", 470, 700)],
+    items: [
+      pdfItem("Acme Corp", 50, 700),
+      pdfItem("Sep. 2025 – Jan. 2026", 470, 700),
+    ],
   });
   assert.equal(abbreviated.lines[0].status, "clean");
 
   for (const line of page.lines) {
     for (const issue of line.issues) {
-      assert.ok(issue.message && issue.fix, `${issue.code} needs a reason and a fix`);
+      assert.ok(
+        issue.message && issue.fix,
+        `${issue.code} needs a reason and a fix`,
+      );
       assert.ok(["risk", "tip"].includes(issue.severity));
     }
   }
@@ -519,7 +552,9 @@ test("ats-xray: diagnostics reference the offending lines", () => {
   ]);
   const refs = (code) => doc.warnings.find((w) => w.code === code)?.lines;
 
-  assert.deepEqual(refs("PASSIVE_BULLET_OPENERS"), [{ pageNumber: 1, index: 2 }]);
+  assert.deepEqual(refs("PASSIVE_BULLET_OPENERS"), [
+    { pageNumber: 1, index: 2 },
+  ]);
   assert.deepEqual(refs("C_CPP_COMBINED"), [{ pageNumber: 2, index: 2 }]);
   assert.deepEqual(refs("PUA_ICON_GLYPHS"), [{ pageNumber: 2, index: 3 }]);
   // Document-level findings have no single offending line.
@@ -535,7 +570,11 @@ test("ats-xray: suggestions are per issue, located, grouped, and dismissible", (
       pageHeight: 792,
       styles,
       items: [
-        pdfItem("jordan@pitt.edu | github.com/jordan | linkedin.com/in/jordan", 50, 740),
+        pdfItem(
+          "jordan@pitt.edu | github.com/jordan | linkedin.com/in/jordan",
+          50,
+          740,
+        ),
         pdfItem("Education", 50, 720),
         pdfItem("GPA: 3.20", 50, 704),
         pdfItem("Experience", 50, 680),
@@ -553,7 +592,10 @@ test("ats-xray: suggestions are per issue, located, grouped, and dismissible", (
   assert.equal(passive.title, "Use stronger action verbs");
   assert.equal(passive.category, "content");
   assert.equal(passive.location, "Experience · Bullet 2");
-  assert.equal(passive.original, "Helped the team with backend tasks and code reviews.");
+  assert.equal(
+    passive.original,
+    "Helped the team with backend tasks and code reviews.",
+  );
   assert.match(passive.detail, /Replace "Helped"/);
   // A wrapped bullet is one suggestion that covers both of its lines.
   assert.deepEqual(passive.lines, [
@@ -570,28 +612,45 @@ test("ats-xray: suggestions are per issue, located, grouped, and dismissible", (
   // Aggregate warnings that map to lines are replaced by the per-line suggestions.
   assert.equal(find("PASSIVE_BULLET_OPENERS").length, 0);
   const categories = doc.suggestions.map((s) => s.category);
-  assert.deepEqual(categories, [...categories].sort(
-    (a, b) =>
-      ["parsing", "structure", "content", "practices"].indexOf(a) -
-      ["parsing", "structure", "content", "practices"].indexOf(b),
-  ));
+  assert.deepEqual(
+    categories,
+    [...categories].sort(
+      (a, b) =>
+        ["parsing", "structure", "content", "practices"].indexOf(a) -
+        ["parsing", "structure", "content", "practices"].indexOf(b),
+    ),
+  );
 
   const view = applyDismissals(doc, [passive.id]);
   assert.equal(view.dismissedCount, 1);
-  assert.equal(view.suggestions.some((s) => s.id === passive.id), false);
+  assert.equal(
+    view.suggestions.some((s) => s.id === passive.id),
+    false,
+  );
   // The bullet keeps its other open suggestion, so it stays amber.
   assert.deepEqual(
     view.pages[0].lines[5].issues.map((i) => i.code),
     ["UNQUANTIFIED_BULLET"],
   );
-  const allClear = applyDismissals(doc, doc.suggestions.map((s) => s.id));
+  const allClear = applyDismissals(
+    doc,
+    doc.suggestions.map((s) => s.id),
+  );
   assert.ok(allClear.pages[0].lines.every((l) => l.status === "clean"));
-  assert.equal(doc.pages[0].lines[5].issues.length, 2, "dismissal must not mutate the analysis");
+  assert.equal(
+    doc.pages[0].lines[5].issues.length,
+    2,
+    "dismissal must not mutate the analysis",
+  );
 });
 
 test("ats-xray: findings with no single line become document-level suggestions", () => {
   const doc = analyzeAtsDocument([
-    { pageWidth: 612, pageHeight: 792, items: [pdfItem("Experience", 50, 700)] },
+    {
+      pageWidth: 612,
+      pageHeight: 792,
+      items: [pdfItem("Experience", 50, 700)],
+    },
     { pageWidth: 612, pageHeight: 792, items: [pdfItem("More", 50, 700)] },
   ]);
   const multiPage = doc.suggestions.find((s) => s.code === "MULTI_PAGE_RESUME");
@@ -601,7 +660,10 @@ test("ats-xray: findings with no single line become document-level suggestions",
 });
 
 test("ats-xray: ATS compatibility is scored apart from resume advice", () => {
-  const styles = { f1: { fontFamily: "Helvetica" }, fBold: { fontFamily: "Helvetica-Bold" } };
+  const styles = {
+    f1: { fontFamily: "Helvetica" },
+    fBold: { fontFamily: "Helvetica-Bold" },
+  };
   const doc = analyzeAtsDocument([
     {
       pageWidth: 612,
@@ -609,7 +671,11 @@ test("ats-xray: ATS compatibility is scored apart from resume advice", () => {
       styles,
       items: [
         pdfItem("Jordan Lee", 50, 740, { height: 16, fontName: "fBold" }),
-        pdfItem("jordan@pitt.edu | github.com/jordan | linkedin.com/in/jordan", 50, 722),
+        pdfItem(
+          "jordan@pitt.edu | github.com/jordan | linkedin.com/in/jordan",
+          50,
+          722,
+        ),
         pdfItem("Education", 50, 700, { height: 12, fontName: "fBold" }),
         pdfItem("University of Pittsburgh, GPA: 3.10", 50, 684),
         pdfItem("Experience", 50, 660, { height: 12, fontName: "fBold" }),
@@ -640,7 +706,10 @@ test("ats-xray: ATS compatibility is scored apart from resume advice", () => {
 });
 
 test("ats-xray: lines under an unlisted heading are not attributed to the section before it", () => {
-  const styles = { f1: { fontFamily: "Helvetica" }, fBold: { fontFamily: "Helvetica-Bold" } };
+  const styles = {
+    f1: { fontFamily: "Helvetica" },
+    fBold: { fontFamily: "Helvetica-Bold" },
+  };
   const page = analyzeAtsPage({
     pageWidth: 612,
     pageHeight: 792,
@@ -657,9 +726,13 @@ test("ats-xray: lines under an unlisted heading are not attributed to the sectio
       pdfItem("tiny footer text", 50, 590, { height: 5 }),
     ],
   });
-  const section = (needle) => page.lines.find((l) => l.text.includes(needle)).section;
+  const section = (needle) =>
+    page.lines.find((l) => l.text.includes(needle)).section;
   // The name, a labelled line, and a bold job title are not headings.
-  assert.deepEqual(page.sections.map((s) => s.name), ["Skills", "Teaching", "Interests"]);
+  assert.deepEqual(
+    page.sections.map((s) => s.name),
+    ["Skills", "Teaching", "Interests"],
+  );
   assert.equal(section("Languages: Go"), "Skills");
   assert.equal(section("Software Engineer"), "Skills");
   assert.equal(section("Helped students"), "Teaching");
@@ -667,7 +740,10 @@ test("ats-xray: lines under an unlisted heading are not attributed to the sectio
 });
 
 test("ats-xray: list bullets, participle verbs, and spelled-out numbers are not flagged", () => {
-  const styles = { f1: { fontFamily: "Helvetica" }, fBold: { fontFamily: "Helvetica-Bold" } };
+  const styles = {
+    f1: { fontFamily: "Helvetica" },
+    fBold: { fontFamily: "Helvetica-Bold" },
+  };
   const page = analyzeAtsPage({
     pageWidth: 612,
     pageHeight: 792,
@@ -675,7 +751,11 @@ test("ats-xray: list bullets, participle verbs, and spelled-out numbers are not 
     items: [
       pdfItem("Jordan Lee", 50, 740, { height: 16, fontName: "fBold" }),
       pdfItem("Education", 50, 700, { height: 12, fontName: "fBold" }),
-      pdfItem("- Courses: Data Structures, Discrete Math, Linear Algebra", 50, 684),
+      pdfItem(
+        "- Courses: Data Structures, Discrete Math, Linear Algebra",
+        50,
+        684,
+      ),
       pdfItem("- Dean's list every semester", 50, 668),
       pdfItem("Experience", 50, 640, { height: 12, fontName: "fBold" }),
       pdfItem("- Activities: Robotics Club, Chess Club", 50, 624),
@@ -710,13 +790,19 @@ test("ats-xray: only assumed tools count as filler, and the suggestion names the
     ]).suggestions.find((s) => s.code === "SKILLS_FILLER");
 
   // Specialised IDEs, debuggers, and build tools are real experience.
-  assert.equal(skills("Tools: Git/GitHub, CLion, GDB, CMake, NeoVim, IntelliJ, Jira"), undefined);
+  assert.equal(
+    skills("Tools: Git/GitHub, CLion, GDB, CMake, NeoVim, IntelliJ, Jira"),
+    undefined,
+  );
   assert.equal(skills("Tools: Visual Studio, PyCharm, Eclipse"), undefined);
 
   const mixed = skills("Tools: Git/GitHub, VSCode, CLion, GDB, MS Office.");
   assert.match(mixed.detail, /^Remove "VSCode" and "MS Office"\./);
   assert.equal(mixed.suggestedText, "Tools: Git/GitHub, CLion, GDB");
-  assert.equal(mixed.original, "Tools: Git/GitHub, VSCode, CLion, GDB, MS Office.");
+  assert.equal(
+    mixed.original,
+    "Tools: Git/GitHub, VSCode, CLion, GDB, MS Office.",
+  );
 
   const only = skills("Visual Studio Code");
   assert.match(only.detail, /^Remove "Visual Studio Code"\./);
@@ -736,7 +822,12 @@ test("export-review: coordinate conversion, real PDF export, Markdown, and diff"
   const srcDoc = await PDFDocument.create();
   const page = srcDoc.addPage([612, 792]);
   const font = await srcDoc.embedFont(StandardFonts.Helvetica);
-  page.drawText("Jordan Lee - Software Engineer", { x: 50, y: 740, size: 14, font });
+  page.drawText("Jordan Lee - Software Engineer", {
+    x: 50,
+    y: 740,
+    size: 14,
+    font,
+  });
   const srcBytes = await srcDoc.save();
 
   let state = createEmptyReviewState();
@@ -747,7 +838,12 @@ test("export-review: coordinate conversion, real PDF export, Markdown, and diff"
       pageNumber: 1,
       boundingRect: { x: 0.08, y: 0.06, w: 0.4, h: 0.03 },
       rects: [{ x: 0.08, y: 0.06, w: 0.4, h: 0.03 }],
-      quote: { type: "TextQuoteSelector", exact: "Software Engineer", prefix: "", suffix: "" },
+      quote: {
+        type: "TextQuoteSelector",
+        exact: "Software Engineer",
+        prefix: "",
+        suffix: "",
+      },
     },
     body: "Great headline — add target role → Backend/Infra",
     tags: ["Quantify Impact", "Strong Action Verb"],
@@ -836,11 +932,16 @@ test("export-review: coordinate conversion, real PDF export, Markdown, and diff"
   const diff = exportCleanRewriteDiff(state);
   assert.ok(diff.includes("## Accepted Rewrites"));
   assert.ok(diff.includes("Built API endpoints"));
-  assert.ok(diff.includes("Architected 12 REST API endpoints serving 50k req/day"));
+  assert.ok(
+    diff.includes("Architected 12 REST API endpoints serving 50k req/day"),
+  );
 });
 
 test("ats-xray: a missing contact link points at the header contact line", () => {
-  const styles = { f1: { fontFamily: "Helvetica" }, fBold: { fontFamily: "Helvetica-Bold" } };
+  const styles = {
+    f1: { fontFamily: "Helvetica" },
+    fBold: { fontFamily: "Helvetica-Bold" },
+  };
   const analyze = (contact, { tagline = false, bold = false } = {}) =>
     analyzeAtsDocument([
       {
@@ -860,12 +961,17 @@ test("ats-xray: a missing contact link points at the header contact line", () =>
         ],
       },
     ]);
-  const find = (doc) => doc.suggestions.find((s) => s.code === "MISSING_SPELLED_OUT_LINKS");
+  const find = (doc) =>
+    doc.suggestions.find((s) => s.code === "MISSING_SPELLED_OUT_LINKS");
 
   // "in/jordan-lee" is not a spelled-out LinkedIn link.
-  const doc = analyze("724-555-0100 | jordan@pitt.edu | in/jordan-lee | github.com/jordanlee");
+  const doc = analyze(
+    "724-555-0100 | jordan@pitt.edu | in/jordan-lee | github.com/jordanlee",
+  );
   const suggestion = find(doc);
-  const contact = doc.pages[0].lines.find((l) => l.text.includes("in/jordan-lee"));
+  const contact = doc.pages[0].lines.find((l) =>
+    l.text.includes("in/jordan-lee"),
+  );
   assert.deepEqual(suggestion.lines, [{ pageNumber: 1, index: contact.index }]);
   assert.equal(suggestion.location, "Header · Contact line");
   assert.match(suggestion.original, /in\/jordan-lee/);
@@ -873,17 +979,31 @@ test("ats-xray: a missing contact link points at the header contact line", () =>
 
   // A bold tagline above the contact line reads as a custom heading, and a
   // bold contact line is still a contact line. Neither hides the line.
-  for (const options of [{ tagline: true }, { bold: true }, { tagline: true, bold: true }]) {
-    const styled = analyze("jordan@pitt.edu | in/jordan-lee | github.com/jordanlee", options);
-    const line = styled.pages[0].lines.find((l) => l.text.includes("in/jordan-lee"));
-    assert.deepEqual(find(styled).lines, [{ pageNumber: 1, index: line.index }]);
+  for (const options of [
+    { tagline: true },
+    { bold: true },
+    { tagline: true, bold: true },
+  ]) {
+    const styled = analyze(
+      "jordan@pitt.edu | in/jordan-lee | github.com/jordanlee",
+      options,
+    );
+    const line = styled.pages[0].lines.find((l) =>
+      l.text.includes("in/jordan-lee"),
+    );
+    assert.deepEqual(find(styled).lines, [
+      { pageNumber: 1, index: line.index },
+    ]);
   }
 
   const lines = (items) =>
     find(
       analyzeAtsDocument([{ pageWidth: 612, pageHeight: 792, styles, items }]),
     ).lines.map((l) => l.index);
-  const name = pdfItem("Jordan Lee", 50, 740, { height: 16, fontName: "fBold" });
+  const name = pdfItem("Jordan Lee", 50, 740, {
+    height: 16,
+    fontName: "fBold",
+  });
   const education = [
     pdfItem("Education", 50, 640, { height: 12, fontName: "fBold" }),
     pdfItem("University of Pittsburgh", 50, 624),

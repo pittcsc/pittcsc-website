@@ -71,18 +71,40 @@ test("optional career fields round-trip and reject unsafe links", () => {
   assert.equal(input.bio, "Hello CSC");
   assert.equal(input.offersMentorship, true);
   assert.equal(input.offersCoffee, false);
-  for (const personalWebsite of ["javascript:alert(1)", "http://example.com", "https://user:pass@example.com"]) {
+  for (const personalWebsite of [
+    "javascript:alert(1)",
+    "http://example.com",
+    "https://user:pass@example.com",
+  ]) {
     assert.throws(() => profileInput({ ...form, personalWebsite }), /HTTPS/);
   }
-  assert.throws(() => profileInput({ ...form, currentCompany: "a".repeat(161) }), /Company/);
+  assert.throws(
+    () => profileInput({ ...form, currentCompany: "a".repeat(161) }),
+    /Company/,
+  );
 });
 
 test("contact email is optional, distinct from sign-in, and never a profile role", () => {
   const form = formFromProfile({ contactEmail: " work@example.org " });
-  assert.equal(profileInput(form, "member@pitt.edu").contactEmail, "work@example.org");
-  assert.equal(profileInput({ ...form, contactEmail: "other@pitt.edu" }, "member@pitt.edu").contactEmail, "other@pitt.edu");
-  for (const contactEmail of ["member@PITT.EDU", "bad", "Name <work@example.org>", "work@example.org\nBcc:bad@example.org"]) {
-    assert.throws(() => profileInput({ ...form, contactEmail }, "member@pitt.edu"), /contact email/i);
+  assert.equal(
+    profileInput(form, "member@pitt.edu").contactEmail,
+    "work@example.org",
+  );
+  assert.equal(
+    profileInput({ ...form, contactEmail: "other@pitt.edu" }, "member@pitt.edu")
+      .contactEmail,
+    "other@pitt.edu",
+  );
+  for (const contactEmail of [
+    "member@PITT.EDU",
+    "bad",
+    "Name <work@example.org>",
+    "work@example.org\nBcc:bad@example.org",
+  ]) {
+    assert.throws(
+      () => profileInput({ ...form, contactEmail }, "member@pitt.edu"),
+      /contact email/i,
+    );
   }
 });
 
@@ -133,7 +155,10 @@ test("profile handles accept a pasted URL and keep only the username", () => {
 
 test("pasting a profile URL into a handle field leaves only the username", () => {
   // Regression: the field showed "github.com/ http://github.com/<user>".
-  assert.equal(pastedHandle("http://github.com/codingshreyash"), "codingshreyash");
+  assert.equal(
+    pastedHandle("http://github.com/codingshreyash"),
+    "codingshreyash",
+  );
   assert.equal(pastedHandle("https://www.github.com/octocat/"), "octocat");
   assert.equal(pastedHandle("https://leetcode.com/u/octocat/"), "octocat");
   assert.equal(
@@ -191,5 +216,9 @@ test("leaderboard sharing is unchecked by default and round-trips when selected"
   assert.equal(formFromProfile({}).pointsLeaderboardShared, false);
   const form = formFromProfile({ pointsLeaderboardShared: true });
   assert.equal(profileInput(form).pointsLeaderboardShared, true);
-  assert.equal(profileInput({ ...form, pointsLeaderboardShared: false }).pointsLeaderboardShared, false);
+  assert.equal(
+    profileInput({ ...form, pointsLeaderboardShared: false })
+      .pointsLeaderboardShared,
+    false,
+  );
 });

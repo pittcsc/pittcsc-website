@@ -19,23 +19,28 @@
 
 /* --------------------------------------------------------------- header --- */
 
+// Matches the public site header (components/Header.js): same width, logo,
+// type, hand-drawn underline and button, so moving between the two is seamless.
 .csc-auth-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding: 1rem clamp(1rem, 4vw, 3rem);
+  // A full-width white band whose content sits in the public header's column.
+  padding: 1rem calc((100% - min(83.333%, 1536px)) / 2);
+
+  @media (max-width: 767px) {
+    padding: 1rem;
+  }
   background: #fff;
-  border-bottom: 1px solid $acc-hairline;
+  color: #000;
+  font-family: "Poppins", ui-sans-serif, system-ui, sans-serif;
 
   .csc-auth-logo {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
     flex-shrink: 0;
-    font-weight: 700;
-    font-size: 1.125rem;
-    color: $acc-ink;
+    color: inherit;
     text-decoration: none;
   }
 
@@ -44,32 +49,44 @@
     align-items: center;
     flex-wrap: wrap;
     justify-content: flex-end;
-    gap: 0.5rem;
-    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    gap: 0.75rem;
+
+    @media (min-width: 1280px) {
+      gap: 2rem;
+    }
   }
 
   .csc-auth-nav-link {
+    position: relative;
     display: inline-flex;
     align-items: center;
-    min-height: 44px;
-    padding: 0.5rem 0.9rem;
     color: inherit;
-    font-size: 14px;
-    font-weight: 500;
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1.5rem;
     text-decoration: none;
 
-    &:hover,
-    &.is-current,
-    &[aria-current="page"] {
-      text-decoration: underline;
-      text-decoration-color: #ffb81c;
-      text-decoration-thickness: 3px;
-      text-underline-offset: 0.4rem;
+    // The public header's underline stroke, drawn as a background.
+    &::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      aspect-ratio: 479 / 20;
+      background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 479 20' fill='none'%3E%3Cpath d='M2.5 11.4996C106.5 -17.5 411.5 37.9996 476 7.49968' stroke='%23ffb81c' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+        center / 100% 100% no-repeat;
+      opacity: 0;
+      transition: opacity 150ms;
+    }
+    &:hover::after,
+    &.is-current::after {
+      opacity: 1;
     }
   }
   .csc-auth-logo img {
     display: block;
-    width: 44px;
+    width: 3rem;
     height: auto;
   }
   // Shown instead of the default logo on dark pages such as Foundry.
@@ -79,21 +96,36 @@
   }
 
   .csc-auth-account {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 44px;
-    padding: 0.5rem 1.25rem;
+    display: block;
+    padding: 0.5rem 1rem;
     border-radius: 9999px;
-    background: $acc-navy;
+    background: #243e8b;
     color: #fff;
+    font-size: 1rem;
     font-weight: 700;
+    line-height: 1.5rem;
     white-space: nowrap;
+    text-align: center;
     text-decoration: none;
-    transition: background 150ms;
+    box-shadow:
+      0 4px 6px -1px #0000001a,
+      0 2px 4px -1px #0000000f;
+    transition:
+      box-shadow 150ms,
+      transform 150ms;
 
     &:hover {
-      background: $acc-navy-dark;
+      box-shadow:
+        0 10px 15px -3px #0000001a,
+        0 4px 6px -2px #0000000d;
+      transform: scale(1.1);
+    }
+    &:active {
+      transform: scale(0.9);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+      transform: none;
     }
   }
 }
@@ -119,8 +151,8 @@
   }
 }
 
-// A staff account's links need about 900px to fit on one row.
-@media (max-width: 920px) {
+// A staff account's links need about 1100px to fit on one row.
+@media (max-width: 1100px) {
   .csc-auth-header--menu {
     flex-wrap: wrap;
     gap: 0 1rem;
@@ -133,7 +165,6 @@
       display: none;
       flex-basis: 100%;
       flex-direction: column;
-      align-items: stretch;
       flex-wrap: nowrap;
       gap: 0.25rem;
       margin-top: 0.75rem;
@@ -143,11 +174,18 @@
     nav.is-open {
       display: flex;
     }
+    // The public header's phone menu: centred, larger links.
+    nav {
+      align-items: center;
+    }
     .csc-auth-nav-link {
-      padding: 0.5rem 0.25rem;
+      padding: 0.5rem 0;
+      font-size: 1.125rem;
     }
     .csc-auth-account {
+      width: 11rem;
       margin-top: 0.5rem;
+      font-size: 1.125rem;
     }
   }
 }

@@ -132,7 +132,10 @@ export async function exportAnnotatedPdf(
     if (!page) continue;
     const { width: pageW, height: pageH } = page.getSize();
     const color = hexToRgb(stroke.color);
-    const thickness = Math.max(0.75, ((stroke.strokeWidth || 3) / 1000) * pageW);
+    const thickness = Math.max(
+      0.75,
+      ((stroke.strokeWidth || 3) / 1000) * pageW,
+    );
     const opacity =
       stroke.opacity !== undefined
         ? stroke.opacity
@@ -282,7 +285,13 @@ export async function exportAnnotatedPdf(
 
   summaryPage.drawText(
     sanitizeWinAnsi(`Resume Review Summary - ${candidateName}`),
-    { x: 48, y: cursorY, size: 16, font: boldFont, color: rgb(0.09, 0.12, 0.18) },
+    {
+      x: 48,
+      y: cursorY,
+      size: 16,
+      font: boldFont,
+      color: rgb(0.09, 0.12, 0.18),
+    },
   );
   cursorY -= 24;
 
@@ -306,7 +315,11 @@ export async function exportAnnotatedPdf(
     state.comments.forEach((c, idx) => {
       ensureSpace(90);
       const tagStr = c.tags?.length ? ` [${c.tags.join(", ")}]` : "";
-      const statusStr = c.resolved ? "[DONE] " : c.isActionItem ? "[ACTION] " : "";
+      const statusStr = c.resolved
+        ? "[DONE] "
+        : c.isActionItem
+          ? "[ACTION] "
+          : "";
       const header = sanitizeWinAnsi(
         `#${idx + 1} (p.${c.pageNumber}) ${statusStr}${c.authorName}${tagStr}`,
       );
@@ -320,7 +333,10 @@ export async function exportAnnotatedPdf(
       cursorY -= 14;
 
       if (c.anchor?.quote?.exact) {
-        const quoteLines = wrapLines(`"${c.anchor.quote.exact}"`, 86).slice(0, 2);
+        const quoteLines = wrapLines(`"${c.anchor.quote.exact}"`, 86).slice(
+          0,
+          2,
+        );
         for (const qLine of quoteLines) {
           ensureSpace(40);
           summaryPage.drawText(qLine, {
@@ -480,7 +496,9 @@ export function exportActionChecklistMarkdown(
     lines.push(`## ${tag}`);
     for (const c of list) {
       const check = c.resolved ? "x" : " ";
-      const quote = c.anchor?.quote?.exact ? ` ("${c.anchor.quote.exact}")` : "";
+      const quote = c.anchor?.quote?.exact
+        ? ` ("${c.anchor.quote.exact}")`
+        : "";
       lines.push(
         `- [${check}] **p.${c.pageNumber}**${quote}: ${c.body} — *${c.authorName}*`,
       );
@@ -492,7 +510,9 @@ export function exportActionChecklistMarkdown(
     lines.push("## General Notes");
     for (const c of uncategorized) {
       const check = c.resolved ? "x" : " ";
-      const quote = c.anchor?.quote?.exact ? ` ("${c.anchor.quote.exact}")` : "";
+      const quote = c.anchor?.quote?.exact
+        ? ` ("${c.anchor.quote.exact}")`
+        : "";
       lines.push(
         `- [${check}] **p.${c.pageNumber}**${quote}: ${c.body} — *${c.authorName}*`,
       );

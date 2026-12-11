@@ -48,8 +48,11 @@ export function conflict(message, payload) {
 
 /** Meeting codes are the only user-supplied key that reaches the store. */
 export function readCode(value) {
-  const code = String(value == null ? "" : value).trim().toLowerCase();
-  if (!/^[a-z0-9]{4,16}$/.test(code)) throw badRequest("That link doesn't look right.");
+  const code = String(value == null ? "" : value)
+    .trim()
+    .toLowerCase();
+  if (!/^[a-z0-9]{4,16}$/.test(code))
+    throw badRequest("That link doesn't look right.");
   return code;
 }
 

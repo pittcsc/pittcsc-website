@@ -3,7 +3,9 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { ESLint } from "eslint-modern";
 
-const linter = new ESLint({ cwd: fileURLToPath(new URL("../../", import.meta.url)) });
+const linter = new ESLint({
+  cwd: fileURLToPath(new URL("../../", import.meta.url)),
+});
 
 async function lint(code, filePath) {
   const [result] = await linter.lintText(code, { filePath });
@@ -13,10 +15,15 @@ async function lint(code, filePath) {
 test("ESLint recognizes JSX references and rejects undefined components", async () => {
   const filePath = "src/components/LintExample.js";
   assert.deepEqual(
-    await lint("const Card = () => null; export const page = <Card />;", filePath),
+    await lint(
+      "const Card = () => null; export const page = <Card />;",
+      filePath,
+    ),
     [],
   );
-  assert.deepEqual(await lint("export const page = <Missing />;", filePath), ["no-undef"]);
+  assert.deepEqual(await lint("export const page = <Missing />;", filePath), [
+    "no-undef",
+  ]);
 });
 
 test("ESLint keeps browser and Node globals separate", async () => {

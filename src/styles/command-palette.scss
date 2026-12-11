@@ -4,7 +4,13 @@ $cp-gray: #eeeeee;
 $cp-navy: #1d2758;
 $cp-muted: rgba(29, 39, 88, 0.7);
 $cp-border: rgba(29, 39, 88, 0.12);
-$cp-font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+$cp-font:
+  "Inter",
+  system-ui,
+  -apple-system,
+  "Segoe UI",
+  Roboto,
+  sans-serif;
 
 .csc-command-backdrop {
   box-sizing: border-box;

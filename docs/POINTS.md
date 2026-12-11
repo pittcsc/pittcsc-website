@@ -77,19 +77,19 @@ every request, derives ownership from the verified identity, and checks the
 current staff role for moderation. Neither submitted roles nor user IDs grant
 access. The public Gatsby build contains no point or claim data.
 
-| Endpoint | Access | Behavior |
-| --- | --- | --- |
-| `GET /points/categories` | Active, completed account | Current activity choices and values |
-| `GET /points/me?page=1` | Owner | Scores and 20 newest claims per page |
-| `POST /points/claims` | Active, completed account | Submit `{category,url,summary,affirmed:true}` |
-| `DELETE /points/claims/{id}` | Owner | Withdraw an awarded claim |
-| `GET /points/leaderboard?period=all\|7d` | Active, completed account | Top 10 and own rank |
+| Endpoint                                          | Access                    | Behavior                                                                                                            |
+| ------------------------------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `GET /points/categories`                          | Active, completed account | Current activity choices and values                                                                                 |
+| `GET /points/me?page=1`                           | Owner                     | Scores and 20 newest claims per page                                                                                |
+| `POST /points/claims`                             | Active, completed account | Submit `{category,url,summary,affirmed:true}`                                                                       |
+| `DELETE /points/claims/{id}`                      | Owner                     | Withdraw an awarded claim                                                                                           |
+| `GET /points/leaderboard?period=all\|7d`          | Active, completed account | Top 10 and own rank                                                                                                 |
 | `GET /points/leaderboard/{id}/submissions?page=1` | Active, completed account | 20 newest submissions per page for an eligible member with leaderboard sharing enabled. Staff reasons stay private. |
-| `GET /points/foundry` | Owner | Name, 30-day points, threshold, window, active flag, `activeUntil`, and `grantExpiresAt` |
-| `GET /staff/points/claims?page=1` | Staff | 20 newest claims per page |
-| `POST /staff/points/claims/{id}/revoke` | Staff | Revoke with `{reason}` |
-| `POST /staff/points/claims/{id}/restore` | Staff | Restore with `{reason}` |
-| `PUT /staff/points/claims/{id}` | Staff | Correct with `{category,url,reason}` |
+| `GET /points/foundry`                             | Owner                     | Name, 30-day points, threshold, window, active flag, `activeUntil`, and `grantExpiresAt`                            |
+| `GET /staff/points/claims?page=1`                 | Staff                     | 20 newest claims per page                                                                                           |
+| `POST /staff/points/claims/{id}/revoke`           | Staff                     | Revoke with `{reason}`                                                                                              |
+| `POST /staff/points/claims/{id}/restore`          | Staff                     | Restore with `{reason}`                                                                                             |
+| `PUT /staff/points/claims/{id}`                   | Staff                     | Correct with `{category,url,reason}`                                                                                |
 
 For LeetCode, open the Submissions tab, select your submission, and copy its
 HTTPS URL. The link must match `leetcode.com/problems/{slug}/submissions/{id}`

@@ -18,7 +18,8 @@ export default function TimeRangeSlider({ startMin, endMin, onChange }) {
   const pct = (value) => ((value - MIN) / (MAX - MIN)) * 100;
 
   const setStart = (value) => onChange(Math.min(value, endMin - STEP), endMin);
-  const setEnd = (value) => onChange(startMin, Math.max(value, startMin + STEP));
+  const setEnd = (value) =>
+    onChange(startMin, Math.max(value, startMin + STEP));
 
   return (
     <div>
@@ -64,7 +65,11 @@ export default function TimeRangeSlider({ startMin, endMin, onChange }) {
         {TICKS.map((tick, i) => {
           // Edge ticks align to the edge instead of centring, or they hang off it.
           const edge =
-            i === 0 ? "translate-x-0" : i === TICKS.length - 1 ? "-translate-x-full" : "-translate-x-1/2";
+            i === 0
+              ? "translate-x-0"
+              : i === TICKS.length - 1
+                ? "-translate-x-full"
+                : "-translate-x-1/2";
           return (
             <span
               key={tick}

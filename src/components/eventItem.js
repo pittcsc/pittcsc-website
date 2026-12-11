@@ -40,7 +40,7 @@ function EventItem({
           setCheckLabel(
             checkLabel === "Hope you change your mind 😢"
               ? "That's more like it! 😊"
-              : "You're RSVP'd!"
+              : "You're RSVP'd!",
           );
 
           const windowGlobal = typeof window !== `undefined` && window;
@@ -156,8 +156,9 @@ function EventItem({
                 <div className="flex space-x-2">
                   {tags.map((tag, i) => (
                     <div
-                      className={`text-sm px-4 py-2 ${tag.color ? `bg-${tag.color}-300` : "bg-gray-300"
-                        } rounded-full`}
+                      className={`text-sm px-4 py-2 ${
+                        tag.color ? `bg-${tag.color}-300` : "bg-gray-300"
+                      } rounded-full`}
                       key={i}
                     >
                       {tag.name}
@@ -196,8 +197,9 @@ function EventItem({
                     <input
                       name="attendance"
                       type="checkbox"
-                      className={`cursor-pointer rounded ${loading ? "animate-pulse" : ""
-                        }`}
+                      className={`cursor-pointer rounded ${
+                        loading ? "animate-pulse" : ""
+                      }`}
                       checked={checked}
                       disabled={loading}
                       onChange={handleAttendance}

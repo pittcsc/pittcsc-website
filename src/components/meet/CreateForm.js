@@ -66,7 +66,7 @@ export default function CreateForm({ onCreated }) {
       return [saturday, isoAddDays(saturday, 1)];
     },
     "Next week": () => {
-      const monday = isoAddDays(today, ((8 - isoWeekday(today)) % 7) || 7);
+      const monday = isoAddDays(today, (8 - isoWeekday(today)) % 7 || 7);
       return range(monday, 5);
     },
     "Next 2 weeks": () => range(today, 14),
@@ -99,7 +99,7 @@ export default function CreateForm({ onCreated }) {
           endMin,
           durationMin,
           tz,
-        })
+        }),
       );
     } catch (err) {
       setError(err.message);
@@ -188,7 +188,11 @@ export default function CreateForm({ onCreated }) {
       <Field label="Meeting length">
         <div className="flex flex-wrap gap-2">
           {DURATIONS.filter((d) => d <= span).map((d) => (
-            <Chip key={d} on={durationMin === d} onClick={() => setDurationMin(d)}>
+            <Chip
+              key={d}
+              on={durationMin === d}
+              onClick={() => setDurationMin(d)}
+            >
               {durationLabel(d)}
             </Chip>
           ))}

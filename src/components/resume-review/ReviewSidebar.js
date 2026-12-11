@@ -18,7 +18,9 @@ import AtsXrayPanel from "./AtsXrayPanel";
 import VoiceNoteRecorder, { VoiceNotePlayer } from "./VoiceNoteRecorder";
 
 function authorInitials(name) {
-  const clean = String(name || "Reviewer").replace(/\([^)]*\)/g, "").trim();
+  const clean = String(name || "Reviewer")
+    .replace(/\([^)]*\)/g, "")
+    .trim();
   const parts = clean.split(/\s+/).filter(Boolean);
   if (parts.length === 0) return "R";
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
@@ -144,19 +146,39 @@ export default function ReviewSidebar({
           <button
             type="button"
             className="csc-rr-btn is-icon"
-            style={{ width: 26, height: 26, flexShrink: 0, marginLeft: "0.2rem" }}
+            style={{
+              width: 26,
+              height: 26,
+              flexShrink: 0,
+              marginLeft: "0.2rem",
+            }}
             onClick={onToggleSidebarSide}
-            title={sidebarSide === "right" ? "Move panel to left" : "Move panel to right"}
-            aria-label={sidebarSide === "right" ? "Move panel to left" : "Move panel to right"}
+            title={
+              sidebarSide === "right"
+                ? "Move panel to left"
+                : "Move panel to right"
+            }
+            aria-label={
+              sidebarSide === "right"
+                ? "Move panel to left"
+                : "Move panel to right"
+            }
           >
-            <FontAwesomeIcon icon={sidebarSide === "right" ? faArrowLeft : faArrowRight} />
+            <FontAwesomeIcon
+              icon={sidebarSide === "right" ? faArrowLeft : faArrowRight}
+            />
           </button>
         )}
         {onCollapse && (
           <button
             type="button"
             className="csc-rr-btn is-icon"
-            style={{ width: 26, height: 26, flexShrink: 0, marginLeft: "0.2rem" }}
+            style={{
+              width: 26,
+              height: 26,
+              flexShrink: 0,
+              marginLeft: "0.2rem",
+            }}
             onClick={onCollapse}
             title="Hide panel"
             aria-label="Hide panel"
@@ -189,65 +211,82 @@ export default function ReviewSidebar({
                   </button>
                 </div>
                 {!(comparingArchive.annotations?.comments || []).length ? (
-                  <p className="m-0 text-xs" style={{ color: "var(--rr-muted)" }}>
+                  <p
+                    className="m-0 text-xs"
+                    style={{ color: "var(--rr-muted)" }}
+                  >
                     No comments were recorded on that version.
                   </p>
                 ) : (
                   <div className="flex flex-col gap-2.5">
-                    {comparingArchive.annotations.comments.map((oldComment, idx) => {
-                      const quote = oldComment.anchor?.quote?.exact || "";
-                      const normQuote = quote.replace(/\s+/g, " ").trim().toLowerCase();
-                      const matchState =
-                        normQuote && normalizedCurrentText
-                          ? normalizedCurrentText.includes(normQuote)
-                            ? "unchanged"
-                            : "changed"
-                          : null;
-                      return (
-                        <div
-                          key={oldComment.id || idx}
-                          className="flex flex-col gap-1 pt-2 text-xs"
-                          style={{ borderTop: "1px solid var(--rr-border)" }}
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span style={{ color: "var(--rr-text)", fontWeight: 500 }}>
-                              {oldComment.authorName || "Reviewer"} · p.{oldComment.pageNumber || 1}
-                            </span>
-                            {matchState && (
+                    {comparingArchive.annotations.comments.map(
+                      (oldComment, idx) => {
+                        const quote = oldComment.anchor?.quote?.exact || "";
+                        const normQuote = quote
+                          .replace(/\s+/g, " ")
+                          .trim()
+                          .toLowerCase();
+                        const matchState =
+                          normQuote && normalizedCurrentText
+                            ? normalizedCurrentText.includes(normQuote)
+                              ? "unchanged"
+                              : "changed"
+                            : null;
+                        return (
+                          <div
+                            key={oldComment.id || idx}
+                            className="flex flex-col gap-1 pt-2 text-xs"
+                            style={{ borderTop: "1px solid var(--rr-border)" }}
+                          >
+                            <div className="flex items-center justify-between gap-2">
                               <span
                                 style={{
-                                  color:
-                                    matchState === "changed"
-                                      ? "var(--rr-success)"
-                                      : "var(--rr-warning)",
+                                  color: "var(--rr-text)",
+                                  fontWeight: 500,
                                 }}
                               >
-                                {matchState === "changed"
-                                  ? "Changed or removed"
-                                  : "Unchanged in current PDF"}
+                                {oldComment.authorName || "Reviewer"} · p.
+                                {oldComment.pageNumber || 1}
                               </span>
+                              {matchState && (
+                                <span
+                                  style={{
+                                    color:
+                                      matchState === "changed"
+                                        ? "var(--rr-success)"
+                                        : "var(--rr-warning)",
+                                  }}
+                                >
+                                  {matchState === "changed"
+                                    ? "Changed or removed"
+                                    : "Unchanged in current PDF"}
+                                </span>
+                              )}
+                            </div>
+                            {quote && (
+                              <blockquote className="csc-rr-selection-quote">
+                                {quote}
+                              </blockquote>
+                            )}
+                            {oldComment.body && (
+                              <p
+                                className="m-0 leading-snug"
+                                style={{ color: "var(--rr-text)" }}
+                              >
+                                {oldComment.body}
+                              </p>
+                            )}
+                            {oldComment.rewrite?.suggested && (
+                              <div className="csc-rr-diff">
+                                <div className="csc-rr-diff-new">
+                                  {oldComment.rewrite.suggested}
+                                </div>
+                              </div>
                             )}
                           </div>
-                          {quote && (
-                            <blockquote className="csc-rr-selection-quote">
-                              {quote}
-                            </blockquote>
-                          )}
-                          {oldComment.body && (
-                            <p className="m-0 leading-snug" style={{ color: "var(--rr-text)" }}>
-                              {oldComment.body}
-                            </p>
-                          )}
-                          {oldComment.rewrite?.suggested && (
-                            <div className="csc-rr-diff">
-                              <div className="csc-rr-diff-new">
-                                {oldComment.rewrite.suggested}
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
+                        );
+                      },
+                    )}
                   </div>
                 )}
               </div>
@@ -343,7 +382,11 @@ export default function ReviewSidebar({
                             className="csc-rr-btn is-icon"
                             style={{ width: 26, height: 26 }}
                             title={comment.resolved ? "Reopen" : "Resolve"}
-                            aria-label={comment.resolved ? "Reopen comment" : "Resolve comment"}
+                            aria-label={
+                              comment.resolved
+                                ? "Reopen comment"
+                                : "Resolve comment"
+                            }
                             onClick={(e) => {
                               e.stopPropagation();
                               onToggleResolved(comment.id);
@@ -377,7 +420,10 @@ export default function ReviewSidebar({
                     )}
 
                     {comment.body && (
-                      <p className="m-0 text-sm leading-snug" style={{ color: "var(--rr-text)" }}>
+                      <p
+                        className="m-0 text-sm leading-snug"
+                        style={{ color: "var(--rr-text)" }}
+                      >
                         {comment.body}
                       </p>
                     )}
@@ -402,14 +448,19 @@ export default function ReviewSidebar({
                                     : "var(--rr-muted)",
                             }}
                           >
-                            {rewriteStatus.charAt(0).toUpperCase() + rewriteStatus.slice(1)}
+                            {rewriteStatus.charAt(0).toUpperCase() +
+                              rewriteStatus.slice(1)}
                           </span>
                           {(canEdit || canRespond) && (
                             <div className="flex items-center gap-1">
                               <button
                                 type="button"
                                 className={`csc-rr-btn ${rewriteStatus === "accepted" ? "is-active" : ""}`}
-                                style={{ height: 24, fontSize: "0.72rem", padding: "0 0.45rem" }}
+                                style={{
+                                  height: 24,
+                                  fontSize: "0.72rem",
+                                  padding: "0 0.45rem",
+                                }}
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   if (rewriteStatus === "accepted") {
@@ -425,7 +476,11 @@ export default function ReviewSidebar({
                               <button
                                 type="button"
                                 className={`csc-rr-btn is-danger ${rewriteStatus === "rejected" ? "is-active" : ""}`}
-                                style={{ height: 24, fontSize: "0.72rem", padding: "0 0.45rem" }}
+                                style={{
+                                  height: 24,
+                                  fontSize: "0.72rem",
+                                  padding: "0 0.45rem",
+                                }}
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   if (rewriteStatus === "rejected") {
@@ -448,7 +503,7 @@ export default function ReviewSidebar({
                       <div className="csc-rr-tags">
                         {(editingTagsId === comment.id
                           ? RUBRIC_TAGS
-                          : (comment.tags || [])
+                          : comment.tags || []
                         ).map((tag) => {
                           const selected = (comment.tags || []).includes(tag);
                           const meta = RUBRIC_TAG_META[tag];
@@ -515,7 +570,10 @@ export default function ReviewSidebar({
 
                     {commentAudio.map((note) => (
                       <div key={note.id} onClick={(e) => e.stopPropagation()}>
-                        <VoiceNotePlayer audioNote={note} shareToken={shareToken} />
+                        <VoiceNotePlayer
+                          audioNote={note}
+                          shareToken={shareToken}
+                        />
                       </div>
                     ))}
 
@@ -574,7 +632,8 @@ export default function ReviewSidebar({
                     <div key={arch.id} className="csc-rr-section">
                       <div className="csc-rr-section-head">
                         <span>
-                          Archived v{arch.version} · {arch.commentCount} comments
+                          Archived v{arch.version} · {arch.commentCount}{" "}
+                          comments
                         </span>
                         <span
                           className="text-xs"
@@ -620,7 +679,7 @@ export default function ReviewSidebar({
             >
               Review Snapshots
             </div>
-            {(!revisions || revisions.length === 0) ? (
+            {!revisions || revisions.length === 0 ? (
               <div className="csc-rr-empty">
                 No saved snapshots yet. Edits save automatically.
               </div>
@@ -631,14 +690,20 @@ export default function ReviewSidebar({
                     <span>
                       v{rev.version} · {rev.editorName || "Reviewer"}
                     </span>
-                    <span className="text-xs" style={{ color: "var(--rr-muted)", fontWeight: 400 }}>
+                    <span
+                      className="text-xs"
+                      style={{ color: "var(--rr-muted)", fontWeight: 400 }}
+                    >
                       {rev.createdAt
                         ? new Date(rev.createdAt).toLocaleString()
                         : ""}
                     </span>
                   </div>
                   {rev.summary && (
-                    <p className="m-0 text-xs" style={{ color: "var(--rr-muted)" }}>
+                    <p
+                      className="m-0 text-xs"
+                      style={{ color: "var(--rr-muted)" }}
+                    >
                       {rev.summary}
                     </p>
                   )}

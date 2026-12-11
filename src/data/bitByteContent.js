@@ -10,7 +10,10 @@ export const bitByteContent = {
     { label: "Bits", value: "Underclassmen and newer CS students" },
     { label: "Bytes", value: "Experienced upperclassmen mentors" },
     { label: "Matching", value: "Paired by career interests and preferences" },
-    { label: "Events", value: "Bit/Byte Kickoff, Bit/Byte Picnic, and meetups" },
+    {
+      label: "Events",
+      value: "Bit/Byte Kickoff, Bit/Byte Picnic, and meetups",
+    },
   ],
   description: [
     "Bit/Byte is our peer mentorship program pairing newer CS students (Bits) with experienced upperclassmen (Bytes). We match pairs based on career interests and preferences, so you have someone in your corner who has already taken the same Pitt classes and gone through the same recruiting cycles.",

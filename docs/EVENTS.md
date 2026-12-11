@@ -141,12 +141,12 @@ full roster as CSV with only **Name** and **Email** columns, including for
 cancelled events. An event with no check-ins exports the header only. Manual
 attendance corrections remain follow-up work.
 
-| Request | Purpose |
-| --- | --- |
-| `GET /attendance/{id}` | Authenticated event title/status and own check-in time; no write |
-| `POST /attendance/{id}` | Explicit authenticated check-in for the verified user |
-| `GET /staff/events/{id}/attendance?page=1` | Staff-only count and 25-person roster page |
-| `GET /staff/events/{id}/attendance.csv` | Staff-only full attendance CSV with name and email |
+| Request                                    | Purpose                                                          |
+| ------------------------------------------ | ---------------------------------------------------------------- |
+| `GET /attendance/{id}`                     | Authenticated event title/status and own check-in time; no write |
+| `POST /attendance/{id}`                    | Explicit authenticated check-in for the verified user            |
+| `GET /staff/events/{id}/attendance?page=1` | Staff-only count and 25-person roster page                       |
+| `GET /staff/events/{id}/attendance.csv`    | Staff-only full attendance CSV with name and email               |
 
 The `20261009000000_attendance.sql` migration creates private `csc.attendance`
 with RLS and no browser grants. It applies locally with
@@ -271,24 +271,24 @@ The staff event routes below require active staff and return uncached private
 responses. The member list and attendance routes require an active signed-in
 account.
 
-| Request | Purpose |
-| --- | --- |
-| `GET /events/upcoming` | Three upcoming or in-progress CRM events for the member home |
+| Request                                                     | Purpose                                                                                                                                                                 |
+| ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /events/upcoming`                                      | Three upcoming or in-progress CRM events for the member home                                                                                                            |
 | `GET /staff/events/semester?semester=2027-01-01&filter=all` | All matching events in one semester, without event pagination. Omit `semester` for the current Pittsburgh semester and `filter` for `all` (published events and drafts) |
-| `GET /staff/events?filter=upcoming&page=1` | Paginated staff event list retained for existing API callers |
-| `GET /staff/events?filter=templates&page=1` | List 25 template candidates. Optional `q` searches title and location and `status` accepts `draft` or `active` |
-| `GET /staff/events/{id}` | Saved event and delivery status |
-| `PUT /staff/events/{id}` | Save a draft, publish a draft, or save a published event |
-| `DELETE /staff/events/{id}?version=1` | Delete a draft at the version staff last read |
-| `POST /staff/events/{id}/cancel` | Save cancellation, then attempt calendar removal |
-| `POST /staff/events/{id}/sync` | Explicit delivery/removal of the latest saved record |
-| `GET /staff/events/{id}/history?before=` | History, newest first, 25 entries; cursor is the last audit ID |
-| `GET /staff/events/{id}/expenses` | Total spent (cents, sum of receipts) and receipt list with amounts |
-| `PUT /staff/events/{id}/receipts/{receiptId}?amountCents=` | Upload one receipt image and its amount under a client-generated UUID |
-| `GET /staff/events/{id}/receipts/{receiptId}` | Receipt image |
-| `PUT /staff/events/{id}/receipts/{receiptId}/amount` | Change `{"amountCents", "previousAmountCents"}`; returns the updated total and receipts |
-| `GET /staff/events/{id}/budget-package` | PDF of the numbered attendee table followed by every receipt image |
-| `DELETE /staff/events/{id}/receipts/{receiptId}` | Remove a receipt; repeat removals succeed |
+| `GET /staff/events?filter=upcoming&page=1`                  | Paginated staff event list retained for existing API callers                                                                                                            |
+| `GET /staff/events?filter=templates&page=1`                 | List 25 template candidates. Optional `q` searches title and location and `status` accepts `draft` or `active`                                                          |
+| `GET /staff/events/{id}`                                    | Saved event and delivery status                                                                                                                                         |
+| `PUT /staff/events/{id}`                                    | Save a draft, publish a draft, or save a published event                                                                                                                |
+| `DELETE /staff/events/{id}?version=1`                       | Delete a draft at the version staff last read                                                                                                                           |
+| `POST /staff/events/{id}/cancel`                            | Save cancellation, then attempt calendar removal                                                                                                                        |
+| `POST /staff/events/{id}/sync`                              | Explicit delivery/removal of the latest saved record                                                                                                                    |
+| `GET /staff/events/{id}/history?before=`                    | History, newest first, 25 entries; cursor is the last audit ID                                                                                                          |
+| `GET /staff/events/{id}/expenses`                           | Total spent (cents, sum of receipts) and receipt list with amounts                                                                                                      |
+| `PUT /staff/events/{id}/receipts/{receiptId}?amountCents=`  | Upload one receipt image and its amount under a client-generated UUID                                                                                                   |
+| `GET /staff/events/{id}/receipts/{receiptId}`               | Receipt image                                                                                                                                                           |
+| `PUT /staff/events/{id}/receipts/{receiptId}/amount`        | Change `{"amountCents", "previousAmountCents"}`; returns the updated total and receipts                                                                                 |
+| `GET /staff/events/{id}/budget-package`                     | PDF of the numbered attendee table followed by every receipt image                                                                                                      |
+| `DELETE /staff/events/{id}/receipts/{receiptId}`            | Remove a receipt; repeat removals succeed                                                                                                                               |
 
 Save JSON accepts `title`, `location`, `description`, `start`, `end`,
 `foundryEvent`, `food`, `speakers`, `placement`, `version`, and `draft`. Send `draft: true` to create or edit an

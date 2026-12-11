@@ -52,7 +52,9 @@ export default function Roster({ group, youId, muted, onToggleMute }) {
           >
             <Avatar name={person.name} />
             {person.name}
-            {person.id === youId && <span className="text-gray-400 text-xs">you</span>}
+            {person.id === youId && (
+              <span className="text-gray-400 text-xs">you</span>
+            )}
           </button>
         ))}
 
@@ -70,8 +72,9 @@ export default function Roster({ group, youId, muted, onToggleMute }) {
 
       {hasMuted && (
         <p className="mt-3 text-gray-400 text-sm">
-          Showing results without {muted.size === 1 ? "that person" : "those people"}.
-          Nothing changed for anyone else.
+          Showing results without{" "}
+          {muted.size === 1 ? "that person" : "those people"}. Nothing changed
+          for anyone else.
         </p>
       )}
     </div>

@@ -24,7 +24,8 @@ const SECTION_PATTERNS = [
   },
   {
     name: "Projects",
-    regex: /^(projects|technical projects|personal projects|selected projects)\b/i,
+    regex:
+      /^(projects|technical projects|personal projects|selected projects)\b/i,
   },
   {
     name: "Skills",
@@ -124,9 +125,7 @@ export function groupItemsIntoReadingLines(
   const safeW = pageWidth > 0 ? pageWidth : 612;
   const safeH = pageHeight > 0 ? pageHeight : 792;
 
-  const sorted = [...extractedItems].sort(
-    (a, b) => b.y - a.y || a.x - b.x,
-  );
+  const sorted = [...extractedItems].sort((a, b) => b.y - a.y || a.x - b.x);
 
   const rawRows = [];
   for (const item of sorted) {
@@ -203,7 +202,13 @@ export function groupItemsIntoReadingLines(
   });
 }
 
-function detectSectionName(lineText, isBold, height, medianHeight, allowCustom) {
+function detectSectionName(
+  lineText,
+  isBold,
+  height,
+  medianHeight,
+  allowCustom,
+) {
   const cleaned = lineText.replace(/[:\-–—|]+$/, "").trim();
   if (!cleaned || cleaned.length > 48) return null;
   // "Skills: Go" is a labelled line inside a section, not a heading.
@@ -213,7 +218,8 @@ function detectSectionName(lineText, isBold, height, medianHeight, allowCustom) 
 
   for (const pattern of SECTION_PATTERNS) {
     if (pattern.regex.test(cleaned)) {
-      const isAllCaps = cleaned === cleaned.toUpperCase() && /[A-Z]/.test(cleaned);
+      const isAllCaps =
+        cleaned === cleaned.toUpperCase() && /[A-Z]/.test(cleaned);
       const isLarger = height >= medianHeight * 1.08;
       if (isBold || isAllCaps || isLarger || cleaned.split(/\s+/).length <= 3) {
         return pattern.name;
@@ -303,7 +309,8 @@ const WEAK_OPENER_REGEX =
 const BULLET_LINE_REGEX = /^[•●∙·‣○■\-*▪◦–—]\s+(.+)/;
 const METRIC_REGEX =
   /(?:\d+(?:\.\d+)?\s*(?:%|\+|x|k|m|b|ms|s|gb|mb|tb|hrs?|hours?|days?|weeks?|users?|clients?|students?|requests?)|\$\s*\d+|\b\d{2,}\b|\b(?:two|three|four|five|six|seven|eight|nine|ten|dozens?|hundreds?|thousands?|millions?)\b)/i;
-const VAGUE_QUANTIFIER_REGEX = /\b(?:many|various|several|numerous|multiple)\b/i;
+const VAGUE_QUANTIFIER_REGEX =
+  /\b(?:many|various|several|numerous|multiple)\b/i;
 const EMAIL_REGEX = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i;
 const GITHUB_URL_REGEX = /github\.com\/[A-Za-z0-9_-]+/i;
 const LINKEDIN_URL_REGEX = /linkedin\.com\/in\/[A-Za-z0-9_-]+/i;
@@ -322,7 +329,9 @@ const YEAR_RANGE_REGEX = /^\d{4}\s*[-.]\s*\d{4}$/;
 function hasPhoneNumber(text) {
   return (text.match(PHONE_CANDIDATE_REGEX) || []).some((candidate) => {
     const digits = candidate.replace(/\D/g, "").length;
-    return digits >= 7 && digits <= 15 && !YEAR_RANGE_REGEX.test(candidate.trim());
+    return (
+      digits >= 7 && digits <= 15 && !YEAR_RANGE_REGEX.test(candidate.trim())
+    );
   });
 }
 
@@ -332,7 +341,9 @@ function isContactLine(line) {
     EMAIL_REGEX.test(line.text) ||
     CONTACT_URL_REGEX.test(line.text) ||
     hasPhoneNumber(line.text) ||
-    line.text.split(/\s*[|•·]\s*/).some((part) => CONTACT_LABEL_REGEX.test(part))
+    line.text
+      .split(/\s*[|•·]\s*/)
+      .some((part) => CONTACT_LABEL_REGEX.test(part))
   );
 }
 
@@ -366,14 +377,18 @@ const GPA_VALUE_REGEX = /\bGPA\s*[:\-]?\s*([0-4]\.\d{1,2})\b/i;
 // Lowercase/sentence-case only: "ME" and "WE" are state and course abbreviations.
 const FIRST_PERSON_REGEX = /\b(?:my|me|we|our|ours|My|We|Our)\b/;
 // A bare "I" also appears in "Calculus I" and "Phase I", so require a clause start.
-const FIRST_PERSON_I_REGEX = /(?:^|[.;:•●∙·‣○■\-*▪◦–—]\s*)I(?:\s+[a-z]|['’](?:m|ve|d)\b)/m;
+const FIRST_PERSON_I_REGEX =
+  /(?:^|[.;:•●∙·‣○■\-*▪◦–—]\s*)I(?:\s+[a-z]|['’](?:m|ve|d)\b)/m;
 
 function hasFirstPerson(text) {
   return FIRST_PERSON_REGEX.test(text) || FIRST_PERSON_I_REGEX.test(text);
 }
 
 function startsWithStrongVerb(bulletText) {
-  const firstWord = bulletText.split(/\s+/)[0]?.toLowerCase().replace(/[^a-z]/g, "");
+  const firstWord = bulletText
+    .split(/\s+/)[0]
+    ?.toLowerCase()
+    .replace(/[^a-z]/g, "");
   if (STRONG_VERBS.has(firstWord)) return true;
   // Current roles are written in the present participle ("Designing", "Leading").
   if (!firstWord?.endsWith("ing")) return false;
@@ -397,12 +412,14 @@ export const LINE_STATUS_LABELS = Object.freeze({
 const LINE_ISSUES = {
   COLUMN_GAP: {
     severity: "risk",
-    message: "Wide multi-column gap. ATS parsers can interleave the columns out of order.",
+    message:
+      "Wide multi-column gap. ATS parsers can interleave the columns out of order.",
     fix: "Use a single-column layout for this line.",
   },
   UNMAPPED_GLYPH: {
     severity: "risk",
-    message: "Unmapped or corrupted glyphs. The ATS reads garbage characters here.",
+    message:
+      "Unmapped or corrupted glyphs. The ATS reads garbage characters here.",
     fix: "Replace icon fonts and ligatures with plain text, then export the PDF again.",
   },
   TINY_TEXT: {
@@ -497,7 +514,8 @@ function annotateLineIssues(lines) {
     }
     if (line.isSectionHeading) continue;
     if (COURSE_CODE_REGEX.test(line.text)) addLineIssue(line, "COURSE_CODE");
-    if (C_CPP_COMBINED_REGEX.test(line.text)) addLineIssue(line, "C_CPP_COMBINED");
+    if (C_CPP_COMBINED_REGEX.test(line.text))
+      addLineIssue(line, "C_CPP_COMBINED");
     const gpa = GPA_VALUE_REGEX.exec(line.text);
     if (gpa && Number.parseFloat(gpa[1]) < 3.5) addLineIssue(line, "LOW_GPA");
     if (HIGH_SCHOOL_REGEX.test(line.text)) addLineIssue(line, "HIGH_SCHOOL");
@@ -553,7 +571,6 @@ function annotateLineIssues(lines) {
   return bullets.map((b) => b.text);
 }
 
-
 export function analyzeAtsPage({
   items = [],
   styles = {},
@@ -570,8 +587,13 @@ export function analyzeAtsPage({
   );
   const lines = groupItemsIntoReadingLines(extracted, pageWidth, pageHeight);
 
-  const heights = lines.map((l) => l.height).filter((h) => h > 0).sort((a, b) => a - b);
-  const medianHeight = heights.length ? heights[Math.floor(heights.length / 2)] : 10;
+  const heights = lines
+    .map((l) => l.height)
+    .filter((h) => h > 0)
+    .sort((a, b) => a - b);
+  const medianHeight = heights.length
+    ? heights[Math.floor(heights.length / 2)]
+    : 10;
 
   const sections = [];
   let currentSection = null;
@@ -656,39 +678,86 @@ export const SUGGESTION_CATEGORIES = Object.freeze([
 
 const SUGGESTION_META = {
   COLUMN_GAP: { category: "parsing", title: "Use a single-column layout" },
-  UNMAPPED_GLYPH: { category: "parsing", title: "Replace unreadable characters" },
+  UNMAPPED_GLYPH: {
+    category: "parsing",
+    title: "Replace unreadable characters",
+  },
   TINY_TEXT: { category: "parsing", title: "Increase the font size" },
-  EMPTY_OR_SCANNED_PAGE: { category: "parsing", title: "Page has no readable text" },
-  MULTI_COLUMN_RISK: { category: "parsing", title: "Use a single-column layout" },
-  PUA_ICON_GLYPHS: { category: "parsing", title: "Replace unreadable characters" },
-  UNMAPPED_GLYPHS: { category: "parsing", title: "Replace unreadable characters" },
+  EMPTY_OR_SCANNED_PAGE: {
+    category: "parsing",
+    title: "Page has no readable text",
+  },
+  MULTI_COLUMN_RISK: {
+    category: "parsing",
+    title: "Use a single-column layout",
+  },
+  PUA_ICON_GLYPHS: {
+    category: "parsing",
+    title: "Replace unreadable characters",
+  },
+  UNMAPPED_GLYPHS: {
+    category: "parsing",
+    title: "Replace unreadable characters",
+  },
   TINY_OR_HIDDEN_TEXT: { category: "parsing", title: "Increase the font size" },
-  MISSING_STANDARD_SECTIONS: { category: "structure", title: "Add standard section headings" },
-  MISSING_SPELLED_OUT_LINKS: { category: "structure", title: "Spell out contact links" },
+  MISSING_STANDARD_SECTIONS: {
+    category: "structure",
+    title: "Add standard section headings",
+  },
+  MISSING_SPELLED_OUT_LINKS: {
+    category: "structure",
+    title: "Spell out contact links",
+  },
   UNQUANTIFIED_BULLET: { category: "content", title: "Quantify your impact" },
   LOW_METRIC_DENSITY: { category: "content", title: "Quantify your impact" },
   PASSIVE_OPENER: { category: "content", title: "Use stronger action verbs" },
-  PASSIVE_BULLET_OPENERS: { category: "content", title: "Use stronger action verbs" },
+  PASSIVE_BULLET_OPENERS: {
+    category: "content",
+    title: "Use stronger action verbs",
+  },
   FIRST_PERSON: { category: "content", title: "Avoid first-person pronouns" },
-  FIRST_PERSON_PRONOUNS: { category: "content", title: "Avoid first-person pronouns" },
+  FIRST_PERSON_PRONOUNS: {
+    category: "content",
+    title: "Avoid first-person pronouns",
+  },
   NO_ACTION_BULLETS: { category: "content", title: "Use action bullets" },
-  SUMMARY_SECTION_PRESENT: { category: "content", title: "Remove the summary section" },
+  SUMMARY_SECTION_PRESENT: {
+    category: "content",
+    title: "Remove the summary section",
+  },
   C_CPP_COMBINED: { category: "practices", title: "Separate C and C++" },
   SKILLS_FILLER: { category: "practices", title: "Remove unnecessary tools" },
-  OBVIOUS_SKILLS_FILLER: { category: "practices", title: "Remove unnecessary tools" },
+  OBVIOUS_SKILLS_FILLER: {
+    category: "practices",
+    title: "Remove unnecessary tools",
+  },
   COURSE_CODE: { category: "practices", title: "Use full course names" },
   RAW_COURSE_CODES: { category: "practices", title: "Use full course names" },
-  HIGH_SCHOOL: { category: "practices", title: "Remove high school activities" },
-  HIGH_SCHOOL_LISTED: { category: "practices", title: "Remove high school activities" },
+  HIGH_SCHOOL: {
+    category: "practices",
+    title: "Remove high school activities",
+  },
+  HIGH_SCHOOL_LISTED: {
+    category: "practices",
+    title: "Remove high school activities",
+  },
   LOW_GPA: { category: "practices", title: "Consider omitting your GPA" },
-  LOW_GPA_LISTED: { category: "practices", title: "Consider omitting your GPA" },
-  MULTI_PAGE_RESUME: { category: "practices", title: "Keep the resume to one page" },
+  LOW_GPA_LISTED: {
+    category: "practices",
+    title: "Consider omitting your GPA",
+  },
+  MULTI_PAGE_RESUME: {
+    category: "practices",
+    title: "Keep the resume to one page",
+  },
 };
 const BULLET_SCOPED_ISSUES = new Set(["UNQUANTIFIED_BULLET", "PASSIVE_OPENER"]);
 const LINE_LABEL_REGEX = /^([A-Za-z][A-Za-z &/]{1,24}):/;
 
 function suggestionLocation(line, pageNumber, code) {
-  const parts = [line.section || (pageNumber === 1 ? "Header" : `Page ${pageNumber}`)];
+  const parts = [
+    line.section || (pageNumber === 1 ? "Header" : `Page ${pageNumber}`),
+  ];
   const label = LINE_LABEL_REGEX.exec(line.text)?.[1];
   if (line.bullet) parts.push(`Bullet ${line.bullet.number}`);
   else if (code === "LOW_GPA") parts.push("GPA");
@@ -713,7 +782,9 @@ function fillerSuggestion(text) {
       : quoted[0];
   return {
     detail: `Remove ${names}. General-purpose editors, office software, and soft skills are assumed. The other entries are fine to keep.`,
-    suggestedText: kept.length ? `${label ? `${label} ` : ""}${kept.join(", ")}`.trim() : null,
+    suggestedText: kept.length
+      ? `${label ? `${label} ` : ""}${kept.join(", ")}`.trim()
+      : null,
   };
 }
 
@@ -732,7 +803,10 @@ function buildSuggestions(analyzedPages, warnings) {
         if (seen.has(id)) continue;
         seen.set(id, true);
         const original = perBullet ? line.bullet.text : line.text;
-        const opener = WEAK_OPENER_REGEX.exec(original)?.[0].replace(/^[^A-Za-z]+/, "");
+        const opener = WEAK_OPENER_REGEX.exec(original)?.[0].replace(
+          /^[^A-Za-z]+/,
+          "",
+        );
         suggestions.push({
           id,
           code: issue.code,
@@ -820,7 +894,9 @@ export function groupSuggestions(suggestions = []) {
 export function applyDismissals(analysis, dismissedIds = []) {
   if (!analysis) return null;
   const dismissed = new Set(dismissedIds);
-  const suggestions = (analysis.suggestions || []).filter((s) => !dismissed.has(s.id));
+  const suggestions = (analysis.suggestions || []).filter(
+    (s) => !dismissed.has(s.id),
+  );
   const pages = (analysis.pages || []).map((page) => ({
     ...page,
     lines: page.lines.map((line) => {
@@ -981,7 +1057,8 @@ export function analyzeAtsDocument(pages = []) {
   if (allLines.length > 0 && linkPoints < 7) {
     const missingLinks = [];
     if (!EMAIL_REGEX.test(rawText)) missingLinks.push("email");
-    if (!GITHUB_URL_REGEX.test(rawText)) missingLinks.push("github.com/username");
+    if (!GITHUB_URL_REGEX.test(rawText))
+      missingLinks.push("github.com/username");
     if (!LINKEDIN_URL_REGEX.test(rawText)) {
       missingLinks.push("linkedin.com/in/username");
     }
@@ -1092,7 +1169,10 @@ export function analyzeAtsDocument(pages = []) {
       message: `Use readable course names (e.g. "Data Structures & Algorithms") instead of raw course codes.`,
     });
   }
-  if (detectedSectionNames.has("Education") && HIGH_SCHOOL_REGEX.test(rawText)) {
+  if (
+    detectedSectionNames.has("Education") &&
+    HIGH_SCHOOL_REGEX.test(rawText)
+  ) {
     hygieneScore -= 3;
     warnings.push({
       code: "HIGH_SCHOOL_LISTED",
@@ -1137,7 +1217,10 @@ export function analyzeAtsDocument(pages = []) {
 
   const score = Math.max(
     0,
-    Math.min(100, parseabilityScore + structureScore + impactScore + hygieneScore),
+    Math.min(
+      100,
+      parseabilityScore + structureScore + impactScore + hygieneScore,
+    ),
   );
 
   return {
@@ -1155,7 +1238,11 @@ export function analyzeAtsDocument(pages = []) {
     warnings,
     score,
     breakdown: {
-      parseability: { label: "Parsing & formatting", score: parseabilityScore, max: 30 },
+      parseability: {
+        label: "Parsing & formatting",
+        score: parseabilityScore,
+        max: 30,
+      },
       structure: { label: "Structure & links", score: structureScore, max: 25 },
       impact: { label: "Bullet effectiveness", score: impactScore, max: 30 },
       hygiene: { label: "Resume best practices", score: hygieneScore, max: 15 },

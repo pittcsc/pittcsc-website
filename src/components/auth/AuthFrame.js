@@ -39,15 +39,14 @@ export default function AuthFrame({
           className={`csc-auth-header${links.length ? " csc-auth-header--menu" : ""}`}
         >
           <Link className="csc-auth-logo" to="/">
-            <img src={logo} alt="" width={64} height={49} />
+            <img src={logo} alt="CSC at Pitt" width={64} height={49} />
             <img
               className="csc-auth-logo-tile"
               src={tileLogo}
-              alt=""
+              alt="CSC at Pitt"
               width={44}
               height={44}
             />
-            PittCSC
           </Link>
           {links.length > 0 && <CommandPalette identity={identity} />}
           {links.length > 0 && (
