@@ -19,4 +19,3 @@ supabase/signing_keys.json
 
 # Per-checkout development process ownership records.
 .dev-processes/
-

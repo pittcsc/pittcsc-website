@@ -9,7 +9,11 @@ export function dashboardLinks(identity, dashboard) {
     { to: "/dashboard", label: "Upcoming Events" },
     { to: "/dashboard/points", label: "Points", partiallyActive: true },
     { to: "/dashboard/members", label: "Members", partiallyActive: true },
-    { to: "/dashboard/resume-reviews", label: "Resume Reviews", partiallyActive: true },
+    {
+      to: "/dashboard/resume-reviews",
+      label: "Resume Reviews",
+      partiallyActive: true,
+    },
     { to: "/dashboard/foundry", label: "Foundry", partiallyActive: true },
     ...(hasStaffRole(identity)
       ? [{ to: "/dashboard/staff", label: "Staff", partiallyActive: true }]

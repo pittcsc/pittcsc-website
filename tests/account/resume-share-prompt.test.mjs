@@ -38,7 +38,11 @@ test("only a PDF within the upload limit is sent", () => {
   assert.equal(resumeFileProblem(pdf(1024, { type: "" })), "");
   assert.match(resumeFileProblem(pdf(RESUME_MAX_BYTES + 1)), /10 MB/);
   assert.match(
-    resumeFileProblem({ name: "resume.docx", type: "application/msword", size: 10 }),
+    resumeFileProblem({
+      name: "resume.docx",
+      type: "application/msword",
+      size: 10,
+    }),
     /PDF/,
   );
   assert.match(resumeFileProblem(undefined), /Choose a PDF/);

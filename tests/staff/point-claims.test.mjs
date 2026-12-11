@@ -224,10 +224,7 @@ test("sankey flows and scatter dots use the awarded counts", () => {
     memberSliceColor(index),
   );
   assert.equal(new Set(colors).size, 10);
-  assert.equal(
-    layout.left.reduce((sum, node) => sum + node.h, 0) > 0,
-    true,
-  );
+  assert.equal(layout.left.reduce((sum, node) => sum + node.h, 0) > 0, true);
   const plot = scatterLayout([
     { id: "a", name: "Ada", points: 20, claims: 2 },
     { id: "b", name: "Grace", points: 20, claims: 2 },
@@ -251,10 +248,16 @@ test("staff can open the charts, switch them, and return to the list", async (t)
     );
   });
   t.after(() => act(() => view.unmount()));
-  assert.equal(button(view, "Visualize").props.className, "csc-staff-points-switch");
+  assert.equal(
+    button(view, "Visualize").props.className,
+    "csc-staff-points-switch",
+  );
   assert.match(JSON.stringify(view.toJSON()), /leetcode.com/);
   await act(async () => button(view, "Visualize").props.onClick());
-  assert.equal(navigations.at(-1), "/dashboard/staff/point-claims?view=visualize");
+  assert.equal(
+    navigations.at(-1),
+    "/dashboard/staff/point-claims?view=visualize",
+  );
 
   navigations.length = 0;
   let charts;
@@ -275,7 +278,10 @@ test("staff can open the charts, switch them, and return to the list", async (t)
   assert.match(rendered, /Preston Probst/);
   assert.doesNotMatch(rendered, /Zero Points/);
   assert.doesNotMatch(rendered, /leetcode.com/);
-  assert.equal(charts.root.findAllByType("nav")[0].children.at(-1), "Visualize");
+  assert.equal(
+    charts.root.findAllByType("nav")[0].children.at(-1),
+    "Visualize",
+  );
   const links = charts.root.findAll(
     (node) => node.props?.href === "/dashboard/members/member-1",
   );

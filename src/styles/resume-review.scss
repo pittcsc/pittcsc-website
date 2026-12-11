@@ -84,7 +84,13 @@
   overflow: hidden;
   background: var(--rr-bg);
   color: var(--rr-text);
-  font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family:
+    "Inter",
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
   font-size: 0.875rem;
 
   &[data-theme="light"] {
@@ -107,8 +113,10 @@
     --rr-warning: #d97706;
     --rr-warning-soft: rgba(217, 119, 6, 0.08);
     --rr-canvas-bg: #f0f0f0;
-    --rr-page-shadow: 0 1px 4px rgba(0, 0, 0, 0.1), 0 0 0 1px rgba(0, 0, 0, 0.05);
-    --rr-menu-shadow: 0 8px 24px rgba(0, 0, 0, 0.12), 0 0 0 1px rgba(0, 0, 0, 0.06);
+    --rr-page-shadow:
+      0 1px 4px rgba(0, 0, 0, 0.1), 0 0 0 1px rgba(0, 0, 0, 0.05);
+    --rr-menu-shadow:
+      0 8px 24px rgba(0, 0, 0, 0.12), 0 0 0 1px rgba(0, 0, 0, 0.06);
   }
 }
 
@@ -319,7 +327,9 @@
   border: 0;
   border-radius: 9999px;
   cursor: pointer;
-  transition: transform 100ms, box-shadow 100ms;
+  transition:
+    transform 100ms,
+    box-shadow 100ms;
 
   &.is-selected {
     transform: scale(1.15);
@@ -450,7 +460,9 @@
     forced-color-adjust: none;
     transform-origin: 0 0;
     --min-font-size: 1;
-    --text-scale-factor: calc(var(--total-scale-factor, var(--scale-factor, 1)) * var(--min-font-size));
+    --text-scale-factor: calc(
+      var(--total-scale-factor, var(--scale-factor, 1)) * var(--min-font-size)
+    );
     --min-font-size-inv: calc(1 / var(--min-font-size));
 
     :is(span, br) {
@@ -536,7 +548,9 @@
   cursor: pointer;
   pointer-events: auto;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
-  transition: transform 100ms, background 100ms;
+  transition:
+    transform 100ms,
+    background 100ms;
 
   &.is-active {
     background: #1d4ed8;
@@ -1072,7 +1086,9 @@
   font-size: 0.78rem;
   font-weight: 500;
   cursor: pointer;
-  transition: color 100ms, border-color 100ms;
+  transition:
+    color 100ms,
+    border-color 100ms;
 
   &:hover {
     color: var(--rr-text);
@@ -1123,7 +1139,9 @@
   flex-direction: column;
   gap: 0.5rem;
   cursor: pointer;
-  transition: background 100ms, border-color 100ms;
+  transition:
+    background 100ms,
+    border-color 100ms;
 
   &:hover {
     background: var(--rr-surface-elevated);
@@ -1204,7 +1222,10 @@
   font-size: 0.7rem;
   font-weight: 400;
   cursor: pointer;
-  transition: background 100ms, color 100ms, border-color 100ms;
+  transition:
+    background 100ms,
+    color 100ms,
+    border-color 100ms;
 
   &:hover:not(:disabled) {
     color: var(--rr-text);

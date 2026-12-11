@@ -98,7 +98,9 @@ test("an unexpected server exit also stops the other server and Supabase", async
 
 test("detects a listening loopback port", async () => {
   const server = createServer();
-  await new Promise((resolveListen) => server.listen(0, "127.0.0.1", resolveListen));
+  await new Promise((resolveListen) =>
+    server.listen(0, "127.0.0.1", resolveListen),
+  );
   const port = server.address().port;
   try {
     assert.equal(await portIsListening(port), true);

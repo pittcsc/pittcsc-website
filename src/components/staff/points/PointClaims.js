@@ -201,167 +201,173 @@ export default function PointClaims({ identity, request, search = "" }) {
         </>
       ) : (
         <>
-      {error && (
-        <div role="alert">
-          <p>{error}</p>
-          {!data && (
-            <button
-              type="button"
-              onClick={() => setAttempt((value) => value + 1)}
-            >
-              Retry
-            </button>
+          {error && (
+            <div role="alert">
+              <p>{error}</p>
+              {!data && (
+                <button
+                  type="button"
+                  onClick={() => setAttempt((value) => value + 1)}
+                >
+                  Retry
+                </button>
+              )}
+            </div>
           )}
-        </div>
-      )}
-      {notice && <p role="status">{notice}</p>}
-      {!data && !error && <p role="status">Loading point claims…</p>}
-      {data &&
-        (data.claims.length === 0 ? (
-          <p>No point claims yet.</p>
-        ) : (
-          <ul className="csc-staff-points-list">
-            {data.claims.map((claim) => (
-              <li key={claim.id}>
-                <div className="csc-staff-points-row">
-                  <div>
-                    <h2>
-                      <MemberLink id={claim.memberID}>
-                        {claim.memberName}
-                      </MemberLink>
-                    </h2>
-                    <p>
-                      {labels[claim.category] || claim.category} ·{" "}
-                      {dateLabel(claim.awardedAt)} · {claim.points} points
-                    </p>
-                  </div>
-                  <strong
-                    className={`csc-staff-points-status is-${claim.status}`}
-                  >
-                    {claim.status}
-                  </strong>
-                </div>
-                <a href={claim.url} target="_blank" rel="noopener noreferrer">
-                  {claim.url}
-                </a>
-                {claim.summary && <p>{claim.summary}</p>}
-                {claim.statusReason && <p>Reason: {claim.statusReason}</p>}
-                <div className="csc-staff-points-actions">
-                  {claim.status === "awarded" && (
-                    <button
-                      type="button"
-                      className="csc-auth-secondary"
-                      disabled={busy}
-                      onClick={() => start(claim, "revoke")}
+          {notice && <p role="status">{notice}</p>}
+          {!data && !error && <p role="status">Loading point claims…</p>}
+          {data &&
+            (data.claims.length === 0 ? (
+              <p>No point claims yet.</p>
+            ) : (
+              <ul className="csc-staff-points-list">
+                {data.claims.map((claim) => (
+                  <li key={claim.id}>
+                    <div className="csc-staff-points-row">
+                      <div>
+                        <h2>
+                          <MemberLink id={claim.memberID}>
+                            {claim.memberName}
+                          </MemberLink>
+                        </h2>
+                        <p>
+                          {labels[claim.category] || claim.category} ·{" "}
+                          {dateLabel(claim.awardedAt)} · {claim.points} points
+                        </p>
+                      </div>
+                      <strong
+                        className={`csc-staff-points-status is-${claim.status}`}
+                      >
+                        {claim.status}
+                      </strong>
+                    </div>
+                    <a
+                      href={claim.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
                     >
-                      Revoke
-                    </button>
-                  )}
-                  {claim.status !== "awarded" && (
-                    <button
-                      type="button"
-                      className="csc-auth-secondary"
-                      disabled={busy}
-                      onClick={() => start(claim, "restore")}
-                    >
-                      Restore
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    className="csc-auth-secondary"
-                    disabled={busy}
-                    onClick={() => start(claim, "correct")}
-                  >
-                    Correct details
-                  </button>
-                </div>
-                {editor?.id === claim.id && (
-                  <form onSubmit={save}>
-                    <h3>
-                      {editor.action === "correct"
-                        ? "Correct claim"
-                        : editor.action === "revoke"
-                          ? "Revoke claim"
-                          : "Restore claim"}
-                    </h3>
-                    {editor.action === "correct" && (
-                      <>
-                        <label htmlFor={`category-${claim.id}`}>Activity</label>
-                        <select
-                          id={`category-${claim.id}`}
-                          value={editor.category}
-                          onChange={(event) =>
-                            setEditor((current) => ({
-                              ...current,
-                              category: event.target.value,
-                            }))
-                          }
-                        >
-                          {categories.map((item) => (
-                            <option key={item.code} value={item.code}>
-                              {item.label}
-                            </option>
-                          ))}
-                        </select>
-                        <label htmlFor={`url-${claim.id}`}>Link</label>
-                        <input
-                          id={`url-${claim.id}`}
-                          type="url"
-                          maxLength={2048}
-                          value={editor.url}
-                          onChange={(event) =>
-                            setEditor((current) => ({
-                              ...current,
-                              url: event.target.value,
-                            }))
-                          }
-                          required
-                        />
-                      </>
-                    )}
-                    <label htmlFor={`reason-${claim.id}`}>Reason</label>
-                    <input
-                      id={`reason-${claim.id}`}
-                      maxLength={500}
-                      value={editor.reason}
-                      onChange={(event) =>
-                        setEditor((current) => ({
-                          ...current,
-                          reason: event.target.value,
-                        }))
-                      }
-                      required
-                    />
+                      {claim.url}
+                    </a>
+                    {claim.summary && <p>{claim.summary}</p>}
+                    {claim.statusReason && <p>Reason: {claim.statusReason}</p>}
                     <div className="csc-staff-points-actions">
-                      <button type="submit" disabled={busy}>
-                        {busy ? "Saving…" : "Save change"}
-                      </button>
+                      {claim.status === "awarded" && (
+                        <button
+                          type="button"
+                          className="csc-auth-secondary"
+                          disabled={busy}
+                          onClick={() => start(claim, "revoke")}
+                        >
+                          Revoke
+                        </button>
+                      )}
+                      {claim.status !== "awarded" && (
+                        <button
+                          type="button"
+                          className="csc-auth-secondary"
+                          disabled={busy}
+                          onClick={() => start(claim, "restore")}
+                        >
+                          Restore
+                        </button>
+                      )}
                       <button
                         type="button"
                         className="csc-auth-secondary"
                         disabled={busy}
-                        onClick={() => setEditor(null)}
+                        onClick={() => start(claim, "correct")}
                       >
-                        Cancel
+                        Correct details
                       </button>
                     </div>
-                  </form>
-                )}
-              </li>
+                    {editor?.id === claim.id && (
+                      <form onSubmit={save}>
+                        <h3>
+                          {editor.action === "correct"
+                            ? "Correct claim"
+                            : editor.action === "revoke"
+                              ? "Revoke claim"
+                              : "Restore claim"}
+                        </h3>
+                        {editor.action === "correct" && (
+                          <>
+                            <label htmlFor={`category-${claim.id}`}>
+                              Activity
+                            </label>
+                            <select
+                              id={`category-${claim.id}`}
+                              value={editor.category}
+                              onChange={(event) =>
+                                setEditor((current) => ({
+                                  ...current,
+                                  category: event.target.value,
+                                }))
+                              }
+                            >
+                              {categories.map((item) => (
+                                <option key={item.code} value={item.code}>
+                                  {item.label}
+                                </option>
+                              ))}
+                            </select>
+                            <label htmlFor={`url-${claim.id}`}>Link</label>
+                            <input
+                              id={`url-${claim.id}`}
+                              type="url"
+                              maxLength={2048}
+                              value={editor.url}
+                              onChange={(event) =>
+                                setEditor((current) => ({
+                                  ...current,
+                                  url: event.target.value,
+                                }))
+                              }
+                              required
+                            />
+                          </>
+                        )}
+                        <label htmlFor={`reason-${claim.id}`}>Reason</label>
+                        <input
+                          id={`reason-${claim.id}`}
+                          maxLength={500}
+                          value={editor.reason}
+                          onChange={(event) =>
+                            setEditor((current) => ({
+                              ...current,
+                              reason: event.target.value,
+                            }))
+                          }
+                          required
+                        />
+                        <div className="csc-staff-points-actions">
+                          <button type="submit" disabled={busy}>
+                            {busy ? "Saving…" : "Save change"}
+                          </button>
+                          <button
+                            type="button"
+                            className="csc-auth-secondary"
+                            disabled={busy}
+                            onClick={() => setEditor(null)}
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </form>
+                    )}
+                  </li>
+                ))}
+              </ul>
             ))}
-          </ul>
-        ))}
-      {data?.hasMore && (
-        <button
-          type="button"
-          className="csc-auth-secondary csc-staff-points-more"
-          disabled={loadingMore}
-          onClick={() => void more()}
-        >
-          {loadingMore ? "Loading…" : "Load more claims"}
-        </button>
-      )}
+          {data?.hasMore && (
+            <button
+              type="button"
+              className="csc-auth-secondary csc-staff-points-more"
+              disabled={loadingMore}
+              onClick={() => void more()}
+            >
+              {loadingMore ? "Loading…" : "Load more claims"}
+            </button>
+          )}
         </>
       )}
     </section>

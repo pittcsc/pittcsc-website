@@ -44,6 +44,12 @@ test("point links require a plain HTTPS URL", () => {
     assert.equal(isSecurePointURL(value), false, value);
   }
 
-  assert.equal(isSecurePointURL(" https://example.org/paper?draft=1#notes "), true);
-  assert.equal(isSecurePointURL("https://github.com/pittcsc/site/pull/1"), true);
+  assert.equal(
+    isSecurePointURL(" https://example.org/paper?draft=1#notes "),
+    true,
+  );
+  assert.equal(
+    isSecurePointURL("https://github.com/pittcsc/site/pull/1"),
+    true,
+  );
 });

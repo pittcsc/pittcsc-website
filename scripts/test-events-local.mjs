@@ -650,8 +650,14 @@ async function main() {
 
   stage = "staff attendance report across academic years";
   const reportPath = "/staff/attendance";
-  check((await api(null, reportPath)).status === 401, "Anonymous attendance report");
-  check((await api(member, reportPath)).status === 403, "Member reached attendance report");
+  check(
+    (await api(null, reportPath)).status === 401,
+    "Anonymous attendance report",
+  );
+  check(
+    (await api(member, reportPath)).status === 403,
+    "Member reached attendance report",
+  );
   const { currentYear } = await json(await api(a, reportPath));
   const fixtureName = `Attendance ${suffix}`;
   await json(await api(member, "/profile", "PUT", { firstName: fixtureName }));
@@ -662,25 +668,41 @@ async function main() {
     [`${currentYear}-08-01`, "18:00", `${currentYear}-08-01T19:00`],
   ]) {
     const eventID = randomUUID();
-    await json(await api(a, `/staff/events/${eventID}`, "PUT", {
-      ...input, title: `[Local fixture] ${date} ${time}`, start: `${date}T${time}`, end,
-    }));
+    await json(
+      await api(a, `/staff/events/${eventID}`, "PUT", {
+        ...input,
+        title: `[Local fixture] ${date} ${time}`,
+        start: `${date}T${time}`,
+        end,
+      }),
+    );
     await json(await api(member, `/attendance/${eventID}`, "POST"));
   }
   const matching = `${reportPath}?q=${encodeURIComponent(fixtureName)}`;
   const current = await json(await api(a, matching));
-  check(current.year === currentYear && current.members.length === 2, "Search did not return both active fixture members");
   check(
-    current.members[0].id === member.id && current.members[0].eventsAttended === 2 &&
-      current.members[0].lastEventTitle === `[Local fixture] ${currentYear}-08-01 18:00` &&
-      Date.parse(current.members[0].lastEventStart) === Date.parse(`${currentYear}-08-01T22:00:00Z`),
+    current.year === currentYear && current.members.length === 2,
+    "Search did not return both active fixture members",
+  );
+  check(
+    current.members[0].id === member.id &&
+      current.members[0].eventsAttended === 2 &&
+      current.members[0].lastEventTitle ===
+        `[Local fixture] ${currentYear}-08-01 18:00` &&
+      Date.parse(current.members[0].lastEventStart) ===
+        Date.parse(`${currentYear}-08-01T22:00:00Z`),
     "Current academic year count or last event is incorrect",
   );
-  const previous = await json(await api(a, `${matching}&year=${currentYear - 1}&sort=asc`));
+  const previous = await json(
+    await api(a, `${matching}&year=${currentYear - 1}&sort=asc`),
+  );
   check(
-    previous.members[0].id === b.id && previous.members[0].eventsAttended === 0 &&
-      previous.members[0].lastEventStart === null && previous.members[1].eventsAttended === 1 &&
-      previous.members[1].lastEventTitle === `[Local fixture] ${currentYear}-07-31 23:59`,
+    previous.members[0].id === b.id &&
+      previous.members[0].eventsAttended === 0 &&
+      previous.members[0].lastEventStart === null &&
+      previous.members[1].eventsAttended === 1 &&
+      previous.members[1].lastEventTitle ===
+        `[Local fixture] ${currentYear}-07-31 23:59`,
     "Previous academic year or ascending sort is incorrect",
   );
   const minimum = await json(await api(a, `${matching}&minEvents=2`));
@@ -688,11 +710,16 @@ async function main() {
     minimum.members.length === 1 && minimum.members[0].id === member.id,
     "Minimum event count must include members at the threshold and exclude lower counts",
   );
-  const reportCSV = await api(a, `${matching}&year=${currentYear - 1}&minEvents=1&format=csv&page=2`);
+  const reportCSV = await api(
+    a,
+    `${matching}&year=${currentYear - 1}&minEvents=1&format=csv&page=2`,
+  );
   const csvRows = (await reportCSV.text()).trimEnd().split("\n");
   check(
-    reportCSV.ok && reportCSV.headers.get("content-type")?.startsWith("text/csv") &&
-      csvRows.length === 2 && csvRows[1].startsWith(fixtureName) &&
+    reportCSV.ok &&
+      reportCSV.headers.get("content-type")?.startsWith("text/csv") &&
+      csvRows.length === 2 &&
+      csvRows[1].startsWith(fixtureName) &&
       csvRows[1].includes(`,1,[Local fixture] ${currentYear}-07-31 23:59,`),
     "CSV must apply the selected year and minimum while ignoring the page",
   );

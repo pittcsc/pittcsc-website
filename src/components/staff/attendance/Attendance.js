@@ -32,7 +32,8 @@ export default function Attendance({ identity, request, revalidate }) {
       if (menu?.open && !menu.contains(event.target)) menu.open = false;
     }
     document.addEventListener("pointerdown", dismissOnOutsideClick);
-    return () => document.removeEventListener("pointerdown", dismissOnOutsideClick);
+    return () =>
+      document.removeEventListener("pointerdown", dismissOnOutsideClick);
   }, []);
 
   useEffect(() => {
@@ -58,9 +59,13 @@ export default function Attendance({ identity, request, revalidate }) {
 
   useEffect(() => {
     const controller = new AbortController();
-    loadAttendanceReport(request, filters, { userID: identity.id, signal: controller.signal })
+    loadAttendanceReport(request, filters, {
+      userID: identity.id,
+      signal: controller.signal,
+    })
       .then((report) => {
-        if (!controller.signal.aborted) setResponse({ filters, attempt, report });
+        if (!controller.signal.aborted)
+          setResponse({ filters, attempt, report });
       })
       .catch((error) => {
         if (controller.signal.aborted) return;
@@ -115,7 +120,9 @@ export default function Attendance({ identity, request, revalidate }) {
         { all: true },
       );
       if (controller.signal.aborted) return;
-      const blob = new Blob([attendanceCSV(members)], { type: "text/csv;charset=utf-8" });
+      const blob = new Blob([attendanceCSV(members)], {
+        type: "text/csv;charset=utf-8",
+      });
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
@@ -126,7 +133,9 @@ export default function Attendance({ identity, request, revalidate }) {
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (failure) {
       if (controller.signal.aborted) return;
-      setExportError(failure.message || "Could not export attendance. Try again.");
+      setExportError(
+        failure.message || "Could not export attendance. Try again.",
+      );
       if (failure.status === 401 || failure.status === 403) void revalidate();
     } finally {
       if (activeExport.current === controller) {
@@ -171,7 +180,8 @@ export default function Attendance({ identity, request, revalidate }) {
           className="csc-staff-disclosure"
           ref={filterMenu}
           onToggle={(event) => {
-            if (event.currentTarget.open) setMinimumDraft(String(filters.minEvents || ""));
+            if (event.currentTarget.open)
+              setMinimumDraft(String(filters.minEvents || ""));
           }}
           onKeyDown={(event) => {
             if (event.key === "Escape" && event.currentTarget.open) {
@@ -180,7 +190,9 @@ export default function Attendance({ identity, request, revalidate }) {
             }
           }}
         >
-          <summary ref={filterButton} className="csc-auth-secondary">Filters</summary>
+          <summary ref={filterButton} className="csc-auth-secondary">
+            Filters
+          </summary>
           <form
             className="csc-staff-disclosure-panel"
             onSubmit={(event) => {
@@ -188,7 +200,9 @@ export default function Attendance({ identity, request, revalidate }) {
               applyMinimum(Number(minimumDraft));
             }}
           >
-            <label htmlFor="attendance-min-events">Minimum events attended</label>
+            <label htmlFor="attendance-min-events">
+              Minimum events attended
+            </label>
             <input
               id="attendance-min-events"
               type="number"
@@ -200,7 +214,11 @@ export default function Attendance({ identity, request, revalidate }) {
               onChange={(event) => setMinimumDraft(event.target.value)}
             />
             <div className="csc-attendance-filter-actions">
-              <button type="button" className="csc-auth-secondary" onClick={() => applyMinimum(0)}>
+              <button
+                type="button"
+                className="csc-auth-secondary"
+                onClick={() => applyMinimum(0)}
+              >
                 Clear
               </button>
               <button type="submit">Apply filters</button>
@@ -261,7 +279,8 @@ export default function Attendance({ identity, request, revalidate }) {
           </thead>
           <tbody>
             {report?.members.map((member) => {
-              const { name, count, eventTitle, eventStart, eventDate } = attendanceMemberRow(member);
+              const { name, count, eventTitle, eventStart, eventDate } =
+                attendanceMemberRow(member);
               return (
                 <tr key={member.id}>
                   <th scope="row">{name}</th>
@@ -272,7 +291,9 @@ export default function Attendance({ identity, request, revalidate }) {
                         {eventTitle}
                         <time dateTime={eventStart}>{eventDate}</time>
                       </>
-                    ) : "—"}
+                    ) : (
+                      "—"
+                    )}
                   </td>
                 </tr>
               );

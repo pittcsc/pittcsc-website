@@ -29,7 +29,9 @@ function dtfFor(tz) {
 /** The viewer's own timezone, with a safe fallback for exotic environments. */
 export function localTz() {
   try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || "America/New_York";
+    return (
+      Intl.DateTimeFormat().resolvedOptions().timeZone || "America/New_York"
+    );
   } catch (e) {
     return "America/New_York";
   }
@@ -156,7 +158,8 @@ export function isoDiffDays(a, b) {
   const pa = parseIso(a);
   const pb = parseIso(b);
   return Math.round(
-    (Date.UTC(pb.y, pb.m - 1, pb.d) - Date.UTC(pa.y, pa.m - 1, pa.d)) / 86400000
+    (Date.UTC(pb.y, pb.m - 1, pb.d) - Date.UTC(pa.y, pa.m - 1, pa.d)) /
+      86400000,
   );
 }
 
@@ -173,13 +176,28 @@ const DOW_LONG = [
   "Saturday",
 ];
 const MON = [
-  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
 ];
 
 export function dayLabel(iso) {
   const p = parseIso(iso);
-  return { dow: DOW[isoWeekday(iso)], dowLong: DOW_LONG[isoWeekday(iso)], md: `${MON[p.m - 1]} ${p.d}`, day: p.d };
+  return {
+    dow: DOW[isoWeekday(iso)],
+    dowLong: DOW_LONG[isoWeekday(iso)],
+    md: `${MON[p.m - 1]} ${p.d}`,
+    day: p.d,
+  };
 }
 
 /** 990 -> "4:30 PM"; whole hours drop the ":00". */

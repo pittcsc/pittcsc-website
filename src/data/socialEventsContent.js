@@ -8,7 +8,10 @@ export const socialEventsContent = {
     "Jeopardy nights, game nights, outings, and the Tech Club Formal so you can actually meet people outside class.",
   quickFacts: [
     { label: "Who it's for", value: "All majors, no CS background needed" },
-    { label: "Vibe", value: "Casual hangouts, friendly trivia, big campus socials" },
+    {
+      label: "Vibe",
+      value: "Casual hangouts, friendly trivia, big campus socials",
+    },
     { label: "Events Coordinator", value: "Preston Probst" },
   ],
   description: [

@@ -19,12 +19,12 @@ for the other implemented behavior.
 
 ## Technology and hosting
 
-| Component | Choice | Responsibility |
-| --- | --- | --- |
-| Frontend | Existing React/Gatsby application on Netlify | Public website, authentication UI, and dashboard |
-| Authentication | Supabase Auth in the CSC Supabase project | CSC accounts, sessions, and identity verification |
-| Application backend | Go service on Google Cloud Run | Authorization, business logic, and integrations |
-| Database | Supabase-hosted Postgres | CSC profiles, roles, events, and other club records |
+| Component           | Choice                                       | Responsibility                                      |
+| ------------------- | -------------------------------------------- | --------------------------------------------------- |
+| Frontend            | Existing React/Gatsby application on Netlify | Public website, authentication UI, and dashboard    |
+| Authentication      | Supabase Auth in the CSC Supabase project    | CSC accounts, sessions, and identity verification   |
+| Application backend | Go service on Google Cloud Run               | Authorization, business logic, and integrations     |
+| Database            | Supabase-hosted Postgres                     | CSC profiles, roles, events, and other club records |
 
 Supabase provides both authentication and the Postgres database. The Go API owns club business logic and authorization; Supabase Auth manages credentials and sessions.
 
@@ -48,22 +48,22 @@ The public website remains accessible to everyone, including signed-in users. Si
 
 Initial route structure:
 
-| Route | Purpose | Access |
-| --- | --- | --- |
-| `/` and existing public routes | Current website | Everyone |
-| `/login` | Sign in or create a CSC account | Everyone |
-| `/dashboard` | Member home with CRM events | Signed-in CSC members and staff |
-| `/dashboard/account` | Own profile editor and files (implemented) | Signed-in account owner |
-| `/dashboard/members` and `/dashboard/members/{id}` | Search and view member profiles (implemented) | Active, completed accounts; staff may inspect active incomplete profiles by ID |
-| `/dashboard/points` | Submit activity links and view all-time and rolling 7-day point leaderboards (implemented) | Signed-in active accounts |
-| `/dashboard/points/submissions` | Own submitted links and claim history (implemented) | Signed-in account owner |
-| `/dashboard/foundry` | Foundry rules and own rolling 30-day Foundry status card (implemented) | Signed-in active, completed accounts |
-| `/dashboard/staff` | Staff tool cards (implemented) | Active staff |
-| `/dashboard/staff/point-claims` | Point claim review, moderation, and awarded-point charts (`?view=visualize`) | Active staff |
-| `/dashboard/staff/user-management` | Member search and role editing (implemented) | Active staff |
-| `/dashboard/events` | Upcoming published events (planned) | Members and staff |
-| `/dashboard/staff/events` | Draft, publish, edit, cancel, and sync events, with audit history | Active staff |
-| `/dashboard/staff/members` | Member details, status management (planned) | Staff |
+| Route                                              | Purpose                                                                                    | Access                                                                         |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------ |
+| `/` and existing public routes                     | Current website                                                                            | Everyone                                                                       |
+| `/login`                                           | Sign in or create a CSC account                                                            | Everyone                                                                       |
+| `/dashboard`                                       | Member home with CRM events                                                                | Signed-in CSC members and staff                                                |
+| `/dashboard/account`                               | Own profile editor and files (implemented)                                                 | Signed-in account owner                                                        |
+| `/dashboard/members` and `/dashboard/members/{id}` | Search and view member profiles (implemented)                                              | Active, completed accounts; staff may inspect active incomplete profiles by ID |
+| `/dashboard/points`                                | Submit activity links and view all-time and rolling 7-day point leaderboards (implemented) | Signed-in active accounts                                                      |
+| `/dashboard/points/submissions`                    | Own submitted links and claim history (implemented)                                        | Signed-in account owner                                                        |
+| `/dashboard/foundry`                               | Foundry rules and own rolling 30-day Foundry status card (implemented)                     | Signed-in active, completed accounts                                           |
+| `/dashboard/staff`                                 | Staff tool cards (implemented)                                                             | Active staff                                                                   |
+| `/dashboard/staff/point-claims`                    | Point claim review, moderation, and awarded-point charts (`?view=visualize`)               | Active staff                                                                   |
+| `/dashboard/staff/user-management`                 | Member search and role editing (implemented)                                               | Active staff                                                                   |
+| `/dashboard/events`                                | Upcoming published events (planned)                                                        | Members and staff                                                              |
+| `/dashboard/staff/events`                          | Draft, publish, edit, cancel, and sync events, with audit history                          | Active staff                                                                   |
+| `/dashboard/staff/members`                         | Member details, status management (planned)                                                | Staff                                                                          |
 
 Use Gatsby client-only routes for the dashboard and load its data at runtime from the Go API. Configure hosting so direct visits and refreshes on nested dashboard routes work. Private data must not be included in generated public pages or Gatsby build-time data.
 
@@ -135,16 +135,16 @@ Serve the Go API from a dedicated endpoint, such as `api.pittcsc.org`, with expl
 
 Manage the Postgres schema with versioned SQL migrations.
 
-| Record | Initial purpose |
-| --- | --- |
-| `csc.profiles` | Implemented: internal ID, unique Auth user ID, profile fields, status, file references, and timestamps |
-| `csc.profile_assets` | Implemented: private file bytes, ownership, type, and update time; unique per user/kind |
-| `csc.roles`, `csc.user_roles` | Implemented: role catalog with display labels; additive assignments, unique per user/role pair |
-| `csc.role_audit` | Implemented: transactional grant/revoke audit with target, role, action, staff actor or operator label, database actor, and time |
-| `csc.events` | Stable ID, title, description, location, start/end times, Foundry event flag, fixed New York timezone, draft/active/cancelled status, version, creator/timestamps, and calendar identity/delivery status |
-| `csc.event_audit` | Implemented: event mutations and sync results with staff actor, snapshot, and time |
-| `csc.point_categories`, `csc.point_claims`, `csc.point_claim_links`, `csc.point_claim_audit` | Implemented: extensible values, historical awards, lifetime link uniqueness, and moderation history; see [POINTS.md](POINTS.md) |
-| `csc.foundry_grants`, `csc.foundry_grant_audit` | Implemented: expiring staff grants and retry-safe audited actions for Foundry check-in; see [STAFF.md](STAFF.md#foundry-grants) |
+| Record                                                                                       | Initial purpose                                                                                                                                                                                          |
+| -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `csc.profiles`                                                                               | Implemented: internal ID, unique Auth user ID, profile fields, status, file references, and timestamps                                                                                                   |
+| `csc.profile_assets`                                                                         | Implemented: private file bytes, ownership, type, and update time; unique per user/kind                                                                                                                  |
+| `csc.roles`, `csc.user_roles`                                                                | Implemented: role catalog with display labels; additive assignments, unique per user/role pair                                                                                                           |
+| `csc.role_audit`                                                                             | Implemented: transactional grant/revoke audit with target, role, action, staff actor or operator label, database actor, and time                                                                         |
+| `csc.events`                                                                                 | Stable ID, title, description, location, start/end times, Foundry event flag, fixed New York timezone, draft/active/cancelled status, version, creator/timestamps, and calendar identity/delivery status |
+| `csc.event_audit`                                                                            | Implemented: event mutations and sync results with staff actor, snapshot, and time                                                                                                                       |
+| `csc.point_categories`, `csc.point_claims`, `csc.point_claim_links`, `csc.point_claim_audit` | Implemented: extensible values, historical awards, lifetime link uniqueness, and moderation history; see [POINTS.md](POINTS.md)                                                                          |
+| `csc.foundry_grants`, `csc.foundry_grant_audit`                                              | Implemented: expiring staff grants and retry-safe audited actions for Foundry check-in; see [STAFF.md](STAFF.md#foundry-grants)                                                                          |
 
 The application-owned `csc.profiles` table references Supabase's managed `auth.users` identities. Credentials remain in Supabase Auth. Private file access goes through Go; bounded files are stored transactionally in Postgres for this initial release. See [PROFILES.md](PROFILES.md) for limits and ownership enforcement.
 

@@ -70,8 +70,13 @@ function Legend({ slices, colors, linked }) {
 const PIE_REVEAL_MS = 1300;
 
 function Pie({ slices, colors, label }) {
-  const total = slices.reduce((sum, slice) => sum + (slice.end - slice.start), 0);
-  const signature = slices.map((slice) => `${slice.start}:${slice.end}`).join("|");
+  const total = slices.reduce(
+    (sum, slice) => sum + (slice.end - slice.start),
+    0,
+  );
+  const signature = slices
+    .map((slice) => `${slice.start}:${slice.end}`)
+    .join("|");
   const [progress, setProgress] = useState(0);
 
   useEffect(() => {
@@ -98,7 +103,12 @@ function Pie({ slices, colors, label }) {
 
   return (
     <div className="csc-staff-points-pie">
-      <svg className="csc-pie-slice" viewBox="0 0 200 200" role="img" aria-label={label}>
+      <svg
+        className="csc-pie-slice"
+        viewBox="0 0 200 200"
+        role="img"
+        aria-label={label}
+      >
         {pieReveal(slices, progress).map((slice) => (
           <path
             key={slice.id || slice.code || slice.name}
@@ -120,9 +130,7 @@ function Pie({ slices, colors, label }) {
 function Bars({ rows, linked, memberBars }) {
   const widths = barWidths(rows.map((row) => row.points));
   return (
-    <ol
-      className={`csc-staff-points-bars${memberBars ? " is-members" : ""}`}
-    >
+    <ol className={`csc-staff-points-bars${memberBars ? " is-members" : ""}`}>
       {rows.map((row, index) => (
         <li key={row.id || row.code} className="csc-staff-points-bar">
           {linked && row.id ? (
@@ -147,7 +155,9 @@ function Bars({ rows, linked, memberBars }) {
 }
 
 function SankeyNode({ node, layout }) {
-  const color = node.code ? activityColor(node.code) : STATUS_COLORS[node.status];
+  const color = node.code
+    ? activityColor(node.code)
+    : STATUS_COLORS[node.status];
   const labelX = node.code ? node.x - 8 : node.x + layout.nodeWidth + 8;
   return (
     <g>
@@ -198,7 +208,9 @@ function Sankey({ activities }) {
         </g>
         <g className="csc-sankey-flow">
           {layout.links.map((link) => {
-            const activity = layout.left.find((node) => node.code === link.code);
+            const activity = layout.left.find(
+              (node) => node.code === link.code,
+            );
             return (
               <path
                 key={`${link.code}-${link.status}`}
@@ -400,7 +412,11 @@ function ActivityChart({ activities, type }) {
   const colors = model.slices.map((slice) => activityColor(slice.code));
   return (
     <>
-      <Pie slices={model.slices} colors={colors} label="Awarded points by activity" />
+      <Pie
+        slices={model.slices}
+        colors={colors}
+        label="Awarded points by activity"
+      />
       <Legend slices={model.slices} colors={colors} />
     </>
   );
@@ -438,7 +454,11 @@ function MemberChart({ members, type }) {
   );
   return (
     <>
-      <Pie slices={model.slices} colors={colors} label="Awarded points by member" />
+      <Pie
+        slices={model.slices}
+        colors={colors}
+        label="Awarded points by member"
+      />
       <Legend slices={model.slices} colors={colors} linked />
     </>
   );
@@ -454,7 +474,10 @@ export default function PointClaimCharts({ summary }) {
 
   return (
     <div className="csc-staff-points-charts">
-      <article className="csc-staff-points-chart" aria-labelledby="points-by-activity">
+      <article
+        className="csc-staff-points-chart"
+        aria-labelledby="points-by-activity"
+      >
         <div className="csc-staff-points-chart-head">
           <div>
             <h2 id="points-by-activity">By activity</h2>
@@ -475,7 +498,10 @@ export default function PointClaimCharts({ summary }) {
           <ActivityChart activities={activities} type={activity} />
         </div>
       </article>
-      <article className="csc-staff-points-chart" aria-labelledby="points-by-member">
+      <article
+        className="csc-staff-points-chart"
+        aria-labelledby="points-by-member"
+      >
         <div className="csc-staff-points-chart-head">
           <div>
             <h2 id="points-by-member">By member</h2>

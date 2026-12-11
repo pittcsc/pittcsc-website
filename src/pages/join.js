@@ -31,7 +31,7 @@ const JoinPage = ({ data }) => {
       (event) =>
         new Date(event.date.start).getTime() >= new Date().getTime() &&
         new Date(event.date.start).getTime() <=
-          new Date(new Date().getTime() + 14 * 24 * 60 * 60 * 1000)
+          new Date(new Date().getTime() + 14 * 24 * 60 * 60 * 1000),
     );
   const windowGlobal = typeof window !== `undefined` && window;
   useEffect(() => {

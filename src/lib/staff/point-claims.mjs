@@ -210,7 +210,11 @@ export function sankeyLayout(activities) {
 
   const left = labelNodes(placeNodes(rows, SANKEY_LABEL, total));
   const right = labelNodes(
-    placeNodes(statuses, SANKEY_WIDTH - SANKEY_LABEL - SANKEY_NODE_WIDTH, total),
+    placeNodes(
+      statuses,
+      SANKEY_WIDTH - SANKEY_LABEL - SANKEY_NODE_WIDTH,
+      total,
+    ),
   );
   const links = [];
   const sourceCursor = new Map(left.map((node) => [node.code, node.y]));

@@ -117,12 +117,12 @@ const InitiativeTemplate = ({ data }) => {
   const resolvedCategory = category || catalogEntry?.category || null;
   const heroSubtitle = tagline || subtitle || "";
   const pageDescription = summarizeDescription(
-    heroSubtitle || description[0] || ""
+    heroSubtitle || description[0] || "",
   );
 
   const resolvedMainImage = useMemo(
     () => images.resolve(mainImage),
-    [images, mainImage]
+    [images, mainImage],
   );
 
   const mainImageNaturalWidth = resolvedMainImage?.featureImage?.width || 0;
@@ -135,7 +135,8 @@ const InitiativeTemplate = ({ data }) => {
   const isCscHacksMascot =
     typeof mainImage === "string" && mainImage.includes("csc-hacks");
   const isSocialScreenshot =
-    typeof mainImage === "string" && mainImage.includes("socialmedia-main-image");
+    typeof mainImage === "string" &&
+    mainImage.includes("socialmedia-main-image");
 
   const resolvedMainAlt =
     mainImageAlt ||
@@ -146,7 +147,7 @@ const InitiativeTemplate = ({ data }) => {
 
   const showMainCaption = Boolean(
     mainImageTitle &&
-      mainImageTitle.trim().toLowerCase() !== (title || "").trim().toLowerCase()
+    mainImageTitle.trim().toLowerCase() !== (title || "").trim().toLowerCase(),
   );
 
   const normalizedGallery = useMemo(() => {
@@ -193,7 +194,7 @@ const InitiativeTemplate = ({ data }) => {
         category: resolvedCategory,
         count: 3,
       }),
-    [slug, title, resolvedCategory]
+    [slug, title, resolvedCategory],
   );
 
   const openSingleLightbox = () => {
@@ -218,8 +219,7 @@ const InitiativeTemplate = ({ data }) => {
     });
   };
 
-  const showGallerySubtitle =
-    galleryTitle && galleryTitle.trim().length > 36;
+  const showGallerySubtitle = galleryTitle && galleryTitle.trim().length > 36;
   const galleryHeading = showGallerySubtitle
     ? "Photos"
     : galleryTitle || "Photos";
@@ -300,7 +300,8 @@ const InitiativeTemplate = ({ data }) => {
                     key={`${item.label}-${index}`}
                     item={item}
                     variant={
-                      item.primary || (index === 0 && !links.some((l) => l.primary))
+                      item.primary ||
+                      (index === 0 && !links.some((l) => l.primary))
                         ? "primary"
                         : "secondary"
                     }
@@ -325,10 +326,10 @@ const InitiativeTemplate = ({ data }) => {
                       isSocialScreenshot
                         ? "bg-[#0d1115] p-3 sm:p-5"
                         : isCscHacksMascot
-                        ? "bg-[#d1e2f3] p-6 sm:p-8 flex justify-center"
-                        : isCompactMainImage || isSquareOrTallMainImage
-                        ? "bg-slate-50 p-4 sm:p-6 flex justify-center"
-                        : "bg-slate-100"
+                          ? "bg-[#d1e2f3] p-6 sm:p-8 flex justify-center"
+                          : isCompactMainImage || isSquareOrTallMainImage
+                            ? "bg-slate-50 p-4 sm:p-6 flex justify-center"
+                            : "bg-slate-100"
                     }`}
                   >
                     {resolvedMainImage?.featureImage ? (
@@ -346,12 +347,12 @@ const InitiativeTemplate = ({ data }) => {
                             ? {
                                 maxWidth: `${Math.min(
                                   mainImageNaturalWidth,
-                                  420
+                                  420,
                                 )}px`,
                               }
                             : isSquareOrTallMainImage
-                            ? { maxWidth: "460px", width: "100%" }
-                            : undefined
+                              ? { maxWidth: "460px", width: "100%" }
+                              : undefined
                         }
                       />
                     ) : (
@@ -728,7 +729,7 @@ const InitiativeTemplate = ({ data }) => {
         onClose={() => setLightboxState(null)}
         onSelectIndex={(nextIndex) =>
           setLightboxState((prev) =>
-            prev ? { ...prev, index: nextIndex } : null
+            prev ? { ...prev, index: nextIndex } : null,
           )
         }
         title={title}

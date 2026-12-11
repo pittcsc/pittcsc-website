@@ -48,9 +48,26 @@ run = "./node_modules/.bin/supabase stop"
 description = "Run ESLint on Gatsby, JavaScript tooling, and tests; no Docker required"
 run = "npm run lint"
 
+[tasks.fmt]
+description = "Format source files with Prettier and gofmt"
+run = ["npm run format -- --write", "gofmt -w backend"]
+
+[tasks."fmt:check"]
+description = "Check Prettier and gofmt formatting without writing files"
+run = [
+  "npm run format -- --check",
+  '''
+  unformatted=$(gofmt -l backend) || exit 1
+  if [ -n "$unformatted" ]; then
+    printf 'Run mise run fmt to format these Go files:\n%s\n' "$unformatted" >&2
+    exit 1
+  fi
+  ''',
+]
+
 [tasks.check]
-description = "Run ESLint, JavaScript tests, and Go tests, vet, and build; no Docker required"
-depends = ["lint"]
+description = "Check formatting, run ESLint and JavaScript tests, and run Go tests, vet, and build"
+depends = ["fmt:check", "lint"]
 run = ["npm test", "npm run test:api", "cd backend && go vet ./... && go build ./..."]
 
 [tasks.build]

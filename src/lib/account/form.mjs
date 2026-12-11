@@ -75,7 +75,9 @@ export function formFromProfile(profile) {
     preferredName: profile.preferredName || "",
     graduationYear: profile.graduationYear?.toString() || "",
     majors,
-    majorOther: majors.map((major) => !!major && !MAJOR_OPTIONS.includes(major)),
+    majorOther: majors.map(
+      (major) => !!major && !MAJOR_OPTIONS.includes(major),
+    ),
     githubUsername: profile.githubUsername || "",
     leetcodeUsername: profile.leetcodeUsername || "",
     linkedinUsername: profile.linkedinUsername || "",
@@ -134,7 +136,11 @@ export function profileInput(form, signInEmail) {
 
   const optionalText = (value, limit, label, multiline = false) => {
     const trimmed = value.trim();
-    if ([...trimmed].length > limit || /[\0-\x08\x0b-\x1f]/.test(trimmed) || (!multiline && /[\r\n\t]/.test(trimmed))) {
+    if (
+      [...trimmed].length > limit ||
+      /[\0-\x08\x0b-\x1f]/.test(trimmed) ||
+      (!multiline && /[\r\n\t]/.test(trimmed))
+    ) {
       throw new Error(`${label} must be at most ${limit} characters.`);
     }
     return trimmed || null;
@@ -143,7 +149,14 @@ export function profileInput(form, signInEmail) {
   if (website) {
     try {
       const parsed = new URL(website);
-      if (parsed.protocol !== "https:" || !parsed.hostname || parsed.username || parsed.password || parsed.hash) throw new Error();
+      if (
+        parsed.protocol !== "https:" ||
+        !parsed.hostname ||
+        parsed.username ||
+        parsed.password ||
+        parsed.hash
+      )
+        throw new Error();
     } catch {
       throw new Error("Use a full HTTPS URL for your personal website.");
     }
@@ -155,7 +168,9 @@ export function profileInput(form, signInEmail) {
     (!/^[^@\s<>"(),;:]+@[^@\s<>]+\.[^@\s<>]+$/.test(contactEmail) ||
       (signInEmail && contactEmail.toLowerCase() === signInEmail.toLowerCase()))
   ) {
-    throw new Error("Use a valid contact email different from your Pitt sign-in address.");
+    throw new Error(
+      "Use a valid contact email different from your Pitt sign-in address.",
+    );
   }
 
   return {

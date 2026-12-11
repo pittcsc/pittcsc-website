@@ -17,4 +17,3 @@ const SafeLottie = ({ options, className, eventListeners = [] }) => {
 };
 
 export default SafeLottie;
-

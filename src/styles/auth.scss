@@ -107,11 +107,17 @@
     white-space: nowrap;
     text-align: center;
     text-decoration: none;
-    box-shadow: 0 4px 6px -1px #0000001a, 0 2px 4px -1px #0000000f;
-    transition: box-shadow 150ms, transform 150ms;
+    box-shadow:
+      0 4px 6px -1px #0000001a,
+      0 2px 4px -1px #0000000f;
+    transition:
+      box-shadow 150ms,
+      transform 150ms;
 
     &:hover {
-      box-shadow: 0 10px 15px -3px #0000001a, 0 4px 6px -2px #0000000d;
+      box-shadow:
+        0 10px 15px -3px #0000001a,
+        0 4px 6px -2px #0000000d;
       transform: scale(1.1);
     }
     &:active {

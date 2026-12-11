@@ -244,7 +244,9 @@
   .csc-staff-points-bars.is-members .csc-staff-points-bar-fill {
     background: $acc-navy;
   }
-  .csc-staff-points-bars.is-members .csc-staff-points-bar:hover .csc-staff-points-bar-fill,
+  .csc-staff-points-bars.is-members
+    .csc-staff-points-bar:hover
+    .csc-staff-points-bar-fill,
   .csc-staff-points-bars.is-members
     .csc-staff-points-bar:focus-within
     .csc-staff-points-bar-fill {

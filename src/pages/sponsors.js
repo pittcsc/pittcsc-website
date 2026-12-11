@@ -15,7 +15,11 @@ import { motion } from "framer-motion";
 import { hotjar } from "react-hotjar";
 import ReactGA from "react-ga";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faCheck, faArrowRight, faFilePdf } from "@fortawesome/free-solid-svg-icons";
+import {
+  faCheck,
+  faArrowRight,
+  faFilePdf,
+} from "@fortawesome/free-solid-svg-icons";
 
 import Layout from "../layouts/layout";
 import {
@@ -62,11 +66,32 @@ const sponsors = SPONSORSHIP_DATA.sponsors.map((sponsor) => ({
 // accent alternates blue / yellow to echo the printed one-pager.
 const stats = [
   { value: CLUB_STATS.members.value, label: "active members", accent: "blue" },
-  { value: "Largest", label: "student org at Pitt & partner of the School of Computing and Information", accent: "yellow" },
-  { value: CLUB_STATS.social.totalReelViews, label: "total views on reels", accent: "yellow" },
-  { value: CLUB_STATS.eventsPerYear.sponsors, label: "events / year, including workshops, site visits & socials", accent: "blue" },
-  { value: CLUB_STATS.social.followers, label: "followers across social platforms", accent: "blue" },
-  { value: CLUB_STATS.social.averageVideoViews, label: "average views per video", accent: "yellow" },
+  {
+    value: "Largest",
+    label:
+      "student org at Pitt & partner of the School of Computing and Information",
+    accent: "yellow",
+  },
+  {
+    value: CLUB_STATS.social.totalReelViews,
+    label: "total views on reels",
+    accent: "yellow",
+  },
+  {
+    value: CLUB_STATS.eventsPerYear.sponsors,
+    label: "events / year, including workshops, site visits & socials",
+    accent: "blue",
+  },
+  {
+    value: CLUB_STATS.social.followers,
+    label: "followers across social platforms",
+    accent: "blue",
+  },
+  {
+    value: CLUB_STATS.social.averageVideoViews,
+    label: "average views per video",
+    accent: "yellow",
+  },
 ];
 
 const tiers = SPONSORSHIP_DATA.tiers;
@@ -174,32 +199,34 @@ const SponsorPage = ({ data }) => {
             </div>
 
             <div className="flex flex-col items-center gap-16 w-full px-4 mt-8">
-              {[sponsors.slice(0, 4), sponsors.slice(4)].map((row, rowIndex) => (
-                <motion.div
-                  key={rowIndex}
-                  variants={imageContainer}
-                  initial="hidden"
-                  animate="show"
-                  className="flex items-center justify-center flex-wrap gap-12 md:gap-16 xl:gap-24"
-                >
-                  {row.map((sponsor) => (
-                    <motion.a
-                      key={sponsor.alt}
-                      variants={item}
-                      href={sponsor.href}
-                      target="_blank"
-                      aria-label={sponsor.alt}
-                      className="flex items-center justify-center"
-                    >
-                      <img
-                        className={`w-auto object-contain ${sponsor.imgClass}`}
-                        src={sponsor.src}
-                        alt={sponsor.alt}
-                      />
-                    </motion.a>
-                  ))}
-                </motion.div>
-              ))}
+              {[sponsors.slice(0, 4), sponsors.slice(4)].map(
+                (row, rowIndex) => (
+                  <motion.div
+                    key={rowIndex}
+                    variants={imageContainer}
+                    initial="hidden"
+                    animate="show"
+                    className="flex items-center justify-center flex-wrap gap-12 md:gap-16 xl:gap-24"
+                  >
+                    {row.map((sponsor) => (
+                      <motion.a
+                        key={sponsor.alt}
+                        variants={item}
+                        href={sponsor.href}
+                        target="_blank"
+                        aria-label={sponsor.alt}
+                        className="flex items-center justify-center"
+                      >
+                        <img
+                          className={`w-auto object-contain ${sponsor.imgClass}`}
+                          src={sponsor.src}
+                          alt={sponsor.alt}
+                        />
+                      </motion.a>
+                    ))}
+                  </motion.div>
+                ),
+              )}
             </div>
           </section>
 
@@ -320,7 +347,9 @@ const SponsorPage = ({ data }) => {
                       ? "border-secondary-100 bg-primary text-white hover:shadow-2xl hover:ring-4 hover:ring-secondary-100/60"
                       : "border-slate-200 bg-white text-slate-900 hover:border-yellow-400 hover:shadow-xl"
                   }`}
-                  style={t.featured ? { backgroundColor: "#243E8B" } : undefined}
+                  style={
+                    t.featured ? { backgroundColor: "#243E8B" } : undefined
+                  }
                 >
                   {t.featured && (
                     <span className="absolute -top-3 right-6 rounded-full bg-secondary-100 px-3 py-1 text-xs font-bold uppercase tracking-wide text-primary">

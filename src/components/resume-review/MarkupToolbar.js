@@ -15,7 +15,12 @@ import { faCircle, faSquare } from "@fortawesome/free-regular-svg-icons";
 export const MARKUP_TOOLS = [
   { id: "select", label: "Select text", shortcut: "V", icon: faArrowPointer },
   { id: "pen", label: "Pen", shortcut: "P", icon: faPen },
-  { id: "highlighter", label: "Highlighter", shortcut: "H", icon: faHighlighter },
+  {
+    id: "highlighter",
+    label: "Highlighter",
+    shortcut: "H",
+    icon: faHighlighter,
+  },
   { id: "arrow", label: "Arrow", shortcut: "A", icon: faArrowRight },
   { id: "rect", label: "Rectangle", shortcut: "R", icon: faSquare },
   { id: "ellipse", label: "Ellipse", shortcut: "O", icon: faCircle },
@@ -51,7 +56,11 @@ export default function MarkupToolbar({
       <div className="csc-rr-toolgroup">
         {canEdit ? (
           <>
-            <div className="csc-rr-segmented" role="group" aria-label="Annotation tools">
+            <div
+              className="csc-rr-segmented"
+              role="group"
+              aria-label="Annotation tools"
+            >
               {MARKUP_TOOLS.map((item) => (
                 <button
                   key={item.id}
@@ -135,7 +144,6 @@ export default function MarkupToolbar({
           </>
         ) : null}
       </div>
-
     </div>
   );
 }

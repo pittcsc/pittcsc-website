@@ -6,10 +6,7 @@ import logo from "../images/hero_image.png";
 
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 
-import {
-  faBars,
-  faTimes,
-} from "@fortawesome/free-solid-svg-icons";
+import { faBars, faTimes } from "@fortawesome/free-solid-svg-icons";
 
 import { motion } from "framer-motion";
 
@@ -189,7 +186,9 @@ function Header({ title }) {
                 to={auth.status === "authenticated" ? "/dashboard" : "/login"}
                 className="block px-4 py-2 w-44 md:w-36 lg:w-auto text-center text-white text-lg font-bold bg-primary rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 hover:shadow-lg shadow-md transition md:text-base"
               >
-                {auth.status === "authenticated" ? "Upcoming Events" : "Sign in"}
+                {auth.status === "authenticated"
+                  ? "Upcoming Events"
+                  : "Sign in"}
               </Link>
             </motion.div>
           </li>

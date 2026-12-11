@@ -207,7 +207,10 @@ const PdfPage = React.memo(function PdfPage({
       textLayerEl.style.width = `${viewport.width}px`;
       textLayerEl.style.height = `${viewport.height}px`;
       textLayerEl.style.setProperty("--scale-factor", String(viewport.scale));
-      textLayerEl.style.setProperty("--total-scale-factor", String(viewport.scale));
+      textLayerEl.style.setProperty(
+        "--total-scale-factor",
+        String(viewport.scale),
+      );
 
       const textContent = await page.getTextContent();
       if (cancelled) return;
@@ -343,8 +346,10 @@ const PdfPage = React.memo(function PdfPage({
     if (
       current.start &&
       current.end &&
-      Math.hypot(current.end.x - current.start.x, current.end.y - current.start.y) <
-        0.005
+      Math.hypot(
+        current.end.x - current.start.x,
+        current.end.y - current.start.y,
+      ) < 0.005
     ) {
       return;
     }
@@ -424,7 +429,8 @@ const PdfPage = React.memo(function PdfPage({
 
       <div className="csc-rr-pins-layer">
         {pageComments.map((c, idx) => {
-          const pt = c.point ||
+          const pt =
+            c.point ||
             (c.anchor?.boundingRect
               ? {
                   x: c.anchor.boundingRect.x,
@@ -474,9 +480,7 @@ const PdfPage = React.memo(function PdfPage({
                 height: `${(line.rect?.h ?? 0) * 100}%`,
               }}
             >
-              {xrayMode && (
-                <span className="csc-rr-xray-order">{idx + 1}</span>
-              )}
+              {xrayMode && <span className="csc-rr-xray-order">{idx + 1}</span>}
             </div>
           );
         })}
@@ -490,7 +494,9 @@ const PdfPage = React.memo(function PdfPage({
               // overflow, so its left edge must stay in the first 18%.
               left: `${Math.min(hoveredXrayLine.rect.x, 0.18) * 100}%`,
               ...(hoveredXrayLine.rect.y > 0.7
-                ? { bottom: `calc(${(1 - hoveredXrayLine.rect.y) * 100}% + 6px)` }
+                ? {
+                    bottom: `calc(${(1 - hoveredXrayLine.rect.y) * 100}% + 6px)`,
+                  }
                 : {
                     top: `calc(${(hoveredXrayLine.rect.y + hoveredXrayLine.rect.h) * 100}% + 6px)`,
                   }),
@@ -513,8 +519,7 @@ const PdfPage = React.memo(function PdfPage({
               </ul>
             ) : (
               <p className="csc-rr-xray-tip-note">
-                {hoveredXrayLine.note ||
-                  "No suggestions for this line."}
+                {hoveredXrayLine.note || "No suggestions for this line."}
               </p>
             )}
           </div>
@@ -649,7 +654,10 @@ export default function PdfCanvasViewer({
       if (!event.ctrlKey && !event.metaKey) return;
       event.preventDefault();
       const delta = -event.deltaY * 0.005;
-      const next = Math.max(0.5, Math.min(2, effectiveScaleRef.current + delta));
+      const next = Math.max(
+        0.5,
+        Math.min(2, effectiveScaleRef.current + delta),
+      );
       onZoomModeChange(String(Number(next.toFixed(2))));
     }
     el.addEventListener("wheel", handleWheel, { passive: false });
@@ -659,7 +667,10 @@ export default function PdfCanvasViewer({
   const stepZoom = React.useCallback(
     (delta) => {
       if (!onZoomModeChange) return;
-      const next = Math.max(0.5, Math.min(2, effectiveScaleRef.current + delta));
+      const next = Math.max(
+        0.5,
+        Math.min(2, effectiveScaleRef.current + delta),
+      );
       onZoomModeChange(String(Number(next.toFixed(2))));
     },
     [onZoomModeChange],
@@ -734,7 +745,11 @@ export default function PdfCanvasViewer({
       )}
       {children}
       {pdfDoc && onZoomModeChange && (
-        <div className="csc-rr-zoom-bar" role="group" aria-label="PDF zoom controls">
+        <div
+          className="csc-rr-zoom-bar"
+          role="group"
+          aria-label="PDF zoom controls"
+        >
           <button
             type="button"
             className="csc-rr-zoom-btn"

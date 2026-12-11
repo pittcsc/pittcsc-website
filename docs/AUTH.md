@@ -176,8 +176,7 @@ test project's database for production.
   six-digit template wording; changing **Email OTP length** to six resolved the
   mismatch. A user confirmed a fresh code worked in the hosted sign-in flow.
 - Netlify branch deploy: `feat/user-auth` at
-  `https://feat-user-auth--pittcsc-stinky-boy.netlify.app`. The URL returned HTTP
-  200. Its branch-specific `GATSBY_SUPABASE_URL`,
+  `https://feat-user-auth--pittcsc-stinky-boy.netlify.app`. The URL returned HTTP 200. Its branch-specific `GATSBY_SUPABASE_URL`,
   `GATSBY_SUPABASE_PUBLISHABLE_KEY`, and `GATSBY_API_URL` were included in a
   rebuilt Gatsby bundle. An accidental pair of literal backticks around the
   Supabase URL caused the initial connection error; removing them fixed it.

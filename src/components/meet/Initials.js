@@ -17,7 +17,8 @@ const HUES = [212, 262, 340, 22, 158, 194, 288, 44];
 export function colorOf(name) {
   let hash = 0;
   const key = String(name || "");
-  for (let i = 0; i < key.length; i += 1) hash = (hash * 31 + key.charCodeAt(i)) | 0;
+  for (let i = 0; i < key.length; i += 1)
+    hash = (hash * 31 + key.charCodeAt(i)) | 0;
   return `hsl(${HUES[Math.abs(hash) % HUES.length]} 46% 38%)`;
 }
 

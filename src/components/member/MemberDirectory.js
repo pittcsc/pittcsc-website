@@ -2,7 +2,10 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "gatsby";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faComment, faFilePdf } from "@fortawesome/free-regular-svg-icons";
-import { faArrowUpFromBracket, faShareNodes } from "@fortawesome/free-solid-svg-icons";
+import {
+  faArrowUpFromBracket,
+  faShareNodes,
+} from "@fortawesome/free-solid-svg-icons";
 import { getAuthClient } from "../../lib/auth/client";
 import { createAccountClient } from "../../lib/account/client.mjs";
 import MemberLink from "./MemberLink";
@@ -55,7 +58,9 @@ export default function MemberDirectory({ identity, resumeMode = false }) {
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
   const activeFilterCount =
-    Number(Boolean(company)) + Number(alumni) + Number(!resumeMode && hasResume);
+    Number(Boolean(company)) +
+    Number(alumni) +
+    Number(!resumeMode && hasResume);
 
   useEffect(() => {
     if (reviewTarget) return undefined;
@@ -148,7 +153,8 @@ export default function MemberDirectory({ identity, resumeMode = false }) {
           <p>
             {resumeMode ? (
               <>
-                Browse members who shared a resume and leave highlights, comments, or rewrite suggestions. Please review the{" "}
+                Browse members who shared a resume and leave highlights,
+                comments, or rewrite suggestions. Please review the{" "}
                 <a
                   href="https://pittcs.wiki/guides/zero-to-offer/resume"
                   target="_blank"
@@ -203,7 +209,13 @@ export default function MemberDirectory({ identity, resumeMode = false }) {
         <div className="csc-directory-search-row">
           <div className="csc-directory-name-field">
             <label htmlFor="member-search">Name</label>
-            <input id="member-search" type="search" value={input} maxLength={100} onChange={(event) => setInput(event.target.value)} />
+            <input
+              id="member-search"
+              type="search"
+              value={input}
+              maxLength={100}
+              onChange={(event) => setInput(event.target.value)}
+            />
           </div>
           <div className="csc-directory-filter-menu" ref={filtersRef}>
             <button
@@ -211,14 +223,21 @@ export default function MemberDirectory({ identity, resumeMode = false }) {
               type="button"
               className="csc-directory-filter-toggle"
               aria-expanded={filtersOpen}
-              aria-controls={filtersOpen ? "csc-directory-filter-panel" : undefined}
+              aria-controls={
+                filtersOpen ? "csc-directory-filter-panel" : undefined
+              }
               onClick={() => setFiltersOpen((open) => !open)}
             >
               Filters
               {activeFilterCount > 0 && (
-                <span className="csc-directory-filter-count">{activeFilterCount}</span>
+                <span className="csc-directory-filter-count">
+                  {activeFilterCount}
+                </span>
               )}
-              <span className="csc-directory-filter-chevron" aria-hidden="true" />
+              <span
+                className="csc-directory-filter-chevron"
+                aria-hidden="true"
+              />
             </button>
             {filtersOpen && (
               <div
@@ -241,9 +260,14 @@ export default function MemberDirectory({ identity, resumeMode = false }) {
                     <input
                       type="checkbox"
                       checked={hasResumeInput}
-                      onChange={(event) => setHasResumeInput(event.target.checked)}
+                      onChange={(event) =>
+                        setHasResumeInput(event.target.checked)
+                      }
                     />
-                    <span className="csc-directory-checkbox" aria-hidden="true" />
+                    <span
+                      className="csc-directory-checkbox"
+                      aria-hidden="true"
+                    />
                     Has resume
                   </label>
                 )}
@@ -257,7 +281,11 @@ export default function MemberDirectory({ identity, resumeMode = false }) {
                   onChange={(event) => setCompanyInput(event.target.value)}
                 />
                 <div className="csc-directory-filter-actions">
-                  <button type="button" className="csc-directory-filter-clear" onClick={clearFilters}>
+                  <button
+                    type="button"
+                    className="csc-directory-filter-clear"
+                    onClick={clearFilters}
+                  >
                     Clear filters
                   </button>
                   <button type="submit" className="csc-directory-filter-apply">
@@ -267,7 +295,9 @@ export default function MemberDirectory({ identity, resumeMode = false }) {
               </div>
             )}
           </div>
-          <button type="submit" className="csc-directory-search-submit">Search</button>
+          <button type="submit" className="csc-directory-search-submit">
+            Search
+          </button>
         </div>
       </form>
       {error && (
@@ -415,7 +445,10 @@ export default function MemberDirectory({ identity, resumeMode = false }) {
                   }
                   return (
                     <li key={member.id}>
-                      <MemberLink id={member.id} className="csc-directory-member">
+                      <MemberLink
+                        id={member.id}
+                        className="csc-directory-member"
+                      >
                         <MemberAvatar
                           member={member}
                           request={request}

@@ -26,8 +26,13 @@ export function googleConfigured() {
 let scriptPromise = null;
 
 function loadGis() {
-  if (typeof window === "undefined") return Promise.reject(new Error("No browser."));
-  if (window.google && window.google.accounts && window.google.accounts.oauth2) {
+  if (typeof window === "undefined")
+    return Promise.reject(new Error("No browser."));
+  if (
+    window.google &&
+    window.google.accounts &&
+    window.google.accounts.oauth2
+  ) {
     return Promise.resolve(window.google);
   }
   if (scriptPromise) return scriptPromise;
@@ -36,7 +41,11 @@ function loadGis() {
     const existing = document.querySelector(`script[src="${GIS_SRC}"]`);
     const el = existing || document.createElement("script");
     const done = () => {
-      if (window.google && window.google.accounts && window.google.accounts.oauth2) {
+      if (
+        window.google &&
+        window.google.accounts &&
+        window.google.accounts.oauth2
+      ) {
         resolve(window.google);
       } else {
         reject(new Error("Google sign-in didn't load."));
@@ -45,7 +54,11 @@ function loadGis() {
     el.addEventListener("load", done);
     el.addEventListener("error", () => {
       scriptPromise = null;
-      reject(new Error("Couldn't reach Google. Check your connection or an ad blocker."));
+      reject(
+        new Error(
+          "Couldn't reach Google. Check your connection or an ad blocker.",
+        ),
+      );
     });
     if (!existing) {
       el.src = GIS_SRC;
@@ -135,7 +148,7 @@ export async function fetchGoogleBusy({ timeMinMs, timeMaxMs }) {
       throw new Error(
         res.status === 403
           ? "Google denied the request. The Calendar API may not be enabled for this site."
-          : "Google couldn't return your busy times."
+          : "Google couldn't return your busy times.",
       );
     }
 
