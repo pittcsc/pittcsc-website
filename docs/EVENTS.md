@@ -232,6 +232,9 @@ the top of the page while delivery is unconfirmed, and in the **Manage event** c
 otherwise. If the Google entry was manually
 deleted, this action recreates it. A failed cancellation prominently reports that
 the Google entry may remain public and offers **Retry calendar removal**.
+If calendar delivery is disabled when staff cancel an event, the semester planner
+shows **Calendar removal not confirmed** alongside **Cancelled**. Staff can use
+**Retry calendar removal** in the event editor after reconnecting Google Calendar.
 
 A timed-out browser or process can leave delivery pending. Staff reload the event
 and sync again to confirm Google state. If Google is updated but saving the result

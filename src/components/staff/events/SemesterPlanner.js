@@ -47,6 +47,11 @@ function timeRange(event, date) {
 function EventRow({ row: { event, date }, onOpen }) {
   const day = date && semesterDay(date);
   const week = event.placement?.week;
+  const calendarRemovalUnconfirmed =
+    event.status === "cancelled" && event.syncStatus === "disabled";
+  const showSyncBadge =
+    calendarRemovalUnconfirmed ||
+    ["pending", "failed"].includes(event.syncStatus);
   return (
     <tr>
       <td>
@@ -80,11 +85,13 @@ function EventRow({ row: { event, date }, onOpen }) {
           {event.foundryEvent && (
             <span className="csc-events-badge">Foundry</span>
           )}
-          {["pending", "failed"].includes(event.syncStatus) && (
+          {showSyncBadge && (
             <span
               className={`csc-events-sync csc-events-sync-${event.syncStatus}`}
             >
-              {syncLabel(event)}
+              {calendarRemovalUnconfirmed
+                ? "Calendar removal not confirmed"
+                : syncLabel(event)}
             </span>
           )}
         </div>

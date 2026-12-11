@@ -100,6 +100,72 @@ test("the semester table has one continuous list without week separator rows", a
   assert.equal(rows[2].findAllByType("td")[0].children[0], "Unscheduled");
 });
 
+test("the semester planner shows when a cancelled event's calendar removal is unconfirmed", async (t) => {
+  const events = [
+    {
+      id: "cancelled-disabled",
+      title: "Cancelled workshop",
+      status: "cancelled",
+      syncStatus: "disabled",
+    },
+    {
+      id: "active-disabled",
+      title: "Published workshop",
+      status: "active",
+      syncStatus: "disabled",
+    },
+    {
+      id: "cancelled-pending",
+      title: "Cancelled talk",
+      status: "cancelled",
+      syncStatus: "pending",
+    },
+    {
+      id: "cancelled-failed",
+      title: "Cancelled meetup",
+      status: "cancelled",
+      syncStatus: "failed",
+    },
+  ].map((event) => ({ ...event, startsAt: "2027-08-10T22:00:00Z" }));
+  let view;
+  await act(async () => {
+    view = create(
+      React.createElement(SemesterPlanner, {
+        semester: "2027-07-01",
+        filter: "all",
+        events,
+      }),
+    );
+  });
+  t.after(() => act(() => view.unmount()));
+
+  const badges = (title) =>
+    view.root
+      .findAllByType("tr")
+      .find((row) =>
+        row.findAllByType("button").some((node) => node.children[0] === title),
+      )
+      .findAllByType("span");
+  const labels = (title) => badges(title).map((badge) => badge.children[0]);
+  assert.deepEqual(labels("Cancelled workshop"), [
+    "Cancelled",
+    "Calendar removal not confirmed",
+  ]);
+  assert.match(
+    badges("Cancelled workshop")[1].props.className,
+    /\bcsc-events-sync-disabled\b/,
+  );
+  assert.deepEqual(labels("Published workshop"), []);
+  assert.deepEqual(labels("Cancelled talk"), [
+    "Cancelled",
+    "Calendar removal pending",
+  ]);
+  assert.deepEqual(labels("Cancelled meetup"), [
+    "Cancelled",
+    "Calendar removal failed",
+  ]);
+});
+
 test("staff can use a newly published template, save a draft, reopen it, and publish it", async (t) => {
   const source = {
     id: "upcoming-event",
