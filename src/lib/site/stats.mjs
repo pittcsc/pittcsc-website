@@ -4,11 +4,7 @@ export const DEFAULT_SOCIAL_IMAGE = "/Pitt_CSC_Social_Card.png";
 export const CLUB_POSITIONING = {
   name: "Computer Science Club at Pitt",
   shortName: "CSC at Pitt",
-  alternateNames: [
-    "CSC at Pitt",
-    "Pitt CSC",
-    "Pitt Computer Science Club",
-  ],
+  alternateNames: ["CSC at Pitt", "Pitt CSC", "Pitt Computer Science Club"],
   homeTagline: "Pitt's Largest Student Organization.",
   largestOrgClaim:
     "the largest student organization at the University of Pittsburgh",

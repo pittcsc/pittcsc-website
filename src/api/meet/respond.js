@@ -6,7 +6,12 @@ import {
   readBody,
   readCode,
 } from "../../lib/meet/http.js";
-import { LIMITS, makeId, nameKey, normalizeRespond } from "../../lib/meet/model.js";
+import {
+  LIMITS,
+  makeId,
+  nameKey,
+  normalizeRespond,
+} from "../../lib/meet/model.js";
 import { mutateMeeting } from "../../lib/meet/store.js";
 
 /**
@@ -46,11 +51,16 @@ export default withHandler("POST", async (req, res) => {
       byId.source = source;
       byId.updatedAt = now;
       if (!body.pending) byId.submittedAt = byId.submittedAt || now;
-      outcome = { participantId: byId.id, submitted: Boolean(byId.submittedAt) };
+      outcome = {
+        participantId: byId.id,
+        submitted: Boolean(byId.submittedAt),
+      };
       return current;
     }
 
-    const sameName = participants.find((p) => nameKey(p.name) === nameKey(name));
+    const sameName = participants.find(
+      (p) => nameKey(p.name) === nameKey(name),
+    );
     if (sameName && !body.forceNew) {
       throw conflict("Someone already answered under that name.", {
         existing: {
@@ -69,7 +79,11 @@ export default withHandler("POST", async (req, res) => {
     let displayName = name;
     if (sameName) {
       let suffix = 2;
-      while (participants.some((p) => nameKey(p.name) === nameKey(`${name} (${suffix})`))) {
+      while (
+        participants.some(
+          (p) => nameKey(p.name) === nameKey(`${name} (${suffix})`),
+        )
+      ) {
         suffix += 1;
       }
       displayName = `${name} (${suffix})`;
@@ -85,7 +99,10 @@ export default withHandler("POST", async (req, res) => {
     };
     participants.push(created);
     current.participants = participants;
-    outcome = { participantId: created.id, submitted: Boolean(created.submittedAt) };
+    outcome = {
+      participantId: created.id,
+      submitted: Boolean(created.submittedAt),
+    };
     return current;
   });
 

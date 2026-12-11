@@ -29,16 +29,14 @@ export function buildGroup(meeting, muted) {
   const n = slotCount(meeting);
   const participants = (meeting && meeting.participants) || [];
   const mutedSet = muted instanceof Set ? muted : new Set(muted || []);
-  const answered = participants
-    .filter(hasAnswered)
-    .map((p) => ({
-      id: p.id,
-      name: p.name,
-      source: p.source || "manual",
-      updatedAt: p.updatedAt || p.submittedAt,
-      muted: mutedSet.has(p.id),
-      slots: decodeSlots(p.slots, n),
-    }));
+  const answered = participants.filter(hasAnswered).map((p) => ({
+    id: p.id,
+    name: p.name,
+    source: p.source || "manual",
+    updatedAt: p.updatedAt || p.submittedAt,
+    muted: mutedSet.has(p.id),
+    slots: decodeSlots(p.slots, n),
+  }));
 
   const active = answered.filter((p) => !p.muted);
   const free = new Int16Array(n);
@@ -143,7 +141,7 @@ export function rankWindows(group) {
       b.count - a.count ||
       b.reach - a.reach ||
       a.dateIndex - b.dateIndex ||
-      a.startMinute - b.startMinute
+      a.startMinute - b.startMinute,
   );
   return out;
 }
@@ -190,7 +188,7 @@ export function pickBest(windows, limit = 3) {
       b.count - a.count ||
       b.reach - a.reach ||
       a.dateIndex - b.dateIndex ||
-      a.startMinute - b.startMinute
+      a.startMinute - b.startMinute,
   );
 }
 
@@ -230,7 +228,10 @@ export function nearMiss(group, windows) {
   if (windows[0].count === group.total) return null;
 
   for (const w of windows) {
-    if (w.no.length === 1 && w.yes.length + w.maybe.length === group.total - 1) {
+    if (
+      w.no.length === 1 &&
+      w.yes.length + w.maybe.length === group.total - 1
+    ) {
       return { window: w, person: w.no[0] };
     }
   }

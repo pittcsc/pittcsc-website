@@ -9,7 +9,10 @@ export const consultingContent = {
   quickFacts: [
     { label: "Timeline", value: "Semester-long client engagement" },
     { label: "Selection", value: "Application and interview required" },
-    { label: "Focus", value: "System design, project management, and delivery" },
+    {
+      label: "Focus",
+      value: "System design, project management, and delivery",
+    },
   ],
   description: [
     "CSC Consulting puts together a small team of students matched to a partner company's project goal and the technical skills needed to pull it off. Over the semester, the team works directly with the company to scope requirements, design the architecture, write the code, and hand off a finished product.",

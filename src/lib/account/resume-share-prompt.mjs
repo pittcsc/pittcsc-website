@@ -14,7 +14,8 @@ export function promptStep(profile) {
 // Returns a message for a file the API would reject, or "" when it can be sent.
 export function resumeFileProblem(file) {
   if (!file) return "Choose a PDF to upload.";
-  const pdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name || "");
+  const pdf =
+    file.type === "application/pdf" || /\.pdf$/i.test(file.name || "");
   if (!pdf) return "Your resume needs to be a PDF.";
   if (file.size > RESUME_MAX_BYTES) return "Choose a PDF up to 10 MB.";
   return "";

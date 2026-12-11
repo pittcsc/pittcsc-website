@@ -14,7 +14,7 @@ const ProjectsPage = ({ data }) => {
   }, []);
 
   const projects = data.allGoogleSpreadsheetProjects.edges.map(
-    (edge) => edge.node
+    (edge) => edge.node,
   );
 
   const projectsByYear = projects.reduce((acc, project) => {

@@ -68,7 +68,10 @@ Also known as: ${CLUB_POSITIONING.alternateNames.join(", ")}.
 `;
 }
 
-export function buildAboutMarkdown({ officers = [], initiativeLeads = [] } = {}) {
+export function buildAboutMarkdown({
+  officers = [],
+  initiativeLeads = [],
+} = {}) {
   const officerLines = officers
     .map((person) => `- **${person.name}** — ${person.title}`)
     .join("\n");
@@ -208,11 +211,18 @@ ${addOnBlocks}
 }
 
 export function buildInitiativesMarkdown() {
-  const categories = [...new Set(CLUB_INITIATIVES.map((item) => item.category))];
+  const categories = [
+    ...new Set(CLUB_INITIATIVES.map((item) => item.category)),
+  ];
   const sections = categories
     .map((category) => {
-      const items = CLUB_INITIATIVES.filter((item) => item.category === category)
-        .map((item) => `- **[${item.title}](${formatInitiativeUrl(item)})**: ${item.description}`)
+      const items = CLUB_INITIATIVES.filter(
+        (item) => item.category === category,
+      )
+        .map(
+          (item) =>
+            `- **[${item.title}](${formatInitiativeUrl(item)})**: ${item.description}`,
+        )
         .join("\n");
       return `## ${category}\n\n${items}`;
     })
@@ -302,7 +312,10 @@ export function buildLlmsFullTxt({ officers = [], initiativeLeads = [] } = {}) {
     .join("\n");
 
   const addOnLines = SPONSORSHIP_DATA.addOns
-    .map((addOn) => `- ${addOn.name} (${addOn.price}): ${addOn.points.join("; ")}.`)
+    .map(
+      (addOn) =>
+        `- ${addOn.name} (${addOn.price}): ${addOn.points.join("; ")}.`,
+    )
     .join("\n");
 
   return `# ${CLUB_POSITIONING.name} — Full Plain-Text Summary

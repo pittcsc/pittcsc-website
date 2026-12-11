@@ -169,7 +169,10 @@ export default function ShareAndExportBar({
               disabled={!pdfBytes || exporting}
             >
               <span className="flex items-center gap-2.5">
-                <FontAwesomeIcon icon={faFilePdf} style={{ color: "var(--rr-muted)" }} />
+                <FontAwesomeIcon
+                  icon={faFilePdf}
+                  style={{ color: "var(--rr-muted)" }}
+                />
                 {exporting ? "Building PDF…" : "Annotated PDF"}
               </span>
             </button>
@@ -180,7 +183,10 @@ export default function ShareAndExportBar({
               onClick={handleMarkdownExport}
             >
               <span className="flex items-center gap-2.5">
-                <FontAwesomeIcon icon={faFileLines} style={{ color: "var(--rr-muted)" }} />
+                <FontAwesomeIcon
+                  icon={faFileLines}
+                  style={{ color: "var(--rr-muted)" }}
+                />
                 Action checklist
               </span>
             </button>
@@ -192,12 +198,18 @@ export default function ShareAndExportBar({
               onClick={handleOpenDiff}
             >
               <span className="flex items-center gap-2.5">
-                <FontAwesomeIcon icon={faCopy} style={{ color: "var(--rr-muted)" }} />
+                <FontAwesomeIcon
+                  icon={faCopy}
+                  style={{ color: "var(--rr-muted)" }}
+                />
                 Copy suggested rewrites
               </span>
             </button>
             {error && (
-              <p className="m-0 px-2 py-1 text-xs" style={{ color: "var(--rr-danger)" }}>
+              <p
+                className="m-0 px-2 py-1 text-xs"
+                style={{ color: "var(--rr-danger)" }}
+              >
                 {error}
               </p>
             )}
@@ -253,7 +265,10 @@ export default function ShareAndExportBar({
 
           {openMenu === "share" && (
             <div className="csc-rr-menu" style={{ minWidth: 250 }}>
-              <div className="px-2 py-1 text-xs" style={{ color: "var(--rr-muted)" }}>
+              <div
+                className="px-2 py-1 text-xs"
+                style={{ color: "var(--rr-muted)" }}
+              >
                 Share Link Access
               </div>
               {[
@@ -269,7 +284,9 @@ export default function ShareAndExportBar({
                   onClick={() => handleShareChange(opt.id)}
                 >
                   <span>{opt.label}</span>
-                  {sharePermission === opt.id && <FontAwesomeIcon icon={faCheck} />}
+                  {sharePermission === opt.id && (
+                    <FontAwesomeIcon icon={faCheck} />
+                  )}
                 </button>
               ))}
               {sharePermission !== "none" && shareUrl && (

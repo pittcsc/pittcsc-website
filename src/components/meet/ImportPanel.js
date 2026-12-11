@@ -34,7 +34,13 @@ const BUTTON =
  * browser in the first place. Busy intervals become slot states here, on this machine,
  * and only one digit per half hour is ever sent to the server.
  */
-export default function ImportPanel({ slots, states, manual, onImport, windowMs }) {
+export default function ImportPanel({
+  slots,
+  states,
+  manual,
+  onImport,
+  windowMs,
+}) {
   const [sources, setSources] = useState([]);
   const [status, setStatus] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -53,7 +59,7 @@ export default function ImportPanel({ slots, states, manual, onImport, windowMs 
       nextSources.some((s) => s.kind === "ics") ? "ics" : "google",
       // The presets need to keep honouring these calendars after this import, so the
       // grid gets the calendar's own verdict and not just the merged result.
-      busySlotIndices(slots, intervals)
+      busySlotIndices(slots, intervals),
     );
     setSources(nextSources);
 
@@ -66,14 +72,19 @@ export default function ImportPanel({ slots, states, manual, onImport, windowMs 
       kind: "ok",
       text: intervals.length
         ? `Selected the times ${
-            many ? `those ${nextSources.length} calendars are` : "your calendar is"
+            many
+              ? `those ${nextSources.length} calendars are`
+              : "your calendar is"
           } open, around ${summarizeIntervals(intervals, windowMs.tz)}. Adjust anything that's off.`
         : `${many ? "Those calendars are" : "Your calendar is"} clear for this whole window, so everything is selected.`,
     });
   };
 
   /** Later uploads of the same calendar replace it rather than double-counting it. */
-  const put = (list, entry) => [...list.filter((s) => s.id !== entry.id), entry];
+  const put = (list, entry) => [
+    ...list.filter((s) => s.id !== entry.id),
+    entry,
+  ];
 
   const runGoogle = async () => {
     setBusy(true);
@@ -83,7 +94,14 @@ export default function ImportPanel({ slots, states, manual, onImport, windowMs 
         timeMinMs: windowMs.start,
         timeMaxMs: windowMs.end,
       });
-      apply(put(sources, { id: "google", kind: "google", label: "Google Calendar", intervals }));
+      apply(
+        put(sources, {
+          id: "google",
+          kind: "google",
+          label: "Google Calendar",
+          intervals,
+        }),
+      );
     } catch (err) {
       if (!err.cancelled) setStatus({ kind: "error", text: err.message });
     } finally {
@@ -134,7 +152,9 @@ export default function ImportPanel({ slots, states, manual, onImport, windowMs 
   return (
     <div
       className={`px-4 py-3 border rounded-2xl transition ${
-        dragOver ? "border-primary border-dashed bg-blue-50" : "border-gray-200 bg-white"
+        dragOver
+          ? "border-primary border-dashed bg-blue-50"
+          : "border-gray-200 bg-white"
       }`}
       onDragOver={(e) => {
         e.preventDefault();
@@ -153,14 +173,19 @@ export default function ImportPanel({ slots, states, manual, onImport, windowMs 
             {dragOver ? "Drop the .ics files" : "Import your calendar"}
           </p>
           <p className="text-gray-500 text-sm">
-            We&apos;ll select when you&apos;re free. Add as many calendars as you like
-            — only free/busy is read, never event details.
+            We&apos;ll select when you&apos;re free. Add as many calendars as
+            you like — only free/busy is read, never event details.
           </p>
         </div>
 
         <div className="flex flex-wrap gap-2">
           {googleConfigured() && (
-            <button type="button" className={BUTTON} onClick={runGoogle} disabled={busy}>
+            <button
+              type="button"
+              className={BUTTON}
+              onClick={runGoogle}
+              disabled={busy}
+            >
               {busy ? "Checking…" : "Import Google Calendar"}
             </button>
           )}
@@ -170,7 +195,9 @@ export default function ImportPanel({ slots, states, manual, onImport, windowMs 
             onClick={() => fileRef.current && fileRef.current.click()}
             disabled={busy}
           >
-            {sources.some((s) => s.kind === "ics") ? "Add another .ics" : "Upload .ics"}
+            {sources.some((s) => s.kind === "ics")
+              ? "Add another .ics"
+              : "Upload .ics"}
           </button>
           <input
             ref={fileRef}
@@ -193,7 +220,9 @@ export default function ImportPanel({ slots, states, manual, onImport, windowMs 
               key={s.id}
               className="flex items-center gap-2 px-3 py-1 text-sm border border-gray-200 rounded-full bg-gray-50"
             >
-              <span className="font-semibold truncate max-w-[16rem]">{s.label}</span>
+              <span className="font-semibold truncate max-w-[16rem]">
+                {s.label}
+              </span>
               <button
                 type="button"
                 className="text-gray-400 hover:text-red-700"

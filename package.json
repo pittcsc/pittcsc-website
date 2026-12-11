@@ -15,6 +15,7 @@
     "build": "gatsby build",
     "serve": "gatsby serve",
     "clean": "gatsby clean",
+    "format": "prettier --ignore-path .gitignore --ignore-path .prettierignore \"**/*.{js,cjs,mjs,jsx,scss,json,md,yaml,yml}\"",
     "lint": "node node_modules/eslint-modern/bin/eslint.js --max-warnings 0 src scripts tests gatsby-*.js tailwind.config.js eslint.config.mjs",
     "test": "node --test \"tests/**/*.test.mjs\""
   },

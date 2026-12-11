@@ -7,7 +7,10 @@ import { useResumeReviewViewport } from "../src/lib/resume-review/viewport.mjs";
 
 function ViewportState() {
   const { fits, hasFit } = useResumeReviewViewport();
-  return React.createElement("div", { "data-fits": fits, "data-has-fit": hasFit });
+  return React.createElement("div", {
+    "data-fits": fits,
+    "data-has-fit": hasFit,
+  });
 }
 
 test("the server renders without a browser or a mounted review", () => {

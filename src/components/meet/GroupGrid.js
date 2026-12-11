@@ -45,15 +45,27 @@ export default function GroupGrid({
         data-best={bestSlots && bestSlots.has(slotIndex)}
         data-focusband={focusSlots && focusSlots.has(slotIndex)}
         {...shape}
-        onClick={() => onSelect && onSelect(slotIndex === selected ? null : slotIndex)}
+        onClick={() =>
+          onSelect && onSelect(slotIndex === selected ? null : slotIndex)
+        }
         aria-pressed={selected === slotIndex}
         aria-label={`${label.dow} ${label.md} ${timeLabel(minute)} — ${freeCount} of ${total} free${
           maybeCount ? `, ${maybeCount} if needed` : ""
         }`}
       >
-        <span className="meet-cell__heat" style={{ "--heat": heat }} aria-hidden="true" />
-        {maybeCount > 0 && <span className="meet-cell__maybe" aria-hidden="true" />}
-        <span className="meet-cell__n" data-inverse={heat > 0.52} aria-hidden="true">
+        <span
+          className="meet-cell__heat"
+          style={{ "--heat": heat }}
+          aria-hidden="true"
+        />
+        {maybeCount > 0 && (
+          <span className="meet-cell__maybe" aria-hidden="true" />
+        )}
+        <span
+          className="meet-cell__n"
+          data-inverse={heat > 0.52}
+          aria-hidden="true"
+        >
           {total ? freeCount : ""}
         </span>
       </button>
@@ -68,7 +80,8 @@ export default function GroupGrid({
 
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-3 text-gray-500 text-xs">
         <span className={LEGEND_ITEM}>
-          <span className="meet-swatch" data-state="ramp" /> Fewer free → everyone free
+          <span className="meet-swatch" data-state="ramp" /> Fewer free →
+          everyone free
         </span>
         <span className={LEGEND_ITEM}>
           <span className="meet-swatch" data-state="none" /> Nobody
@@ -89,7 +102,10 @@ export default function GroupGrid({
         <div className="mt-4 p-4 bg-white border border-gray-200 rounded-2xl">
           <div className="mb-3 font-bold">{detail.heading}</div>
           {detail.groups.map((row) => (
-            <div className="flex flex-wrap items-center gap-2 mb-2" key={row.label}>
+            <div
+              className="flex flex-wrap items-center gap-2 mb-2"
+              key={row.label}
+            >
               <span className="text-gray-400 text-xs font-bold tracking-wide uppercase">
                 {row.label}
               </span>
@@ -115,10 +131,12 @@ export function Tag({ kind, children }) {
     kind === "no"
       ? "bg-gray-900 border-gray-900 text-white"
       : kind === "maybe"
-      ? "bg-secondary-200 border-secondary-100 text-yellow-900"
-      : "bg-white border-gray-300 text-gray-700";
+        ? "bg-secondary-200 border-secondary-100 text-yellow-900"
+        : "bg-white border-gray-300 text-gray-700";
   return (
-    <span className={`px-3 py-1 text-sm border rounded-full ${style}`}>{children}</span>
+    <span className={`px-3 py-1 text-sm border rounded-full ${style}`}>
+      {children}
+    </span>
   );
 }
 

@@ -232,9 +232,9 @@ const InitiativePage = () => {
               </span>
             </h1>
             <p className="mt-5 text-base sm:text-lg leading-relaxed text-slate-600">
-              Student-run programs at Pitt CSC across career prep, project teams,
-              hackathons, mentorship, guest speakers, and campus socials. Open to
-              all majors.
+              Student-run programs at Pitt CSC across career prep, project
+              teams, hackathons, mentorship, guest speakers, and campus socials.
+              Open to all majors.
             </p>
           </header>
 
@@ -341,8 +341,8 @@ const InitiativePage = () => {
               </h2>
               <p className="mt-1.5 text-sm sm:text-base leading-relaxed text-slate-600">
                 Meetings are typically Mondays and Thursdays at 8pm. Drop into
-                any session or hop in the Pitt CSC Discord to see what is running
-                this week.
+                any session or hop in the Pitt CSC Discord to see what is
+                running this week.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-3 flex-shrink-0">

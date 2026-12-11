@@ -75,25 +75,27 @@ package export. Google delivery defaults to disabled for local development.
 
 ## Daily commands
 
-| Command | Purpose |
-| --- | --- |
-| `mise run dev` | Start local Supabase, Gatsby, and Go together; stop all with Ctrl+C |
-| `mise run dev:stop` | Recover/stop managed dev and demo servers plus this project's Supabase; preserve database data |
-| `mise run setup` | Reinstall locked dependencies after cloning or dependency changes |
-| `mise run db:start` | Start only Supabase and create any missing env files |
-| `mise run db:stop` | Stop Supabase, preserving local data |
-| `mise run demo` | Start the local stack with seeded demo accounts ready |
-| `mise run demo:code <email>` | Print the latest local sign-in code for a demo address |
-| `mise run seed` | Seed local demo profiles, roles, and sample resumes (API must be running) |
-| `mise run lint` | Run ESLint on Gatsby, JS tooling, and tests; no Docker needed |
-| `mise run check` | Run ESLint, JavaScript tests, and Go tests, vet, and build; no Docker needed |
-| `mise run build` | Production Gatsby build |
-| `mise run test:auth` | Real local Supabase/Mailpit/Go auth checks (API must be running) |
-| `mise run test:profiles` | Real local profile/upload checks with synthetic accounts (API must be running) |
-| `mise run test:staff` | Real local roles, staff access, provisioning, and role-management checks (API must be running) |
-| `mise run test:events` | Local event, Foundry eligibility/grant, attendance, and spending API/database checks with synthetic accounts and simulated Google Calendar failures (API must be running with calendar disabled) |
-| `mise run test:points` | Local points, leaderboard, and staff moderation checks with synthetic accounts (API must be running) |
-| `mise exec -- npm run clean` | Clear Gatsby's generated cache/output |
+| Command                      | Purpose                                                                                                                                                                                          |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `mise run dev`               | Start local Supabase, Gatsby, and Go together; stop all with Ctrl+C                                                                                                                              |
+| `mise run dev:stop`          | Recover/stop managed dev and demo servers plus this project's Supabase; preserve database data                                                                                                   |
+| `mise run setup`             | Reinstall locked dependencies after cloning or dependency changes                                                                                                                                |
+| `mise run db:start`          | Start only Supabase and create any missing env files                                                                                                                                             |
+| `mise run db:stop`           | Stop Supabase, preserving local data                                                                                                                                                             |
+| `mise run demo`              | Start the local stack with seeded demo accounts ready                                                                                                                                            |
+| `mise run demo:code <email>` | Print the latest local sign-in code for a demo address                                                                                                                                           |
+| `mise run seed`              | Seed local demo profiles, roles, and sample resumes (API must be running)                                                                                                                        |
+| `mise run fmt`               | Format Go with gofmt and JavaScript, SCSS, JSON, Markdown, and YAML with Prettier                                                                                                                |
+| `mise run fmt:check`         | Check formatting without changing files                                                                                                                                                          |
+| `mise run lint`              | Run ESLint on Gatsby, JS tooling, and tests; no Docker needed                                                                                                                                    |
+| `mise run check`             | Run formatting checks, ESLint, JavaScript tests, and Go tests, vet, and build; no Docker needed                                                                                                  |
+| `mise run build`             | Production Gatsby build                                                                                                                                                                          |
+| `mise run test:auth`         | Real local Supabase/Mailpit/Go auth checks (API must be running)                                                                                                                                 |
+| `mise run test:profiles`     | Real local profile/upload checks with synthetic accounts (API must be running)                                                                                                                   |
+| `mise run test:staff`        | Real local roles, staff access, provisioning, and role-management checks (API must be running)                                                                                                   |
+| `mise run test:events`       | Local event, Foundry eligibility/grant, attendance, and spending API/database checks with synthetic accounts and simulated Google Calendar failures (API must be running with calendar disabled) |
+| `mise run test:points`       | Local points, leaderboard, and staff moderation checks with synthetic accounts (API must be running)                                                                                             |
+| `mise exec -- npm run clean` | Clear Gatsby's generated cache/output                                                                                                                                                            |
 
 Ctrl+C in `mise run dev` stops Gatsby, Go, and the local Supabase containers.
 Their Docker images and local database data remain available for the next run.
@@ -192,14 +194,14 @@ mise exec -- npm run dev:api
 Go dependencies are downloaded on the first run. Their versions and checksums
 are tracked in `backend/go.mod` and `backend/go.sum`.
 
-| Service | Local address |
-| --- | --- |
-| Gatsby | http://localhost:8000 |
-| Go API health | http://localhost:8080/health |
-| Supabase API/Auth | http://127.0.0.1:54321 |
-| Postgres | 127.0.0.1:54322 |
-| Supabase Studio | http://127.0.0.1:54323 |
-| Mailpit test inbox | http://127.0.0.1:54324 |
+| Service            | Local address                |
+| ------------------ | ---------------------------- |
+| Gatsby             | http://localhost:8000        |
+| Go API health      | http://localhost:8080/health |
+| Supabase API/Auth  | http://127.0.0.1:54321       |
+| Postgres           | 127.0.0.1:54322              |
+| Supabase Studio    | http://127.0.0.1:54323       |
+| Mailpit test inbox | http://127.0.0.1:54324       |
 
 Verify the database connection:
 
@@ -210,7 +212,7 @@ curl --fail-with-body http://localhost:8080/health
 A successful response is HTTP 200 with:
 
 ```json
-{"database":"connected","status":"ok"}
+{ "database": "connected", "status": "ok" }
 ```
 
 If the database is unavailable, the API returns HTTP 503 with an `unavailable`
@@ -266,18 +268,24 @@ the Staff link to `/dashboard/staff` with its User Management and Events tools.
 Auth sends at most one code per minute per address, so use one private window
 per view, or sign out from My Account, rather than switching back and forth.
 
-## Lint and test
+## Format, lint, and test
 
 ```sh
+mise run fmt
 mise run lint
 mise run check
 ```
+
+`mise run fmt:check` uses the same formatters as `mise run fmt` without writing
+files. Prettier respects `.gitignore` and `.prettierignore`; SQL migrations are
+outside its scope. The Go formatter comes from the pinned Go toolchain.
 
 `mise run lint` reports undefined names, duplicate keys, unreachable code, and
 Rules of Hooks violations. Its flat config sets globals separately for browser
 code and Node entry points. The npm task calls the pinned ESLint alias directly
 so Gatsby can keep using its own ESLint version during development.
-`mise run check` runs the same lint task before the JavaScript and Go checks.
+`mise run check` runs the formatting and lint checks before the JavaScript and
+Go checks, locally and in CI.
 
 Unit tests cover database availability, cancellation, HTTP routing, and allowed
 browser origins, plus authentication failures, JWKS rotation, and browser session

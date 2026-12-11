@@ -46,7 +46,9 @@ export async function loadAttendanceReport(
   let current = first;
   let currentPage = 1;
   for (;;) {
-    members.push(...current.members.filter((member) => member.eventsAttended >= minEvents));
+    members.push(
+      ...current.members.filter((member) => member.eventsAttended >= minEvents),
+    );
     if (!current.hasMore || (!all && members.length > end)) break;
     current = await getPage(++currentPage, first.year);
   }
@@ -65,7 +67,9 @@ export function attendanceMemberRow(member) {
     count: member.eventsAttended,
     eventTitle: member.lastEventTitle,
     eventStart: member.lastEventStart,
-    eventDate: member.lastEventStart ? formatAttendanceDate(member.lastEventStart) : "",
+    eventDate: member.lastEventStart
+      ? formatAttendanceDate(member.lastEventStart)
+      : "",
   };
 }
 
@@ -82,7 +86,8 @@ export function attendanceCSV(members) {
   const rows = [
     ["Member", "Events attended", "Last event attended"],
     ...members.map((member) => {
-      const { name, count, eventTitle, eventDate } = attendanceMemberRow(member);
+      const { name, count, eventTitle, eventDate } =
+        attendanceMemberRow(member);
       return [name, count, eventDate ? `${eventTitle} (${eventDate})` : "—"];
     }),
   ];

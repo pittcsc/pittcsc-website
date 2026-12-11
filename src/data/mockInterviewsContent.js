@@ -8,7 +8,10 @@ export const mockInterviewsContent = {
     "Practice technical, behavioral, and company-specific interviews with experienced peers and get honest feedback.",
   quickFacts: [
     { label: "Format", value: "1-on-1 practice sessions + honest feedback" },
-    { label: "Covers", value: "Technical, behavioral, company-specific, and resumes" },
+    {
+      label: "Covers",
+      value: "Technical, behavioral, company-specific, and resumes",
+    },
     { label: "Who it's for", value: "Pitt students at any experience level" },
     { label: "Lead", value: "Jon Coulter" },
   ],

@@ -53,7 +53,10 @@ import ReviewSidebar from "./ReviewSidebar";
 import ShareAndExportBar from "./ShareAndExportBar";
 import "../../styles/resume-review.scss";
 
-async function fetchWithOptionalAuth(path, { responseType = "json", method = "GET", body, contentType, signal } = {}) {
+async function fetchWithOptionalAuth(
+  path,
+  { responseType = "json", method = "GET", body, contentType, signal } = {},
+) {
   const apiBase = (process.env.GATSBY_API_URL || "").replace(/\/$/, "");
   if (!apiBase) throw new Error("API URL is not configured.");
   const headers = {};
@@ -88,9 +91,10 @@ function strokeToNormalizedRect(stroke) {
   let minY = 1;
   let maxX = 0;
   let maxY = 0;
-  const pts = Array.isArray(stroke?.points) && stroke.points.length
-    ? stroke.points
-    : [stroke?.start, stroke?.end].filter(Boolean);
+  const pts =
+    Array.isArray(stroke?.points) && stroke.points.length
+      ? stroke.points
+      : [stroke?.start, stroke?.end].filter(Boolean);
   for (const pt of pts) {
     const x = clamp01(Array.isArray(pt) ? pt[0] : pt.x);
     const y = clamp01(Array.isArray(pt) ? pt[1] : pt.y);
@@ -165,7 +169,9 @@ function ResumeReviewDialog({
   const [loadError, setLoadError] = useState("");
   const [pdfBytes, setPdfBytes] = useState(null);
   const [reviewMeta, setReviewMeta] = useState(null);
-  const [reviewState, setReviewState] = useState(() => createEmptyReviewState());
+  const [reviewState, setReviewState] = useState(() =>
+    createEmptyReviewState(),
+  );
   const [strokeHistory, setStrokeHistory] = useState(() =>
     createStrokeHistory([]),
   );
@@ -298,12 +304,15 @@ function ResumeReviewDialog({
           } else {
             const rid = selectedReviewId || reviewMetaIdRef.current || "";
             const query = rid ? `?reviewId=${encodeURIComponent(rid)}` : "";
-            updated = await request(`/members/${memberId}/resume-review${query}`, {
-              userID: identity.id,
-              method: "PUT",
-              contentType: "application/json",
-              body: JSON.stringify(payload),
-            });
+            updated = await request(
+              `/members/${memberId}/resume-review${query}`,
+              {
+                userID: identity.id,
+                method: "PUT",
+                contentType: "application/json",
+                body: JSON.stringify(payload),
+              },
+            );
           }
           latestVersionRef.current = updated?.version;
           setReviewMeta(updated);
@@ -671,7 +680,9 @@ function ResumeReviewDialog({
       pageNumber: pendingAnchor.pageNumber,
       anchor: pendingAnchor,
       strokeId: pendingAnchor.strokeId || undefined,
-      body: selectionBody.trim() || (showRewriteBox ? "Suggested rewrite" : defaultLabel),
+      body:
+        selectionBody.trim() ||
+        (showRewriteBox ? "Suggested rewrite" : defaultLabel),
       tags: selectionTags,
       rewrite:
         showRewriteBox && rewriteSuggested.trim()
@@ -691,7 +702,10 @@ function ResumeReviewDialog({
       window.getSelection?.()?.removeAllRanges?.();
       return;
     }
-    applyReviewUpdate((prev) => addComment(prev, commentInput), "Added comment");
+    applyReviewUpdate(
+      (prev) => addComment(prev, commentInput),
+      "Added comment",
+    );
     setActiveCommentId(null);
     setActiveTab("comments");
     setPendingAnchor(null);
@@ -801,12 +815,15 @@ function ResumeReviewDialog({
   const handleUpdateShare = async (permission) => {
     const rid = selectedReviewId || reviewMeta?.id || "";
     const query = rid ? `?reviewId=${encodeURIComponent(rid)}` : "";
-    const res = await request(`/members/${memberId}/resume-review/share${query}`, {
-      userID: identity.id,
-      method: "POST",
-      contentType: "application/json",
-      body: JSON.stringify({ sharePermission: permission }),
-    });
+    const res = await request(
+      `/members/${memberId}/resume-review/share${query}`,
+      {
+        userID: identity.id,
+        method: "POST",
+        contentType: "application/json",
+        body: JSON.stringify({ sharePermission: permission }),
+      },
+    );
     setReviewMeta((prev) => (prev ? { ...prev, ...res } : prev));
   };
 
@@ -832,7 +849,8 @@ function ResumeReviewDialog({
   };
 
   const handleSelectReview = async (nextReviewId) => {
-    if (!nextReviewId || nextReviewId === selectedReviewId || isSharedMode) return;
+    if (!nextReviewId || nextReviewId === selectedReviewId || isSharedMode)
+      return;
     if (dirtyRef.current) {
       const saved = await flushSave();
       if (
@@ -1045,20 +1063,22 @@ function ResumeReviewDialog({
             </h2>
             {!isSharedMode && reviewMeta && (
               <div className="flex items-center gap-1.5">
-                {Array.isArray(reviewMeta.reviews) && reviewMeta.reviews.length > 0 && (
-                  <select
-                    className="csc-rr-select"
-                    aria-label="Select resume review thread"
-                    value={selectedReviewId || reviewMeta.id || ""}
-                    onChange={(e) => void handleSelectReview(e.target.value)}
-                  >
-                    {reviewMeta.reviews.map((rev, idx) => (
-                      <option key={rev.id} value={rev.id}>
-                        {rev.title || `Review #${idx + 1}`} ({rev.commentCount} comments)
-                      </option>
-                    ))}
-                  </select>
-                )}
+                {Array.isArray(reviewMeta.reviews) &&
+                  reviewMeta.reviews.length > 0 && (
+                    <select
+                      className="csc-rr-select"
+                      aria-label="Select resume review thread"
+                      value={selectedReviewId || reviewMeta.id || ""}
+                      onChange={(e) => void handleSelectReview(e.target.value)}
+                    >
+                      {reviewMeta.reviews.map((rev, idx) => (
+                        <option key={rev.id} value={rev.id}>
+                          {rev.title || `Review #${idx + 1}`} (
+                          {rev.commentCount} comments)
+                        </option>
+                      ))}
+                    </select>
+                  )}
                 {identity?.id && (
                   <button
                     type="button"
@@ -1107,7 +1127,10 @@ function ResumeReviewDialog({
             {!isSharedMode && reviewMeta?.id && !isCreator && (
               <span className="csc-rr-meta-status">
                 <FontAwesomeIcon icon={faLock} />
-                Read only{reviewMeta?.createdByName ? ` · by ${reviewMeta.createdByName}` : ""}
+                Read only
+                {reviewMeta?.createdByName
+                  ? ` · by ${reviewMeta.createdByName}`
+                  : ""}
               </span>
             )}
             {(canEdit || canAddSharedComment || canRespondToFeedback) && (
@@ -1201,14 +1224,10 @@ function ResumeReviewDialog({
             <button
               type="button"
               className="csc-rr-btn"
-              onClick={() =>
-                setTheme((t) => (t === "dark" ? "light" : "dark"))
-              }
+              onClick={() => setTheme((t) => (t === "dark" ? "light" : "dark"))}
               title="Toggle Dark / Light theme"
             >
-              <FontAwesomeIcon
-                icon={theme === "dark" ? faSun : faMoon}
-              />
+              <FontAwesomeIcon icon={theme === "dark" ? faSun : faMoon} />
               {theme === "dark" ? "Light" : "Dark"}
             </button>
             <button
@@ -1269,11 +1288,21 @@ function ResumeReviewDialog({
               {viewingArchivePdf && (
                 <div
                   className="csc-rr-selection-popover"
-                  style={{ top: "0.75rem", bottom: "auto", flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}
+                  style={{
+                    top: "0.75rem",
+                    bottom: "auto",
+                    flexDirection: "row",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                  }}
                   role="status"
                 >
-                  <span className="text-xs" style={{ color: "var(--rr-muted)" }}>
-                    Viewing archived resume (v{viewingArchivePdf.version}) · Read-only
+                  <span
+                    className="text-xs"
+                    style={{ color: "var(--rr-muted)" }}
+                  >
+                    Viewing archived resume (v{viewingArchivePdf.version}) ·
+                    Read-only
                   </span>
                   <button
                     type="button"
@@ -1296,8 +1325,12 @@ function ResumeReviewDialog({
                       “{pendingAnchor.quote.exact}”
                     </blockquote>
                   ) : pendingAnchor.strokeTool ? (
-                    <div className="text-xs font-semibold" style={{ color: "var(--rr-muted)" }}>
-                      Attached to {pendingAnchor.strokeTool} (p.{pendingAnchor.pageNumber})
+                    <div
+                      className="text-xs font-semibold"
+                      style={{ color: "var(--rr-muted)" }}
+                    >
+                      Attached to {pendingAnchor.strokeTool} (p.
+                      {pendingAnchor.pageNumber})
                     </div>
                   ) : null}
                   <div className="csc-rr-tags">
@@ -1389,8 +1422,13 @@ function ResumeReviewDialog({
               const startX = e.clientX;
               const startWidth = sidebarWidth;
               const onMove = (ev) => {
-                const delta = sidebarSide === "left" ? ev.clientX - startX : startX - ev.clientX;
-                setSidebarWidth(Math.max(280, Math.min(640, startWidth + delta)));
+                const delta =
+                  sidebarSide === "left"
+                    ? ev.clientX - startX
+                    : startX - ev.clientX;
+                setSidebarWidth(
+                  Math.max(280, Math.min(640, startWidth + delta)),
+                );
               };
               const cleanup = () => {
                 window.removeEventListener("pointermove", onMove);
@@ -1428,7 +1466,10 @@ function ResumeReviewDialog({
                 void submitSharedComment(payload);
                 return;
               }
-              applyReviewUpdate((prev) => addComment(prev, payload), "Added note");
+              applyReviewUpdate(
+                (prev) => addComment(prev, payload),
+                "Added note",
+              );
             }}
             onUpdateComment={(id, patch) =>
               applyReviewUpdate(
@@ -1444,7 +1485,9 @@ function ResumeReviewDialog({
             }
             onToggleResolved={(id) => {
               if (!effectiveCanEdit && canRespondToFeedback) {
-                const target = (reviewState.comments || []).find((c) => c.id === id);
+                const target = (reviewState.comments || []).find(
+                  (c) => c.id === id,
+                );
                 void handleRespondToFeedback(id, {
                   resolved: !Boolean(target?.resolved),
                 });
@@ -1457,7 +1500,9 @@ function ResumeReviewDialog({
             }}
             onAcceptRewrite={(id) => {
               if (!effectiveCanEdit && canRespondToFeedback) {
-                void handleRespondToFeedback(id, { rewriteDecision: "accepted" });
+                void handleRespondToFeedback(id, {
+                  rewriteDecision: "accepted",
+                });
                 return;
               }
               applyReviewUpdate(
@@ -1467,7 +1512,9 @@ function ResumeReviewDialog({
             }}
             onRejectRewrite={(id) => {
               if (!effectiveCanEdit && canRespondToFeedback) {
-                void handleRespondToFeedback(id, { rewriteDecision: "rejected" });
+                void handleRespondToFeedback(id, {
+                  rewriteDecision: "rejected",
+                });
                 return;
               }
               applyReviewUpdate(
@@ -1477,7 +1524,9 @@ function ResumeReviewDialog({
             }}
             onResetRewrite={(id) => {
               if (!effectiveCanEdit && canRespondToFeedback) {
-                void handleRespondToFeedback(id, { rewriteDecision: "pending" });
+                void handleRespondToFeedback(id, {
+                  rewriteDecision: "pending",
+                });
                 return;
               }
               applyReviewUpdate(

@@ -21,7 +21,11 @@ const SLOT_MS = SLOT_MIN * 60000;
  * the person already adjusted by hand is left alone, so re-importing never silently
  * undoes a correction.
  */
-export function applyBusyIntervals(slots, intervals, { previous, manual } = {}) {
+export function applyBusyIntervals(
+  slots,
+  intervals,
+  { previous, manual } = {},
+) {
   const next = new Uint8Array(slots.length);
   const threshold = SLOT_MS * 0.25;
 
@@ -74,7 +78,11 @@ export function busySlotIndices(slots, intervals) {
  * replacements reset the record instead of filling it; a preset is a starting point an
  * import is allowed to refine, while a cell you actually painted still wins.
  */
-export function trackManualEdits(manual, indices, { replacesAll = false } = {}) {
+export function trackManualEdits(
+  manual,
+  indices,
+  { replacesAll = false } = {},
+) {
   if (replacesAll) {
     manual.clear();
     return manual;
@@ -163,7 +171,11 @@ export function parseIcs(text, { windowStartMs, windowEndMs }) {
  */
 export function calendarName(text) {
   for (const line of unfold(String(text || ""))) {
-    if (/^X-WR-CALNAME:/i.test(line)) return line.slice(line.indexOf(":") + 1).trim().slice(0, 60);
+    if (/^X-WR-CALNAME:/i.test(line))
+      return line
+        .slice(line.indexOf(":") + 1)
+        .trim()
+        .slice(0, 60);
   }
   return "";
 }
@@ -205,7 +217,8 @@ function parseIcsDate(value, params) {
     minute: +h * 60 + +mi,
   };
 
-  if (zulu) return { ms: Date.UTC(+y, +mo - 1, +d, +h, +mi, +s), tz: "UTC", wall };
+  if (zulu)
+    return { ms: Date.UTC(+y, +mo - 1, +d, +h, +mi, +s), tz: "UTC", wall };
   if (params.TZID) {
     try {
       return { ms: zonedToUtcMs(wall, params.TZID), tz: params.TZID, wall };
@@ -219,13 +232,18 @@ function parseIcsDate(value, params) {
 }
 
 function parseIcsDuration(value) {
-  const m = /^([+-])?P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/.exec(
-    String(value).trim()
-  );
+  const m =
+    /^([+-])?P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/.exec(
+      String(value).trim(),
+    );
   if (!m) return null;
   const sign = m[1] === "-" ? -1 : 1;
   const ms =
-    (+(m[2] || 0) * 604800 + +(m[3] || 0) * 86400 + +(m[4] || 0) * 3600 + +(m[5] || 0) * 60 + +(m[6] || 0)) *
+    (+(m[2] || 0) * 604800 +
+      +(m[3] || 0) * 86400 +
+      +(m[4] || 0) * 3600 +
+      +(m[5] || 0) * 60 +
+      +(m[6] || 0)) *
     1000;
   return sign * ms;
 }
@@ -269,7 +287,8 @@ function expandEvent(event, out, windowStartMs, windowEndMs) {
   const push = (ms) => {
     if (excluded.has(ms)) return;
     const end = ms + durationMs;
-    if (end > windowStartMs && ms < windowEndMs) out.push({ startMs: ms, endMs: end });
+    if (end > windowStartMs && ms < windowEndMs)
+      out.push({ startMs: ms, endMs: end });
   };
 
   if (!event.rrule) {
@@ -282,7 +301,8 @@ function expandEvent(event, out, windowStartMs, windowEndMs) {
   const interval = Math.max(1, parseInt(rule.INTERVAL, 10) || 1);
   const count = rule.COUNT ? parseInt(rule.COUNT, 10) : Infinity;
   const untilParsed = rule.UNTIL ? parseIcsDate(rule.UNTIL, {}) : null;
-  const until = untilParsed && untilParsed.ms != null ? untilParsed.ms : Infinity;
+  const until =
+    untilParsed && untilParsed.ms != null ? untilParsed.ms : Infinity;
 
   if (freq !== "DAILY" && freq !== "WEEKLY") {
     // MONTHLY/YEARLY rules are rare inside a window measured in days, and getting
@@ -307,7 +327,8 @@ function expandEvent(event, out, windowStartMs, windowEndMs) {
   let cursor = startMs;
   let emitted = 0;
   if (count === Infinity && windowStartMs - startMs > 86400000) {
-    cursor = startMs + Math.floor((windowStartMs - startMs) / 86400000) * 86400000;
+    cursor =
+      startMs + Math.floor((windowStartMs - startMs) / 86400000) * 86400000;
   }
 
   for (let guard = 0; guard < 1200; guard += 1) {

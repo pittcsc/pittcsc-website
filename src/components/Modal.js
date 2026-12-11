@@ -63,7 +63,7 @@ function Modal({ open, children, onClose }) {
         </motion.div>
       )}
     </>,
-    portalRoot
+    portalRoot,
   );
 }
 

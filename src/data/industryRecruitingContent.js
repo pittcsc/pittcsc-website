@@ -7,9 +7,15 @@ export const industryRecruitingContent = {
   cardBlurb:
     "Meet engineers and recruiters on campus through company tech talks, info sessions, and coding competitions.",
   quickFacts: [
-    { label: "When", value: "Throughout fall and spring (often Mon/Thu at 8pm)" },
+    {
+      label: "When",
+      value: "Throughout fall and spring (often Mon/Thu at 8pm)",
+    },
     { label: "Who it's for", value: "All CSC members, any major or year" },
-    { label: "Format", value: "Tech talks, role Q&As, coding challenges, networking" },
+    {
+      label: "Format",
+      value: "Tech talks, role Q&As, coding challenges, networking",
+    },
   ],
   description: [
     "Throughout the semester, we bring engineers, hiring managers, and campus ambassadors directly to Pitt CSC meetings so you can hear what their teams actually build and ask honest questions outside a crowded career fair.",

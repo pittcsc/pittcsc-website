@@ -31,10 +31,15 @@ export function summarizeDates(dates) {
   if (sorted.length === 1) return first.md;
 
   const last = dayLabel(sorted[sorted.length - 1]);
-  const contiguous = sorted.every((iso, i) => i === 0 || iso === isoAddDays(sorted[i - 1], 1));
+  const contiguous = sorted.every(
+    (iso, i) => i === 0 || iso === isoAddDays(sorted[i - 1], 1),
+  );
   if (contiguous) return `${first.md} → ${last.md}`;
 
-  const shown = sorted.slice(0, 2).map((iso) => dayLabel(iso).md).join(", ");
+  const shown = sorted
+    .slice(0, 2)
+    .map((iso) => dayLabel(iso).md)
+    .join(", ");
   return `${shown} +${sorted.length - 2}`;
 }
 
@@ -51,7 +56,8 @@ export function describeWindow(window, slots, viewerTz) {
 
   // A window that crosses local midnight needs its end minute unwrapped or the range
   // reads backwards ("11:30 PM – 12:30 AM" is fine; "11:30 PM – 0:30 AM" is not).
-  const endMinute = zEnd.minute <= zStart.minute ? zEnd.minute + 1440 : zEnd.minute;
+  const endMinute =
+    zEnd.minute <= zStart.minute ? zEnd.minute + 1440 : zEnd.minute;
 
   return {
     startMs,
@@ -110,7 +116,7 @@ export function buildIcs({ title, startMs, endMs, url, attendeeCount }) {
     `DTEND:${icsStamp(endMs)}`,
     `SUMMARY:${icsEscape(title)}`,
     `DESCRIPTION:${icsEscape(
-      `${attendeeCount} available. Availability: ${url}`
+      `${attendeeCount} available. Availability: ${url}`,
     )}`,
     `URL:${icsEscape(url)}`,
     "END:VEVENT",

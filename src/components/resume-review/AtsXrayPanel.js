@@ -31,7 +31,13 @@ const FILTERS = [
   { id: "advice", label: "Advice" },
 ];
 
-function SuggestionGroup({ group, focus, onFocusLines, onPreviewLines, onDismiss }) {
+function SuggestionGroup({
+  group,
+  focus,
+  onFocusLines,
+  onPreviewLines,
+  onDismiss,
+}) {
   const { occurrences } = group;
   const focusedAt = occurrences.findIndex((o) => o.id === focus?.id);
   const selected = focusedAt >= 0;
@@ -186,7 +192,11 @@ export default function AtsXrayPanel({
           <h3>Suggestions</h3>
           <span className="csc-rr-sg-meta">{counts.all} total</span>
         </div>
-        <div className="csc-rr-sg-filter" role="group" aria-label="Filter suggestions">
+        <div
+          className="csc-rr-sg-filter"
+          role="group"
+          aria-label="Filter suggestions"
+        >
           {FILTERS.map((item) => (
             <button
               key={item.id}

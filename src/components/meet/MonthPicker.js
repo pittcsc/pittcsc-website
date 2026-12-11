@@ -11,8 +11,18 @@ import {
 import { bindDragRelease } from "../../lib/meet/drag";
 
 const MONTHS = [
-  "January", "February", "March", "April", "May", "June",
-  "July", "August", "September", "October", "November", "December",
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
 ];
 const DOW = ["S", "M", "T", "W", "T", "F", "S"];
 
@@ -50,7 +60,8 @@ export default function MonthPicker({ value, onChange, tz }) {
     const daysInMonth = new Date(Date.UTC(cursor.y, cursor.m, 0)).getUTCDate();
     const out = [];
     for (let i = 0; i < lead; i += 1) out.push(null);
-    for (let d = 1; d <= daysInMonth; d += 1) out.push(isoOf(cursor.y, cursor.m, d));
+    for (let d = 1; d <= daysInMonth; d += 1)
+      out.push(isoOf(cursor.y, cursor.m, d));
     return out;
   }, [cursor]);
 
@@ -59,7 +70,11 @@ export default function MonthPicker({ value, onChange, tz }) {
     const other = value.filter((iso) => !iso.startsWith(monthKey)).sort();
     if (!other.length) return null;
     const p = parseIso(other[0]);
-    return { count: other.length, jumpTo: { y: p.y, m: p.m }, month: MONTHS[p.m - 1] };
+    return {
+      count: other.length,
+      jumpTo: { y: p.y, m: p.m },
+      month: MONTHS[p.m - 1],
+    };
   }, [value, monthKey]);
 
   const applyRange = (from, to, adding) => {
@@ -119,7 +134,7 @@ export default function MonthPicker({ value, onChange, tz }) {
 
   const previewSet = useMemo(
     () => (preview ? new Set(isoRange(preview.from, preview.to)) : null),
-    [preview]
+    [preview],
   );
 
   const isOn = (iso) => {
@@ -138,7 +153,9 @@ export default function MonthPicker({ value, onChange, tz }) {
    * never fire.
    */
   const onKeyDown = (event, iso) => {
-    const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[event.key];
+    const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[
+      event.key
+    ];
     if (step) {
       event.preventDefault();
       const target = isoAddDays(iso, step);
@@ -162,7 +179,10 @@ export default function MonthPicker({ value, onChange, tz }) {
   const shift = (delta) =>
     setCursor((c) => {
       const next = c.m + delta;
-      return { y: c.y + Math.floor((next - 1) / 12), m: ((next - 1 + 12) % 12) + 1 };
+      return {
+        y: c.y + Math.floor((next - 1) / 12),
+        m: ((next - 1 + 12) % 12) + 1,
+      };
     });
 
   return (
@@ -180,7 +200,12 @@ export default function MonthPicker({ value, onChange, tz }) {
         <span className="font-bold">
           {MONTHS[cursor.m - 1]} {cursor.y}
         </span>
-        <button type="button" className={NAV} onClick={() => shift(1)} aria-label="Next month">
+        <button
+          type="button"
+          className={NAV}
+          onClick={() => shift(1)}
+          aria-label="Next month"
+        >
           &#8250;
         </button>
       </div>

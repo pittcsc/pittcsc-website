@@ -496,7 +496,9 @@
   color: #0f172a;
   text-align: left;
   cursor: pointer;
-  transition: border-color 0.15s ease, background-color 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
 
   &:hover:not(:disabled) {
     border-color: #213f9d;

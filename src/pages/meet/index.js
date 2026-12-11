@@ -50,7 +50,8 @@ export default function MeetHome() {
             </h1>
 
             <p className="mb-10 px-4 max-w-md text-gray-500 text-center">
-              Share a link, add your availability, and find the best time for everyone.
+              Share a link, add your availability, and find the best time for
+              everyone.
             </p>
 
             <div className="w-11/12 max-w-xl">
@@ -63,9 +64,10 @@ export default function MeetHome() {
                     This site isn&apos;t set up to save meetings yet
                   </p>
                   <p className="mt-1 text-red-700">
-                    Anything created here can disappear within minutes, and the link may
-                    stop working for the people you send it to. An admin needs to
-                    configure storage — see <code>/api/meet/health</code>.
+                    Anything created here can disappear within minutes, and the
+                    link may stop working for the people you send it to. An
+                    admin needs to configure storage — see{" "}
+                    <code>/api/meet/health</code>.
                   </p>
                 </div>
               )}
@@ -92,7 +94,9 @@ export default function MeetHome() {
                           to={`/meet/${entry.code}`}
                           className="flex flex-1 items-center justify-between min-w-0 px-4 py-3"
                         >
-                          <span className="font-bold truncate">{entry.name}</span>
+                          <span className="font-bold truncate">
+                            {entry.name}
+                          </span>
                           <span className="flex-none ml-3 text-gray-400 text-sm">
                             /meet/{entry.code}
                           </span>
@@ -110,7 +114,8 @@ export default function MeetHome() {
                     ))}
                   </ul>
                   <p className="mt-2 text-gray-400 text-xs">
-                    Removing only clears it from this device. The link keeps working.
+                    Removing only clears it from this device. The link keeps
+                    working.
                   </p>
                 </div>
               )}

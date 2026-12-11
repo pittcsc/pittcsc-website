@@ -34,7 +34,15 @@ function TeamAvatar({ image, name, className }) {
   );
 }
 
-function TeamCard({ bio, image, name, title, linkedIn, email, compact = false }) {
+function TeamCard({
+  bio,
+  image,
+  name,
+  title,
+  linkedIn,
+  email,
+  compact = false,
+}) {
   const [modalOpen, setModalOpen] = useState(false);
 
   return (
@@ -87,9 +95,11 @@ function TeamCard({ bio, image, name, title, linkedIn, email, compact = false })
         )}
       </AnimatePresence>
       <div
-        className={`relative bg-gray-100 rounded-2xl focus:outline-none hover:shadow-lg shadow-md ${bio !== undefined ? "cursor-pointer" : "cursor-default"
-          } transform-gpu hover:scale-105 active:scale-95 transition ${compact ? "p-6 pb-10 w-56" : "p-8 w-64 md:w-72"
-          }`}
+        className={`relative bg-gray-100 rounded-2xl focus:outline-none hover:shadow-lg shadow-md ${
+          bio !== undefined ? "cursor-pointer" : "cursor-default"
+        } transform-gpu hover:scale-105 active:scale-95 transition ${
+          compact ? "p-6 pb-10 w-56" : "p-8 w-64 md:w-72"
+        }`}
         onClick={bio ? () => setModalOpen(true) : undefined}
         onKeyDown={
           bio
@@ -107,11 +117,14 @@ function TeamCard({ bio, image, name, title, linkedIn, email, compact = false })
         <TeamAvatar
           image={image}
           name={name}
-          className={`mx-auto rounded-full shadow-md overflow-hidden ${compact ? "-mt-14 w-36 h-36" : "-mt-16 w-48 h-48"
-            }`}
+          className={`mx-auto rounded-full shadow-md overflow-hidden ${
+            compact ? "-mt-14 w-36 h-36" : "-mt-16 w-48 h-48"
+          }`}
         />
         <figcaption className="text-center">
-          <div className={`pt-4 font-medium ${compact ? "text-base md:text-lg" : "text-lg md:text-xl"}`}>
+          <div
+            className={`pt-4 font-medium ${compact ? "text-base md:text-lg" : "text-lg md:text-xl"}`}
+          >
             {name}
           </div>
           <div className="px-2 text-xs">{title}</div>

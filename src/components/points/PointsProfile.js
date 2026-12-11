@@ -355,7 +355,8 @@ export default function PointsProfile({
                 </div>
                 <div className="csc-points-summary">
                   <label htmlFor="point-summary">
-                    {summaryPrompts.get(category) || "What did you do or learn?"}
+                    {summaryPrompts.get(category) ||
+                      "What did you do or learn?"}
                   </label>
                   <textarea
                     id="point-summary"

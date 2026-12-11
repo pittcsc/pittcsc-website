@@ -167,7 +167,11 @@
   }
 
   &[data-void="true"] {
-    background: repeating-linear-gradient(135deg, #f8f9fc 0 5px, #eef0f5 5px 6px);
+    background: repeating-linear-gradient(
+      135deg,
+      #f8f9fc 0 5px,
+      #eef0f5 5px 6px
+    );
     cursor: default;
   }
 
@@ -186,7 +190,10 @@
 /* 1 = if needed — selected, but provisional, so it reads as a lighter texture */
 .meet-cell[data-state="1"] {
   background-color: #c3cbe4;
-  background-image: radial-gradient(rgba(36, 62, 139, 0.75) 1.3px, transparent 1.3px);
+  background-image: radial-gradient(
+    rgba(36, 62, 139, 0.75) 1.3px,
+    transparent 1.3px
+  );
   background-size: 6px 6px;
 }
 
@@ -223,7 +230,8 @@
 }
 
 .meet-swatch[data-busy="true"] {
-  background: #fff repeating-linear-gradient(
+  background: #fff
+    repeating-linear-gradient(
       45deg,
       rgba(29, 39, 88, 0.3) 0 2px,
       transparent 2px 5px
@@ -269,7 +277,11 @@
   cursor: default;
 
   &[data-any="false"] {
-    background-image: repeating-linear-gradient(135deg, transparent 0 4px, #e2e5ed 4px 5px);
+    background-image: repeating-linear-gradient(
+      135deg,
+      transparent 0 4px,
+      #e2e5ed 4px 5px
+    );
   }
 }
 
@@ -342,7 +354,10 @@
 
 .meet-swatch[data-state="1"] {
   background-color: #c3cbe4;
-  background-image: radial-gradient(rgba(36, 62, 139, 0.75) 1.3px, transparent 1.3px);
+  background-image: radial-gradient(
+    rgba(36, 62, 139, 0.75) 1.3px,
+    transparent 1.3px
+  );
   background-size: 6px 6px;
 }
 
@@ -362,7 +377,11 @@
 }
 
 .meet-swatch[data-state="none"] {
-  background-image: repeating-linear-gradient(135deg, transparent 0 4px, #e2e5ed 4px 5px);
+  background-image: repeating-linear-gradient(
+    135deg,
+    transparent 0 4px,
+    #e2e5ed 4px 5px
+  );
 }
 
 /* ------------------------------ month picker ------------------------------ */
@@ -383,7 +402,9 @@
   border-radius: 10px;
   cursor: pointer;
   touch-action: none;
-  transition: background 0.1s ease, color 0.1s ease;
+  transition:
+    background 0.1s ease,
+    color 0.1s ease;
 
   &:hover:not(:disabled):not([data-on="true"]) {
     background: #eef1f9;

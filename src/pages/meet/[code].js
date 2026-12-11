@@ -1,4 +1,10 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Link } from "gatsby";
 import { motion } from "framer-motion";
 
@@ -37,8 +43,17 @@ import {
   topBlockers,
 } from "../../lib/meet/score";
 import { trackManualEdits } from "../../lib/meet/calendar";
-import { describeWindow, nameList, summarizeDates } from "../../lib/meet/format";
-import { durationLabel, localTz, rangeLabel, tzCity } from "../../lib/meet/time";
+import {
+  describeWindow,
+  nameList,
+  summarizeDates,
+} from "../../lib/meet/format";
+import {
+  durationLabel,
+  localTz,
+  rangeLabel,
+  tzCity,
+} from "../../lib/meet/time";
 
 // Stable identity so an unimported grid doesn't rebuild its presets every render.
 const EMPTY_BUSY = new Set();
@@ -57,7 +72,9 @@ const PRIMARY_BTN =
 
 export default function MeetRoom({ params, location }) {
   const code = String((params && params.code) || "").toLowerCase();
-  const isNew = /(?:\?|&)new=1(?:&|$)/.test((location && location.search) || "");
+  const isNew = /(?:\?|&)new=1(?:&|$)/.test(
+    (location && location.search) || "",
+  );
 
   const [meeting, setMeeting] = useState(null);
   const [loadError, setLoadError] = useState(null);
@@ -97,7 +114,8 @@ export default function MeetRoom({ params, location }) {
 
       setMeeting(next);
       const stored = loadIdentity(code);
-      const me = stored && (next.participants || []).find((p) => p.id === stored.id);
+      const me =
+        stored && (next.participants || []).find((p) => p.id === stored.id);
 
       if (me) {
         setIdentity({ id: me.id, name: me.name });
@@ -110,7 +128,7 @@ export default function MeetRoom({ params, location }) {
         setIdentity(null);
       }
     },
-    [code]
+    [code],
   );
 
   useEffect(() => {
@@ -142,7 +160,9 @@ export default function MeetRoom({ params, location }) {
     const id = window.setInterval(() => {
       if (document.hidden || saveTimer.current) return;
       fetchMeeting(code)
-        .then(({ meeting: found }) => found && hydrate(found, { keepMine: true }))
+        .then(
+          ({ meeting: found }) => found && hydrate(found, { keepMine: true }),
+        )
         .catch(() => {});
     }, POLL_MS);
     return () => window.clearInterval(id);
@@ -152,26 +172,32 @@ export default function MeetRoom({ params, location }) {
 
   const slots = useMemo(
     () => (meeting ? enumerateSlots(meeting) : []),
-    [meeting]
+    [meeting],
   );
   const view = useMemo(
     () => (slots.length ? buildViewGrid(slots, viewerTz) : null),
-    [slots, viewerTz]
+    [slots, viewerTz],
   );
   const group = useMemo(
     () => (meeting ? buildGroup(meeting, muted) : null),
-    [meeting, muted]
+    [meeting, muted],
   );
   const ranked = useMemo(() => (group ? rankWindows(group) : []), [group]);
   const best = useMemo(() => pickBest(ranked, 3), [ranked]);
-  const blockers = useMemo(() => (ranked.length ? topBlockers(ranked) : []), [ranked]);
-  const miss = useMemo(() => (group ? nearMiss(group, ranked) : null), [group, ranked]);
+  const blockers = useMemo(
+    () => (ranked.length ? topBlockers(ranked) : []),
+    [ranked],
+  );
+  const miss = useMemo(
+    () => (group ? nearMiss(group, ranked) : null),
+    [group, ranked],
+  );
 
   // An answer with nothing selected would silently read as "none of these work", so
   // the submit path stays closed until there's something to say.
   const hasSelection = useMemo(
     () => Boolean(mySlots && mySlots.some((state) => state !== UNAVAILABLE)),
-    [mySlots]
+    [mySlots],
   );
 
   const bestSlots = useMemo(() => spanOf(best[0]), [best]);
@@ -206,7 +232,7 @@ export default function MeetRoom({ params, location }) {
         setSaveState("error");
       }
     },
-    [code, hydrate, identity, source]
+    [code, hydrate, identity, source],
   );
 
   const scheduleSave = useCallback(
@@ -219,7 +245,7 @@ export default function MeetRoom({ params, location }) {
         flush();
       }, SAVE_DEBOUNCE_MS);
     },
-    [flush]
+    [flush],
   );
 
   // Don't let a closing tab eat the last few strokes.
@@ -245,7 +271,7 @@ export default function MeetRoom({ params, location }) {
       setSource("manual");
       scheduleSave(next);
     },
-    [scheduleSave]
+    [scheduleSave],
   );
 
   const onImport = useCallback(
@@ -258,7 +284,7 @@ export default function MeetRoom({ params, location }) {
       saveTimer.current = null;
       flush({ slots: encodeSlots(next), source: importSource });
     },
-    [flush]
+    [flush],
   );
 
   /* --------------------------------- render --------------------------------- */
@@ -298,7 +324,8 @@ export default function MeetRoom({ params, location }) {
       <header className="mb-5">
         <h1 className="text-3xl font-bold lg:text-4xl">{meeting.name}</h1>
         <p className="mt-1 text-gray-500 text-sm">
-          {summarizeDates(meeting.dates)} · {rangeLabel(meeting.startMin, meeting.endMin)} ·{" "}
+          {summarizeDates(meeting.dates)} ·{" "}
+          {rangeLabel(meeting.startMin, meeting.endMin)} ·{" "}
           {durationLabel(meeting.durationMin)}
         </p>
       </header>
@@ -322,11 +349,13 @@ export default function MeetRoom({ params, location }) {
           onReady={(next, isSubmitted) => {
             setIdentity(next);
             setSubmitted(isSubmitted);
-            const found = (meeting.participants || []).find((p) => p.id === next.id);
+            const found = (meeting.participants || []).find(
+              (p) => p.id === next.id,
+            );
             setMySlots(
               found
                 ? decodeSlots(found.slots, slotCount(meeting))
-                : emptySlots(slotCount(meeting))
+                : emptySlots(slotCount(meeting)),
             );
           }}
           setMeeting={setMeeting}
@@ -346,7 +375,10 @@ export default function MeetRoom({ params, location }) {
                 </span>
                 {headline && (
                   <>
-                    <span className="hidden text-gray-300 sm:inline" aria-hidden="true">
+                    <span
+                      className="hidden text-gray-300 sm:inline"
+                      aria-hidden="true"
+                    >
                       •
                     </span>
                     <span className="text-gray-500">
@@ -378,7 +410,9 @@ export default function MeetRoom({ params, location }) {
                 Group
                 <span
                   className={`px-2 py-0.5 ml-2 text-xs rounded-full ${
-                    tab === "group" ? "bg-white bg-opacity-20" : "bg-white text-gray-500"
+                    tab === "group"
+                      ? "bg-white bg-opacity-20"
+                      : "bg-white text-gray-500"
                   }`}
                 >
                   {group.total}
@@ -485,8 +519,8 @@ export default function MeetRoom({ params, location }) {
               {!miss && blockers.length > 0 && (
                 <p className={CALLOUT}>
                   <b>{nameList(blockers.map((b) => b.person))}</b>{" "}
-                  {blockers.length === 1 ? "is" : "are"} busy for most of the strongest
-                  times.
+                  {blockers.length === 1 ? "is" : "are"} busy for most of the
+                  strongest times.
                 </p>
               )}
 
@@ -557,7 +591,9 @@ function Shell({ title, wide, children }) {
       >
         <div className="mt-24 mb-16 min-h-screen md:mt-10">
           <section className="container mx-auto w-full">
-            <div className={`mx-auto w-11/12 ${wide ? "max-w-5xl" : "max-w-xl"}`}>
+            <div
+              className={`mx-auto w-11/12 ${wide ? "max-w-5xl" : "max-w-xl"}`}
+            >
               {children}
             </div>
           </section>
@@ -575,7 +611,9 @@ function Tab({ selected, onClick, children }) {
       aria-selected={selected}
       onClick={onClick}
       className={`inline-flex items-center px-4 py-2 text-sm font-bold rounded-full transition ${
-        selected ? "bg-gray-900 text-white" : "text-gray-500 hover:text-gray-900"
+        selected
+          ? "bg-gray-900 text-white"
+          : "text-gray-500 hover:text-gray-900"
       }`}
     >
       {children}
@@ -584,14 +622,23 @@ function Tab({ selected, onClick, children }) {
 }
 
 function SaveIndicator({ state, onRetry }) {
-  const text = { idle: "", saving: "Saving…", saved: "Saved", error: "Not saved" }[state];
+  const text = {
+    idle: "",
+    saving: "Saving…",
+    saved: "Saved",
+    error: "Not saved",
+  }[state];
   if (!text) return null;
   return (
     <span className="inline-flex items-center gap-2">
       <span className="meet-dot" data-state={state} aria-hidden="true" />
       {text}
       {state === "error" && (
-        <button type="button" className="underline hover:text-gray-700" onClick={onRetry}>
+        <button
+          type="button"
+          className="underline hover:text-gray-700"
+          onClick={onRetry}
+        >
           Retry
         </button>
       )}
@@ -665,7 +712,9 @@ function NameGate({ code, meeting, group, onReady, onPeek, setMeeting }) {
             onClick={() => {
               const next = { id: conflict.id, name: conflict.name };
               saveIdentity(code, next);
-              const found = (meeting.participants || []).find((p) => p.id === conflict.id);
+              const found = (meeting.participants || []).find(
+                (p) => p.id === conflict.id,
+              );
               onReady(next, Boolean(found && found.submittedAt));
             }}
           >

@@ -158,7 +158,9 @@ export default function EventExpenses({ record, identity, request, denied }) {
   async function remove(receipt) {
     if (
       removing ||
-      !window.confirm(`Remove this ${formatCents(receipt.amountCents)} receipt?`)
+      !window.confirm(
+        `Remove this ${formatCents(receipt.amountCents)} receipt?`,
+      )
     )
       return;
     setRemoving(receipt.id);
@@ -292,8 +294,7 @@ export default function EventExpenses({ record, identity, request, denied }) {
           </div>
           {full && (
             <p id="event-receipts-full" className="csc-events-note">
-              This event has {MAX_RECEIPTS} receipts. Remove one to add
-              another.
+              This event has {MAX_RECEIPTS} receipts. Remove one to add another.
             </p>
           )}
           {receipts.length === 0 ? (

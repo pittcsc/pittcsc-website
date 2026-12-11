@@ -90,7 +90,10 @@ test("home, about, and sponsors pages all import from the single shared stats so
   assert.match(aboutSource, /CLUB_POSITIONING\.summarySentence/);
 
   const sponsorsSource = readRepoFile("src/pages/sponsors.js");
-  assert.ok(!sponsorsSource.includes("1000+"), "sponsors.js should not hardcode 1000+");
+  assert.ok(
+    !sponsorsSource.includes("1000+"),
+    "sponsors.js should not hardcode 1000+",
+  );
   assert.match(sponsorsSource, /CLUB_STATS\.members\.value/);
   assert.match(sponsorsSource, /CLUB_STATS\.eventsPerYear\.sponsors/);
   assert.match(sponsorsSource, /CLUB_POSITIONING\.largestOrgClaim/);
@@ -131,7 +134,10 @@ test("canonical URL normalization preserves Gatsby trailing slashes and file ext
   assert.equal(normalizeCanonicalPath("/"), "/");
   assert.equal(normalizeCanonicalPath("/about"), "/about/");
   assert.equal(normalizeCanonicalPath("/about/"), "/about/");
-  assert.equal(normalizeCanonicalPath("/sponsors?ref=test#tiers"), "/sponsors/");
+  assert.equal(
+    normalizeCanonicalPath("/sponsors?ref=test#tiers"),
+    "/sponsors/",
+  );
   assert.equal(normalizeCanonicalPath("/about.md"), "/about.md");
   assert.equal(normalizeCanonicalPath("/llms.txt"), "/llms.txt");
   assert.equal(
@@ -233,7 +239,9 @@ test("sitemap includes public pages, PDF, and machine-readable files while exclu
   assert.ok(urls.includes("https://pittcsc.org/join/"));
   assert.ok(urls.includes("https://pittcsc.org/sponsors/"));
   assert.ok(
-    urls.includes("https://pittcsc.org/Pitt_CSC_Sponsorship_Package_2026-2027.pdf"),
+    urls.includes(
+      "https://pittcsc.org/Pitt_CSC_Sponsorship_Package_2026-2027.pdf",
+    ),
   );
   assert.ok(urls.includes("https://pittcsc.org/llms.txt"));
   assert.ok(urls.includes("https://pittcsc.org/llms-full.txt"));
@@ -263,7 +271,10 @@ test("sitemap includes public pages, PDF, and machine-readable files while exclu
 
   const xml = renderSitemapXml(urls);
   assert.match(xml, /^<\?xml version="1\.0" encoding="UTF-8"\?>/);
-  assert.match(xml, /<urlset xmlns="http:\/\/www\.sitemaps\.org\/schemas\/sitemap\/0\.9">/);
+  assert.match(
+    xml,
+    /<urlset xmlns="http:\/\/www\.sitemaps\.org\/schemas\/sitemap\/0\.9">/,
+  );
   assert.match(xml, /<loc>https:\/\/pittcsc\.org\/<\/loc>/);
   assert.match(xml, /<loc>https:\/\/pittcsc\.org\/llms\.txt<\/loc>/);
 });
@@ -272,7 +283,14 @@ test("robots.txt allows public pages, disallows private routes, and declares sit
   const robots = readRepoFile("static/robots.txt");
   assert.match(robots, /User-agent:\s*\*/);
   assert.match(robots, /Allow:\s*\//);
-  for (const route of ["/login", "/dashboard", "/attendance", "/meet", "/qr", "/api/"]) {
+  for (const route of [
+    "/login",
+    "/dashboard",
+    "/attendance",
+    "/meet",
+    "/qr",
+    "/api/",
+  ]) {
     assert.match(robots, new RegExp(`Disallow:\\s*${route}`));
   }
   assert.match(robots, /Sitemap:\s*https:\/\/pittcsc\.org\/sitemap\.xml/);
@@ -280,28 +298,50 @@ test("robots.txt allows public pages, disallows private routes, and declares sit
 
 test("static machine-readable files stay in sync with shared data and current leadership", () => {
   const leadership = loadLeadershipData(REPO_ROOT);
-  assert.ok(leadership.officers.length > 0, "expected current officers from src/components/data.js");
+  assert.ok(
+    leadership.officers.length > 0,
+    "expected current officers from src/components/data.js",
+  );
   assert.ok(
     leadership.initiativeLeads.length > 0,
     "expected current initiative leads from src/components/data.js",
   );
 
   assert.equal(readRepoFile("static/llms.txt"), buildLlmsTxt());
-  assert.equal(readRepoFile("static/llms-full.txt"), buildLlmsFullTxt(leadership));
+  assert.equal(
+    readRepoFile("static/llms-full.txt"),
+    buildLlmsFullTxt(leadership),
+  );
   assert.equal(readRepoFile("static/about.md"), buildAboutMarkdown(leadership));
   assert.equal(readRepoFile("static/sponsors.md"), buildSponsorsMarkdown());
-  assert.equal(readRepoFile("static/initiatives.md"), buildInitiativesMarkdown());
+  assert.equal(
+    readRepoFile("static/initiatives.md"),
+    buildInitiativesMarkdown(),
+  );
   assert.equal(readRepoFile("static/join.md"), buildJoinMarkdown());
 
   const files = buildMachineReadableFiles(leadership);
-  assert.deepEqual(Object.keys(files).sort(), [...MACHINE_READABLE_PATHS].sort());
+  assert.deepEqual(
+    Object.keys(files).sort(),
+    [...MACHINE_READABLE_PATHS].sort(),
+  );
   for (const [filePath, content] of Object.entries(files)) {
-    assert.equal(readRepoFile(`static${filePath}`), content, `static${filePath} is out of sync`);
-    assert.doesNotMatch(content, /\bSAP\b|Zhengming Wang/, `${filePath} must not pull stale content JSON`);
+    assert.equal(
+      readRepoFile(`static${filePath}`),
+      content,
+      `static${filePath} is out of sync`,
+    );
+    assert.doesNotMatch(
+      content,
+      /\bSAP\b|Zhengming Wang/,
+      `${filePath} must not pull stale content JSON`,
+    );
   }
 
   assert.ok(
-    existsSync(resolve(REPO_ROOT, "static", SPONSORSHIP_DATA.pdfPath.replace(/^\//, ""))),
+    existsSync(
+      resolve(REPO_ROOT, "static", SPONSORSHIP_DATA.pdfPath.replace(/^\//, "")),
+    ),
     "sponsorship package PDF must exist in static/",
   );
 
@@ -312,9 +352,20 @@ test("static machine-readable files stay in sync with shared data and current le
     "static/sponsors.md",
   ]) {
     const text = readRepoFile(file);
-    assert.ok(text.includes("750+"), `${file} should report confirmed 750+ members`);
-    assert.doesNotMatch(text, /1000\+/, `${file} should not retain unconfirmed 1000+ member count`);
-    assert.doesNotMatch(text, /\bSAP\b/, `${file} must not pull stale content/sponsors.json`);
+    assert.ok(
+      text.includes("750+"),
+      `${file} should report confirmed 750+ members`,
+    );
+    assert.doesNotMatch(
+      text,
+      /1000\+/,
+      `${file} should not retain unconfirmed 1000+ member count`,
+    );
+    assert.doesNotMatch(
+      text,
+      /\bSAP\b/,
+      `${file} must not pull stale content/sponsors.json`,
+    );
     assert.doesNotMatch(
       text,
       /Zhengming Wang/,
@@ -325,7 +376,12 @@ test("static machine-readable files stay in sync with shared data and current le
 
 test("human UI links machine-readable summaries and Netlify serves them as plain text", () => {
   const footer = readRepoFile("src/components/Footer.js");
-  for (const path of ["/llms.txt", "/llms-full.txt", "/about.md", "/sponsors.md"]) {
+  for (const path of [
+    "/llms.txt",
+    "/llms-full.txt",
+    "/about.md",
+    "/sponsors.md",
+  ]) {
     assert.ok(footer.includes(`href="${path}"`), `Footer must link to ${path}`);
   }
 
@@ -341,14 +397,22 @@ test("human UI links machine-readable summaries and Netlify serves them as plain
   for (const path of MACHINE_READABLE_PATHS) {
     assert.match(
       netlify,
-      new RegExp(`for = "${path.replace(".", "\\.")}"[\\s\\S]*?Content-Type = "text/plain; charset=utf-8"`),
+      new RegExp(
+        `for = "${path.replace(".", "\\.")}"[\\s\\S]*?Content-Type = "text/plain; charset=utf-8"`,
+      ),
       `netlify.toml must serve ${path} as text/plain; charset=utf-8`,
     );
   }
 
-  assert.equal(CLUB_SOCIALS.instagram, "https://www.instagram.com/csc.at.pitt/");
+  assert.equal(
+    CLUB_SOCIALS.instagram,
+    "https://www.instagram.com/csc.at.pitt/",
+  );
   assert.equal(CLUB_SOCIALS.x, "https://x.com/CSC_at_Pitt");
-  assert.equal(CLUB_SOCIALS.linkedin, "https://www.linkedin.com/company/cscatpitt/");
+  assert.equal(
+    CLUB_SOCIALS.linkedin,
+    "https://www.linkedin.com/company/cscatpitt/",
+  );
   assert.equal(CLUB_SOCIALS.github, "https://github.com/pittcsc");
   assert.equal(
     CLUB_POSITIONING.largestOrgClaim,
@@ -379,9 +443,18 @@ test("initiatives Markdown lists every initiative shown on /initiatives/", () =>
   const markdown = buildInitiativesMarkdown();
   const page = readRepoFile("src/pages/initiatives.js");
   for (const item of CLUB_INITIATIVES) {
-    assert.ok(page.includes(`title: "${item.title}"`), `${item.title} missing from initiatives.js`);
-    assert.ok(page.includes(`link: "${item.link}"`), `${item.link} missing from initiatives.js`);
-    assert.ok(markdown.includes(`[${item.title}](`), `${item.title} missing from initiatives.md`);
+    assert.ok(
+      page.includes(`title: "${item.title}"`),
+      `${item.title} missing from initiatives.js`,
+    );
+    assert.ok(
+      page.includes(`link: "${item.link}"`),
+      `${item.link} missing from initiatives.js`,
+    );
+    assert.ok(
+      markdown.includes(`[${item.title}](`),
+      `${item.title} missing from initiatives.md`,
+    );
   }
   const pageTitleCount = (page.match(/^\s+title: "/gm) || []).length;
   assert.equal(pageTitleCount, CLUB_INITIATIVES.length);
@@ -413,10 +486,15 @@ test("homepage links each named program to its initiative page", () => {
     ["Industry Recruiting Events", "/initiatives/industry-recruiting"],
   ]) {
     assert.ok(
-      CLUB_INITIATIVES.some((item) => item.title === title && item.link === link),
+      CLUB_INITIATIVES.some(
+        (item) => item.title === title && item.link === link,
+      ),
       `${link} is not a known initiative page`,
     );
-    assert.ok(home.includes(`to="${link}/"`), `homepage must link ${title} to ${link}/`);
+    assert.ok(
+      home.includes(`to="${link}/"`),
+      `homepage must link ${title} to ${link}/`,
+    );
   }
   assert.match(home, /href=\{CLUB_SOCIALS\.steelhacks\}/);
   assert.equal(CLUB_SOCIALS.steelhacks, "https://steelhacks.org");
