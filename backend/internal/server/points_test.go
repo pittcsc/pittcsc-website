@@ -56,6 +56,16 @@ func (s *pointsStub) Withdraw(_ context.Context, userID, claimID string) (points
 func (s *pointsStub) StaffList(context.Context, int) (points.StaffPage, error) {
 	return points.StaffPage{Claims: []points.Claim{}}, nil
 }
+func (s *pointsStub) StaffSummary(context.Context) (points.Summary, error) {
+	return points.Summary{
+		Activities: []points.ActivityTotal{{
+			Code: "paper", Label: "Research paper read", Points: 10, Awarded: 1,
+		}},
+		Members: []points.MemberTotal{{
+			ID: fixtureClaimID, Name: "Ada Lovelace", Points: 10, Claims: 1,
+		}},
+	}, nil
+}
 func (s *pointsStub) Moderate(_ context.Context, actorID, claimID, action, reason string) (points.Claim, error) {
 	s.actorID, s.claimID, s.action, s.reason = actorID, claimID, action, reason
 	return points.Claim{ID: claimID}, nil
@@ -152,6 +162,15 @@ func TestLeaderboardAndModerationAuthorization(t *testing.T) {
 	}
 	if w := pointRequest([]string{"staff"}, s, "GET", "/staff/points/claims", "", "valid"); w.Code != 200 {
 		t.Fatal("staff list failed")
+	}
+	if w := pointRequest(nil, s, "GET", "/staff/points/summary", "", "valid"); w.Code != 403 {
+		t.Fatal("member reached point summary")
+	}
+	if w := pointRequest([]string{"staff"}, s, "GET", "/staff/points/summary", "", ""); w.Code != 401 {
+		t.Fatal("anonymous point summary accepted")
+	}
+	if w := pointRequest([]string{"staff"}, s, "GET", "/staff/points/summary", "", "valid"); w.Code != 200 || !strings.Contains(w.Body.String(), `"name":"Ada Lovelace"`) || !strings.Contains(w.Body.String(), `"points":10`) || w.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("staff summary failed: %d %s", w.Code, w.Body.String())
 	}
 	r := httptest.NewRequest("OPTIONS", "/points/claims", nil)
 	r.Header.Set("Origin", "http://localhost:8000")
