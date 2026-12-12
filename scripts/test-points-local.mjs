@@ -321,6 +321,26 @@ async function main() {
       "Staff cannot inspect claims",
     );
     check(
+      (await api(member, "/staff/points/summary")).status === 403,
+      "Member reached staff point summary",
+    );
+    const summaryBefore = await (
+      await api(staff, "/staff/points/summary")
+    ).json();
+    const memberBefore = summaryBefore.members.find(
+      (item) => item.id === member.id,
+    );
+    const paperBefore = summaryBefore.activities.find(
+      (item) => item.code === "paper",
+    );
+    check(
+      memberBefore?.points >= 10 &&
+        memberBefore.claims >= 1 &&
+        paperBefore?.points >= 10 &&
+        paperBefore.awarded >= 1,
+      "Staff summary omitted the award",
+    );
+    check(
       (
         await api(staff, `/staff/points/claims/${claim.id}/revoke`, "POST", {
           reason: "Invalid fixture",
@@ -334,6 +354,21 @@ async function main() {
         revoked.claims[0].statusReason === "Invalid fixture",
       "Revocation not visible to owner",
     );
+    const summaryRevoked = await (
+      await api(staff, "/staff/points/summary")
+    ).json();
+    const memberRevoked = summaryRevoked.members.find(
+      (item) => item.id === member.id,
+    );
+    const paperRevoked = summaryRevoked.activities.find(
+      (item) => item.code === "paper",
+    );
+    check(
+      memberBefore.points - (memberRevoked?.points ?? 0) === 10 &&
+        paperBefore.awarded - paperRevoked.awarded === 1 &&
+        paperRevoked.revoked >= 1,
+      "Summary kept revoked points",
+    );
     check(
       (
         await api(staff, `/staff/points/claims/${claim.id}/restore`, "POST", {
@@ -341,6 +376,14 @@ async function main() {
         })
       ).status === 200,
       "Staff restore failed",
+    );
+    const summaryRestored = await (
+      await api(staff, "/staff/points/summary")
+    ).json();
+    check(
+      summaryRestored.members.find((item) => item.id === member.id)?.points ===
+        memberBefore.points,
+      "Summary missed the restored award",
     );
     stage = "leaderboard opt-out";
     check(

@@ -253,6 +253,69 @@ func (s Store) StaffList(ctx context.Context, page int) (StaffPage, error) {
 	return result, rows.Err()
 }
 
+const staffSummaryMembersSQL = `
+	select p.auth_user_id::text,
+		coalesce(nullif(btrim(concat_ws(' ', coalesce(p.preferred_name, p.first_name), p.last_name)), ''), 'CSC member'),
+		sum(c.points_awarded)::integer,
+		count(*)::integer
+	from csc.point_claims c
+	join csc.profiles p on p.auth_user_id = c.auth_user_id
+	where c.status = 'awarded'
+	group by p.auth_user_id, p.preferred_name, p.first_name, p.last_name
+	having sum(c.points_awarded) > 0
+	order by sum(c.points_awarded) desc,
+		lower(coalesce(nullif(btrim(concat_ws(' ', coalesce(p.preferred_name, p.first_name), p.last_name)), ''), 'CSC member')),
+		p.auth_user_id`
+
+// StaffSummary totals awarded points for the staff charts. Withdrawn and
+// revoked claims contribute no points. Members with no awarded points are
+// omitted.
+func (s Store) StaffSummary(ctx context.Context) (Summary, error) {
+	summary := Summary{Activities: []ActivityTotal{}, Members: []MemberTotal{}}
+	activities, err := s.DB.Query(ctx, `
+		select v.code, v.label,
+			coalesce(sum(c.points_awarded) filter (where c.status = 'awarded'), 0)::integer,
+			(count(c.id) filter (where c.status = 'awarded'))::integer,
+			(count(c.id) filter (where c.status = 'revoked'))::integer,
+			(count(c.id) filter (where c.status = 'withdrawn'))::integer
+		from csc.point_categories v
+		left join csc.point_claims c on c.category_code = v.code
+		group by v.code, v.label, v.active
+		having count(c.id) > 0 or v.active
+		order by v.label, v.code`)
+	if err != nil {
+		return Summary{}, err
+	}
+	defer activities.Close()
+	for activities.Next() {
+		var item ActivityTotal
+		if err := activities.Scan(&item.Code, &item.Label, &item.Points, &item.Awarded, &item.Revoked, &item.Withdrawn); err != nil {
+			return Summary{}, err
+		}
+		summary.Activities = append(summary.Activities, item)
+	}
+	if err := activities.Err(); err != nil {
+		return Summary{}, err
+	}
+
+	members, err := s.DB.Query(ctx, staffSummaryMembersSQL)
+	if err != nil {
+		return Summary{}, err
+	}
+	defer members.Close()
+	for members.Next() {
+		var item MemberTotal
+		if err := members.Scan(&item.ID, &item.Name, &item.Points, &item.Claims); err != nil {
+			return Summary{}, err
+		}
+		summary.Members = append(summary.Members, item)
+	}
+	if err := members.Err(); err != nil {
+		return Summary{}, err
+	}
+	return summary, nil
+}
+
 func (s Store) Withdraw(ctx context.Context, userID, claimID string) (Claim, error) {
 	return s.change(ctx, userID, claimID, userID, "withdraw", "")
 }

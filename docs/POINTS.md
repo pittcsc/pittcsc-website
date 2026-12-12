@@ -38,6 +38,12 @@ Foundry event eligibility, while the legacy `foundry` role remains separate.
   claim; staff can revoke, restore, or correct one with an audit reason. Revoked
   reasons are visible to the owner.
 
+**Visualize** on Point claims (`/dashboard/staff/point-claims?view=visualize`)
+replaces the review list with two charts: awarded points by activity, and
+awarded points by member. The member chart lists every person with awarded
+points and leaves out anyone at zero. Choosing a member's name opens that
+profile under Members. Back returns to the review list.
+
 ## Foundry status
 
 **Foundry** (`/dashboard/foundry`) explains the rules, shows the owner's
@@ -87,6 +93,7 @@ access. The public Gatsby build contains no point or claim data.
 | `GET /points/leaderboard/{id}/submissions?page=1` | Active, completed account | 20 newest submissions per page for an eligible member with leaderboard sharing enabled. Staff reasons stay private. |
 | `GET /points/foundry`                             | Owner                     | Name, 30-day points, threshold, window, active flag, `activeUntil`, and `grantExpiresAt`                            |
 | `GET /staff/points/claims?page=1`                 | Staff                     | 20 newest claims per page                                                                                           |
+| `GET /staff/points/summary`                       | Staff                     | Awarded points by activity and by member, plus claim counts by status                                               |
 | `POST /staff/points/claims/{id}/revoke`           | Staff                     | Revoke with `{reason}`                                                                                              |
 | `POST /staff/points/claims/{id}/restore`          | Staff                     | Restore with `{reason}`                                                                                             |
 | `PUT /staff/points/claims/{id}`                   | Staff                     | Correct with `{category,url,reason}`                                                                                |
