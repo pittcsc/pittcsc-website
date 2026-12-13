@@ -242,15 +242,22 @@ function ResumeReviewsWorkspace({ identity }) {
     const totalComments = state.comments.length;
     const resolvedCount = state.comments.filter((c) => c.resolved).length;
     const reviewsReceived = myResumeMeta.reviews?.length || 0;
-    const revisionsCount = (myResumeMeta.archives?.length || 0) + 1;
+    const pastVersions = new Set([
+      ...(myResumeMeta.reviews || [])
+        .map((review) => review.resumeAssetId)
+        .filter((id) => id && id !== myResumeMeta.currentResumeAssetId),
+      ...(myResumeMeta.archives || []).map((archive) => archive.archivedAt),
+    ]).size;
+    const hasHistory = reviewsReceived > 0 || myResumeMeta.archives?.length > 0;
     const remaining = Math.max(0, totalComments - resolvedCount);
     return {
-      hasResume: Boolean(myResumeMeta.resumeAssetId),
+      hasResume: Boolean(myResumeMeta.currentResumeAssetId),
+      hasHistory,
       reviewsReceived,
       totalComments,
       resolvedCount,
       remaining,
-      revisionsCount,
+      pastVersions,
       updatedAt: myResumeMeta.resumeUpdatedAt,
     };
   }, [myResumeMeta]);
@@ -335,6 +342,17 @@ function ResumeReviewsWorkspace({ identity }) {
                 Upload your PDF resume and enable profile sharing in My Account
                 to start receiving peer feedback.
               </p>
+              {myStats?.hasHistory && (
+                <button
+                  type="button"
+                  className="csc-rrb-control-btn"
+                  onClick={() =>
+                    setReviewTarget({ id: identity.id, initialTab: "history" })
+                  }
+                >
+                  Review history
+                </button>
+              )}
             </div>
           ) : (
             <div className="csc-rrb-my-body">
@@ -342,9 +360,8 @@ function ResumeReviewsWorkspace({ identity }) {
                 <div>
                   <h2>Your resume</h2>
                   <p className="csc-rrb-meta">
-                    Version {myStats.revisionsCount}
                     {myStats.updatedAt
-                      ? ` · Updated ${formatRelativeTime(myStats.updatedAt)}`
+                      ? `Uploaded ${formatRelativeTime(myStats.updatedAt)}`
                       : ""}
                   </p>
                 </div>
@@ -365,8 +382,8 @@ function ResumeReviewsWorkspace({ identity }) {
                   </strong>
                 </div>
                 <div className="csc-rrb-stat-item">
-                  <span className="csc-rrb-meta">Revisions</span>
-                  <strong>{myStats.revisionsCount}</strong>
+                  <span className="csc-rrb-meta">Earlier reviewed PDFs</span>
+                  <strong>{myStats.pastVersions}</strong>
                 </div>
               </div>
 
@@ -386,10 +403,11 @@ function ResumeReviewsWorkspace({ identity }) {
                       setReviewTarget({
                         id: identity.id,
                         name: identity.name || "Your resume",
+                        initialTab: "history",
                       })
                     }
                   >
-                    Revision history
+                    Review history
                   </button>
                   <button
                     type="button"
@@ -688,6 +706,7 @@ function ResumeReviewsWorkspace({ identity }) {
           onClose={() => setReviewTarget(null)}
           memberId={reviewTarget.id}
           memberName={reviewTarget.name}
+          initialTab={reviewTarget.initialTab}
           identity={identity}
           defaultTheme="light"
           backLabel="Resume Reviews"

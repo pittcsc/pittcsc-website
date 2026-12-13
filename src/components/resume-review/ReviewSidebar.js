@@ -54,6 +54,8 @@ export default function ReviewSidebar({
   onRestoreDismissed,
   onCollapse,
   revisions,
+  reviews = [],
+  onSelectReview,
   onRestoreRevision,
   restoringRevisionId,
   archives = [],
@@ -613,6 +615,18 @@ export default function ReviewSidebar({
 
         {activeTab === "history" && (
           <div className="flex flex-col">
+            {reviews.map((review) => (
+              <div key={review.id} className="csc-rr-section">
+                <button
+                  type="button"
+                  className="csc-rr-btn is-subtle"
+                  onClick={() => onSelectReview(review.id)}
+                >
+                  {review.title || review.createdByName || "Review"} ·{" "}
+                  {new Date(review.updatedAt).toLocaleDateString()}
+                </button>
+              </div>
+            ))}
             {archives.length > 0 && (
               <>
                 <div

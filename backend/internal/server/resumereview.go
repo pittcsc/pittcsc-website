@@ -43,6 +43,10 @@ type archiveReviewStore interface {
 	GetArchivePDF(context.Context, string, string, string, bool) ([]byte, error)
 }
 
+type resumePDFStore interface {
+	ResumePDF(context.Context, string, string, string, bool) ([]byte, error)
+}
+
 type authorizedAudioStore interface {
 	GetAudioAuthorized(context.Context, string, string, string, bool) (resumereview.AudioBlob, error)
 }
@@ -78,6 +82,8 @@ func writeResumeReviewError(w http.ResponseWriter, err error) {
 		writeJSONError(w, http.StatusForbidden, "You do not have permission to edit this resume review.")
 	case errors.Is(err, resumereview.ErrConflict):
 		writeJSONError(w, http.StatusConflict, "This resume review was updated elsewhere. Reload the latest version before saving.")
+	case errors.Is(err, resumereview.ErrResumeChanged):
+		writeJSONError(w, http.StatusConflict, "The resume PDF changed. Copy any unsaved feedback before opening the current resume.")
 	case errors.Is(err, resumereview.ErrInvalid):
 		writeJSONError(w, http.StatusBadRequest, "Check your resume review payload and try again.")
 	case errors.Is(err, resumereview.ErrAudioTooLarge):
@@ -208,6 +214,28 @@ func registerResumeReviewRoutes(mux *http.ServeMux, authentication authenticator
 			return
 		}
 		writeJSON(w, detail)
+	}))
+
+	mux.HandleFunc("GET /members/{id}/resume-review/pdf/{assetId}", member(10*time.Second, func(w http.ResponseWriter, r *http.Request, identity auth.Identity, record profile.Record) {
+		candidateID, assetID := r.PathValue("id"), r.PathValue("assetId")
+		if !memberIDPattern.MatchString(candidateID) || !memberIDPattern.MatchString(assetID) {
+			writeResumeReviewError(w, resumereview.ErrNotFound)
+			return
+		}
+		pdfStore, ok := store.(resumePDFStore)
+		if !ok {
+			writeResumeReviewError(w, auth.ErrUnavailable)
+			return
+		}
+		pdf, err := pdfStore.ResumePDF(r.Context(), candidateID, assetID, identity.ID, slices.Contains(record.Roles, "staff"))
+		if err != nil {
+			writeResumeReviewError(w, err)
+			return
+		}
+		w.Header().Set("Content-Type", "application/pdf")
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		_, _ = w.Write(pdf)
 	}))
 
 	mux.HandleFunc("GET /members/{id}/resume-review/archives/{archiveId}/pdf", member(10*time.Second, func(w http.ResponseWriter, r *http.Request, identity auth.Identity, record profile.Record) {

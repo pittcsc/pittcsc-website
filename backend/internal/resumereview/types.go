@@ -16,6 +16,7 @@ var (
 	ErrNotFound         = errors.New("resume review not found")
 	ErrForbidden        = errors.New("resume review access denied")
 	ErrConflict         = errors.New("resume review version conflict")
+	ErrResumeChanged    = errors.New("resume PDF changed")
 	ErrInvalid          = errors.New("invalid resume review input")
 	ErrAudioTooLarge    = errors.New("voice note exceeds 5 MB limit")
 	ErrUnsupportedAudio = errors.New("unsupported audio media type")
@@ -38,30 +39,32 @@ type ReviewSummary struct {
 	CommentCount  int       `json:"commentCount"`
 	StrokeCount   int       `json:"strokeCount"`
 	UpdatedAt     time.Time `json:"updatedAt"`
+	ResumeAssetID *string   `json:"resumeAssetId"`
 }
 
 // UpdatedAt is nil until a review row exists, so the zero time never reaches
 // clients as a real date. ResumeUpdatedAt is separate because the review changes
 // on each comment, and clients need the upload time of the file itself.
 type Review struct {
-	ID              string            `json:"id"`
-	CandidateUserID string            `json:"candidateUserId"`
-	CandidateName   string            `json:"candidateName"`
-	Title           string            `json:"title"`
-	CreatedBy       *string           `json:"createdBy"`
-	CreatedByName   string            `json:"createdByName"`
-	ResumeAssetID   *string           `json:"resumeAssetId"`
-	ShareToken      *string           `json:"shareToken"`
-	SharePermission string            `json:"sharePermission"`
-	Annotations     json.RawMessage   `json:"annotationsJson"`
-	Version         int               `json:"version"`
-	UpdatedBy       *string           `json:"updatedBy"`
-	UpdatedAt       *time.Time        `json:"updatedAt"`
-	ResumeUpdatedAt *time.Time        `json:"resumeUpdatedAt"`
-	Revisions       []RevisionSummary `json:"revisions"`
-	AudioNotes      []AudioMeta       `json:"audioNotes"`
-	Reviews         []ReviewSummary   `json:"reviews"`
-	Archives        []ArchiveSummary  `json:"archives"`
+	ID                   string            `json:"id"`
+	CandidateUserID      string            `json:"candidateUserId"`
+	CandidateName        string            `json:"candidateName"`
+	Title                string            `json:"title"`
+	CreatedBy            *string           `json:"createdBy"`
+	CreatedByName        string            `json:"createdByName"`
+	ResumeAssetID        *string           `json:"resumeAssetId"`
+	CurrentResumeAssetID *string           `json:"currentResumeAssetId"`
+	ShareToken           *string           `json:"shareToken"`
+	SharePermission      string            `json:"sharePermission"`
+	Annotations          json.RawMessage   `json:"annotationsJson"`
+	Version              int               `json:"version"`
+	UpdatedBy            *string           `json:"updatedBy"`
+	UpdatedAt            *time.Time        `json:"updatedAt"`
+	ResumeUpdatedAt      *time.Time        `json:"resumeUpdatedAt"`
+	Revisions            []RevisionSummary `json:"revisions"`
+	AudioNotes           []AudioMeta       `json:"audioNotes"`
+	Reviews              []ReviewSummary   `json:"reviews"`
+	Archives             []ArchiveSummary  `json:"archives"`
 }
 
 type ArchiveSummary struct {
@@ -113,6 +116,7 @@ type SaveInput struct {
 	Annotations     json.RawMessage `json:"annotationsJson"`
 	Summary         string          `json:"summary"`
 	ExpectedVersion *int            `json:"expectedVersion,omitempty"`
+	ResumeAssetID   *string         `json:"resumeAssetId,omitempty"`
 }
 
 type RespondInput struct {

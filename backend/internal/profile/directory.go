@@ -137,7 +137,7 @@ func (s Store) Directory(ctx context.Context, search DirectorySearch) (Directory
 			where r.auth_user_id = p.auth_user_id and r.role = 'alumni')
 			and p.graduation_year <= extract(year from statement_timestamp() at time zone 'America/New_York')::integer)
 		and (not $4 or (p.details_shared and p.resume_asset_id is not null))
-		and (not $5 or ($6 <> '' and exists(select 1 from csc.resume_reviews rr2
+		and (not $5 or ($6 <> '' and exists(select 1 from csc.visible_resume_reviews rr2
 			where rr2.candidate_user_id = p.auth_user_id and rr2.created_by = nullif($6, '')::uuid)))`
 	if err := s.DB.QueryRow(ctx, `select count(*) from csc.profiles p join auth.users u
 		on u.id = p.auth_user_id where `+where,
@@ -168,7 +168,7 @@ func (s Store) Directory(ctx context.Context, search DirectorySearch) (Directory
 		coalesce(stats.comment_count, 0),
 		coalesce(stats.resolved_count, 0),
 		coalesce(arch.archive_count, 0),
-		($4 and $6 <> '' and exists(select 1 from csc.resume_reviews rr2 where rr2.candidate_user_id = p.auth_user_id and rr2.created_by = nullif($6, '')::uuid)),
+		($4 and $6 <> '' and exists(select 1 from csc.visible_resume_reviews rr2 where rr2.candidate_user_id = p.auth_user_id and rr2.created_by = nullif($6, '')::uuid)),
 		stats.last_activity_at
 		from csc.profiles p join auth.users u on u.id = p.auth_user_id
 		left join lateral (
@@ -180,13 +180,15 @@ func (s Store) Directory(ctx context.Context, search DirectorySearch) (Directory
 					where (elem->>'resolved') = 'true'
 				) else 0 end), 0)::integer as resolved_count,
 				coalesce(max(rr.updated_at), (select pa.updated_at from csc.profile_assets pa where pa.id = p.resume_asset_id)) as last_activity_at
-			from csc.resume_reviews rr
+			from csc.visible_resume_reviews rr
 			where $4 and rr.candidate_user_id = p.auth_user_id and rr.resume_asset_id = p.resume_asset_id
 		) stats on $4
 		left join lateral (
-			select count(distinct a.resume_sha256)::integer as archive_count
-			from csc.resume_review_archives a
-			where $4 and a.candidate_user_id = p.auth_user_id
+			select (
+				(select count(distinct a.archived_at) from csc.resume_review_archives a where a.candidate_user_id = p.auth_user_id)
+				+ (select count(distinct r.resume_asset_id) from csc.visible_resume_reviews r
+					where r.candidate_user_id = p.auth_user_id and r.resume_asset_id <> p.resume_asset_id)
+			)::integer as archive_count where $4
 		) arch on $4
 		where `+where+` order by `+orderBy+`
 		limit $7 offset $8`, search.Name, search.Company, search.Alumni, search.HasResume, search.ReviewedByMe, search.ViewerID, DirectoryPageSize, (search.Page-1)*DirectoryPageSize)

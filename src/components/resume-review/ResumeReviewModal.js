@@ -121,6 +121,7 @@ export default function ResumeReviewModal({
   identity,
   defaultTheme = "dark",
   initialOpenShare = false,
+  initialTab = "comments",
   backLabel = "",
 }) {
   if (!open || typeof document === "undefined") return null;
@@ -134,6 +135,7 @@ export default function ResumeReviewModal({
       identity={identity}
       defaultTheme={defaultTheme}
       initialOpenShare={initialOpenShare}
+      initialTab={initialTab}
       backLabel={backLabel}
     />,
     document.body,
@@ -148,6 +150,7 @@ function ResumeReviewDialog({
   identity,
   defaultTheme,
   initialOpenShare,
+  initialTab,
   backLabel,
 }) {
   const { fits, hasFit } = useResumeReviewViewport();
@@ -191,7 +194,7 @@ function ResumeReviewDialog({
   const [strokeWidth, setStrokeWidth] = useState(3);
   const [zoomMode, setZoomMode] = useState("fit-page");
 
-  const [activeTab, setActiveTab] = useState("comments");
+  const [activeTab, setActiveTab] = useState(initialTab);
   const [activeCommentId, setActiveCommentId] = useState(null);
   const [sidebarSide, setSidebarSide] = useState("right");
   const [sidebarWidth, setSidebarWidth] = useState(370);
@@ -238,17 +241,30 @@ function ResumeReviewDialog({
   const isNewUnsavedReview = Boolean(
     identity?.id && !isSharedMode && !reviewMeta?.id,
   );
+  const onCurrentResume = Boolean(
+    reviewMeta?.resumeAssetId &&
+    reviewMeta.resumeAssetId === reviewMeta.currentResumeAssetId,
+  );
   const canEditFeedback =
-    !viewingArchivePdf && !isSharedMode && (isCreator || isNewUnsavedReview);
+    !loading &&
+    !viewingArchivePdf &&
+    onCurrentResume &&
+    !isSharedMode &&
+    (isCreator || isNewUnsavedReview);
   const canAddSharedComment =
     !viewingArchivePdf &&
     isSharedMode &&
     reviewMeta?.sharePermission === "comment";
   const canComment = canEditFeedback || canAddSharedComment;
   const canRespondToFeedback =
-    !viewingArchivePdf && !isSharedMode && isOwner && Boolean(reviewMeta?.id);
+    !viewingArchivePdf &&
+    onCurrentResume &&
+    !isSharedMode &&
+    isOwner &&
+    Boolean(reviewMeta?.id);
   const canForkReview =
     !viewingArchivePdf &&
+    onCurrentResume &&
     !isSharedMode &&
     Boolean(identity?.id) &&
     Boolean(reviewMeta?.id) &&
@@ -263,9 +279,24 @@ function ResumeReviewDialog({
   const effectiveCanEdit = canEditFeedback;
 
   const canManageShare = useMemo(() => {
-    if (isSharedMode || !identity?.id || !reviewMeta?.id) return false;
+    if (
+      isSharedMode ||
+      !onCurrentResume ||
+      viewingArchivePdf ||
+      !identity?.id ||
+      !reviewMeta?.id
+    )
+      return false;
     return isOwner || isStaff;
-  }, [isSharedMode, identity?.id, reviewMeta?.id, isOwner, isStaff]);
+  }, [
+    isSharedMode,
+    onCurrentResume,
+    viewingArchivePdf,
+    identity?.id,
+    reviewMeta?.id,
+    isOwner,
+    isStaff,
+  ]);
 
   const flushSave = useCallback(
     async (summaryOverride) => {
@@ -281,6 +312,7 @@ function ResumeReviewDialog({
       const payload = {
         annotationsJson: latestStateRef.current,
         summary: summaryOverride || dirtySummaryRef.current || "Updated review",
+        resumeAssetId: reviewMeta?.resumeAssetId,
         ...(typeof latestVersionRef.current === "number"
           ? { expectedVersion: latestVersionRef.current }
           : {}),
@@ -344,6 +376,7 @@ function ResumeReviewDialog({
       memberId,
       identity?.id,
       selectedReviewId,
+      reviewMeta?.resumeAssetId,
     ],
   );
 
@@ -491,7 +524,23 @@ function ResumeReviewDialog({
     return () => dialog.close();
   }, [fits]);
 
-  // Load resume PDF + review state
+  const fetchResumeVersion = useCallback(
+    async (assetId, signal) => {
+      if (!assetId) return null;
+      const blob = await request(
+        `/members/${memberId}/resume-review/pdf/${assetId}`,
+        {
+          userID: identity.id,
+          signal,
+          responseType: "blob",
+        },
+      );
+      return new Uint8Array(await blob.arrayBuffer());
+    },
+    [request, memberId, identity?.id],
+  );
+
+  // Load the PDF identified by the review, never a separate mutable "current" PDF.
   useEffect(() => {
     if (!hasFit) return;
     const controller = new AbortController();
@@ -513,30 +562,26 @@ function ResumeReviewDialog({
             }),
           ]);
           meta = m;
-          pdfBuffer = buf;
+          pdfBuffer = new Uint8Array(buf);
         } else {
-          const [m, blob] = await Promise.all([
-            request(`/members/${memberId}/resume-review`, {
-              userID: identity.id,
-              signal: controller.signal,
-            }),
-            request(`/members/${memberId}/resume`, {
-              userID: identity.id,
-              responseType: "blob",
-              signal: controller.signal,
-            }),
-          ]);
-          meta = m;
-          pdfBuffer = await blob.arrayBuffer();
+          meta = await request(`/members/${memberId}/resume-review`, {
+            userID: identity.id,
+            signal: controller.signal,
+          });
+          pdfBuffer = await fetchResumeVersion(
+            meta?.resumeAssetId,
+            controller.signal,
+          );
         }
         if (controller.signal.aborted) return;
 
         const normalized = normalizeReviewState(meta?.annotationsJson);
         setReviewMeta(meta);
         setSelectedReviewId(meta?.id || "");
+        latestVersionRef.current = meta?.version;
         setReviewState(normalized);
         setStrokeHistory(createStrokeHistory(normalized.strokes));
-        setPdfBytes(new Uint8Array(pdfBuffer));
+        setPdfBytes(pdfBuffer);
         setSaveStatus("saved");
       } catch (err) {
         if (!controller.signal.aborted) {
@@ -552,7 +597,15 @@ function ResumeReviewDialog({
 
     void load();
     return () => controller.abort();
-  }, [hasFit, isSharedMode, shareToken, memberId, identity?.id, request]);
+  }, [
+    hasFit,
+    isSharedMode,
+    shareToken,
+    memberId,
+    identity?.id,
+    request,
+    fetchResumeVersion,
+  ]);
 
   const handlePageItemsExtracted = useCallback((pageNumber, items, size) => {
     setExtractedPages((prev) => ({
@@ -849,7 +902,13 @@ function ResumeReviewDialog({
   };
 
   const handleSelectReview = async (nextReviewId) => {
-    if (!nextReviewId || nextReviewId === selectedReviewId || isSharedMode)
+    if (
+      (nextReviewId &&
+        nextReviewId === selectedReviewId &&
+        !viewingArchivePdf) ||
+      isSharedMode ||
+      loading
+    )
       return;
     if (dirtyRef.current) {
       const saved = await flushSave();
@@ -862,20 +921,35 @@ function ResumeReviewDialog({
         return;
       }
     }
+    setLoading(true);
     try {
-      const meta = await request(
-        `/members/${memberId}/resume-review?reviewId=${encodeURIComponent(nextReviewId)}`,
-        { userID: identity.id },
-      );
+      const query = nextReviewId
+        ? `?reviewId=${encodeURIComponent(nextReviewId)}`
+        : "";
+      const meta = await request(`/members/${memberId}/resume-review${query}`, {
+        userID: identity.id,
+      });
+      const bytes = await fetchResumeVersion(meta?.resumeAssetId);
+      setPdfBytes(bytes);
       applyLoadedReview(meta);
+      setActiveTab("comments");
     } catch (err) {
       setSaveStatus("error");
       setSaveError(err?.message || "Could not switch review.");
+    } finally {
+      setLoading(false);
     }
   };
 
   const handleCreateNewReview = async () => {
-    if (!identity?.id || isSharedMode || creatingReview) return;
+    if (
+      !identity?.id ||
+      isSharedMode ||
+      creatingReview ||
+      loading ||
+      !reviewMeta?.currentResumeAssetId
+    )
+      return;
     if (dirtyRef.current) {
       const saved = await flushSave();
       if (
@@ -897,6 +971,7 @@ function ResumeReviewDialog({
         contentType: "application/json",
         body: JSON.stringify({ title: `Review #${count} (${author})` }),
       });
+      setPdfBytes(await fetchResumeVersion(created.resumeAssetId));
       applyLoadedReview(created);
     } catch (err) {
       setSaveStatus("error");
@@ -942,11 +1017,13 @@ function ResumeReviewDialog({
         {
           userID: identity.id,
           method: "DELETE",
+          responseType: "empty",
         },
       );
       const nextReview = await request(`/members/${memberId}/resume-review`, {
         userID: identity.id,
       });
+      setPdfBytes(await fetchResumeVersion(nextReview?.resumeAssetId));
       applyLoadedReview(nextReview);
     } catch (err) {
       setSaveStatus("error");
@@ -1072,22 +1149,31 @@ function ResumeReviewDialog({
                       className="csc-rr-select"
                       aria-label="Select resume review thread"
                       value={selectedReviewId || reviewMeta.id || ""}
+                      disabled={loading || creatingReview || deletingReview}
                       onChange={(e) => void handleSelectReview(e.target.value)}
                     >
+                      <option value="">
+                        {reviewMeta.currentResumeAssetId
+                          ? "Current resume"
+                          : "Review history"}
+                      </option>
                       {reviewMeta.reviews.map((rev, idx) => (
                         <option key={rev.id} value={rev.id}>
                           {rev.title || `Review #${idx + 1}`} (
                           {rev.commentCount} comments)
+                          {rev.resumeAssetId !== reviewMeta.currentResumeAssetId
+                            ? " · Earlier resume"
+                            : ""}
                         </option>
                       ))}
                     </select>
                   )}
-                {identity?.id && (
+                {identity?.id && reviewMeta.currentResumeAssetId && (
                   <button
                     type="button"
                     className="csc-rr-btn"
                     style={{ height: 30, fontSize: "0.75rem" }}
-                    disabled={creatingReview || deletingReview}
+                    disabled={loading || creatingReview || deletingReview}
                     onClick={() => void handleCreateNewReview()}
                     title="Start a brand new review on top of a clean resume"
                   >
@@ -1127,15 +1213,17 @@ function ResumeReviewDialog({
                 {canAddSharedComment ? "Comment only" : "View only"}
               </span>
             )}
-            {!isSharedMode && reviewMeta?.id && !isCreator && (
-              <span className="csc-rr-meta-status">
-                <FontAwesomeIcon icon={faLock} />
-                Read only
-                {reviewMeta?.createdByName
-                  ? ` · by ${reviewMeta.createdByName}`
-                  : ""}
-              </span>
-            )}
+            {!isSharedMode &&
+              reviewMeta?.id &&
+              (!isCreator || !onCurrentResume) && (
+                <span className="csc-rr-meta-status">
+                  <FontAwesomeIcon icon={faLock} />
+                  Read only
+                  {reviewMeta?.createdByName
+                    ? ` · by ${reviewMeta.createdByName}`
+                    : ""}
+                </span>
+              )}
             {(canEdit || canAddSharedComment || canRespondToFeedback) && (
               <span
                 className={`csc-rr-meta-status ${
@@ -1260,6 +1348,14 @@ function ResumeReviewDialog({
             <div className="csc-rr-stage">
               <div className="csc-rr-empty" role="alert">
                 {loadError}
+              </div>
+            </div>
+          ) : !displayedPdfBytes ? (
+            <div className="csc-rr-stage">
+              <div className="csc-rr-empty" role="status">
+                {reviewMeta?.id
+                  ? "The original PDF is unavailable for this review."
+                  : "No current resume. You can still open previous reviews."}
               </div>
             </div>
           ) : (
@@ -1548,6 +1644,8 @@ function ResumeReviewDialog({
             onRestoreDismissed={handleRestoreDismissed}
             onCollapse={() => setSidebarCollapsed(true)}
             revisions={reviewMeta?.revisions || []}
+            reviews={reviewMeta?.reviews || []}
+            onSelectReview={handleSelectReview}
             onRestoreRevision={handleRestoreRevision}
             restoringRevisionId={restoringRevisionId}
             archives={reviewMeta?.archives || []}
