@@ -39,7 +39,6 @@ export default function Foundry({ identity }) {
     <div className="csc-foundry">
       <section className="csc-foundry-intro" aria-labelledby="foundry-title">
         <h1 id="foundry-title">Foundry</h1>
-        <span className="csc-foundry-underline" aria-hidden="true" />
         <p className="csc-foundry-lede">
           Foundry recognizes active members of CSC based on their contributions.
         </p>
