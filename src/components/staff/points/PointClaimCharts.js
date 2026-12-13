@@ -1,3 +1,5 @@
+/* global globalThis */
+
 import React, { useEffect, useState } from "react";
 import MemberLink from "../../member/MemberLink";
 import {

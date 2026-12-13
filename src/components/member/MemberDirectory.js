@@ -4,6 +4,8 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faComment, faFilePdf } from "@fortawesome/free-regular-svg-icons";
 import {
   faArrowUpFromBracket,
+  faChevronLeft,
+  faChevronRight,
   faShareNodes,
 } from "@fortawesome/free-solid-svg-icons";
 import { getAuthClient } from "../../lib/auth/client";
@@ -494,20 +496,22 @@ export default function MemberDirectory({ identity, resumeMode = false }) {
               <nav className="csc-directory-pages" aria-label="Member pages">
                 <button
                   type="button"
+                  aria-label="Previous page"
                   disabled={page <= 1}
                   onClick={() => setPage(page - 1)}
                 >
-                  Previous
+                  <FontAwesomeIcon icon={faChevronLeft} aria-hidden="true" />
                 </button>
-                <span>
+                <span aria-live="polite">
                   Page {page} of {Math.ceil(result.total / result.pageSize)}
                 </span>
                 <button
                   type="button"
+                  aria-label="Next page"
                   disabled={page * result.pageSize >= result.total}
                   onClick={() => setPage(page + 1)}
                 >
-                  Next
+                  <FontAwesomeIcon icon={faChevronRight} aria-hidden="true" />
                 </button>
               </nav>
             )}
