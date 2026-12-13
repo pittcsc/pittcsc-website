@@ -755,6 +755,30 @@ async function main() {
     (await share(true)).ok && (await api(null, activeLink)).status === 404,
     "Re-enabling sharing reactivated a revoked URL",
   );
+  const completionSettings = await shareReview(peerReview.id);
+  check(completionSettings.status === 409, "Created a link for an earlier PDF");
+  const ownCurrent = await saveReview(
+    owner,
+    reviewInput("Feedback before profile completion changes", {
+      resumeAssetId: newAsset,
+    }),
+  );
+  check(ownCurrent.ok, "Could not prepare the profile completion fixture");
+  const ownCurrentID = (await ownCurrent.json()).id;
+  const completionShare = await shareReview(ownCurrentID);
+  check(
+    completionShare.ok,
+    "Could not create a link before making the profile incomplete",
+  );
+  const completionLink = `/resume-reviews/shared/${(await completionShare.json()).shareToken}`;
+  check(
+    (await put(owner, { ...career, majors: [] })).ok &&
+      (await api(null, completionLink)).status === 404 &&
+      (await put(owner, career)).ok &&
+      (await share(true)).ok &&
+      (await api(null, completionLink)).status === 404,
+    "A profile completion change left a link that could be reactivated",
+  );
   check(
     (await api(owner, "/profile/resume", "DELETE")).status === 204 &&
       (await state(owner)).reviews.some(({ id }) => id === peerReview.id),
@@ -763,6 +787,7 @@ async function main() {
   check(
     (await deleteReview(owner, peerReview.id)).status === 204 &&
       (await deleteReview(owner, built.id)).status === 204 &&
+      (await deleteReview(owner, ownCurrentID)).status === 204 &&
       (
         await api(
           owner,
