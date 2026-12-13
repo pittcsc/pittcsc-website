@@ -261,7 +261,7 @@ export default function VoiceNoteRecorder({
             commentId,
             durationMs: String(durationMs),
             assetId: resumeAssetId,
-            audioId: globalThis.crypto.randomUUID(),
+            audioId: window.crypto.randomUUID(),
           });
           if (reviewId) query.set("reviewId", reviewId);
           else if (getDraftId) query.set("draftId", getDraftId());

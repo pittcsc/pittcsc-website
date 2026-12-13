@@ -104,6 +104,15 @@ type ArchiveDetail struct {
 	Version         int             `json:"version"`
 	Annotations     json.RawMessage `json:"annotationsJson"`
 	ArchivedAt      time.Time       `json:"archivedAt"`
+	CreatedBy       *string         `json:"createdBy"`
+	CreatedByName   string          `json:"createdByName"`
+}
+
+type UnavailableReview struct {
+	ID          string    `json:"id"`
+	CandidateID string    `json:"candidateId"`
+	Archived    bool      `json:"archived"`
+	UpdatedAt   time.Time `json:"updatedAt"`
 }
 
 type RevisionSummary struct {

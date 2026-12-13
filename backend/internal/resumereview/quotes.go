@@ -8,7 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-func loadQuotesTx(ctx context.Context, tx pgx.Tx, review *Review) error {
+func loadQuotesTx(ctx context.Context, tx pgx.Tx, review *Review, forShared bool) error {
 	if err := tx.QueryRow(ctx, `select omitted_quote_ids from csc.resume_reviews
 		where id = $1::uuid`, review.ID).Scan(&review.OmittedQuoteIDs); err != nil {
 		return err
@@ -27,6 +27,9 @@ func loadQuotesTx(ctx context.Context, tx pgx.Tx, review *Review) error {
 		var excluded []string
 		if err := rows.Scan(&quote.SourceReviewID, &quote.AuthorID, &quote.AuthorName, &quote.Annotations, &excluded); err != nil {
 			return err
+		}
+		if forShared {
+			excluded = append(excluded, review.OmittedQuoteIDs...)
 		}
 		if len(excluded) > 0 {
 			state, err := quoteItems(quote.Annotations)

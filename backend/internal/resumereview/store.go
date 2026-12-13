@@ -147,12 +147,15 @@ func insertQuotesTx(ctx context.Context, tx pgx.Tx, reviewID, sourceID string) e
 	if sourceID == "" {
 		return nil
 	}
-	tag, err := tx.Exec(ctx, `with source as (
-		select s.* from csc.visible_resume_reviews s
+	// A source may be deleted while the builder is drafting. In that case there
+	// is nothing left to quote, but the builder's original feedback can still save.
+	_, err := tx.Exec(ctx, `with source as (
+		select s.* from csc.resume_reviews s
 		join csc.resume_reviews target on target.id = $1::uuid
 		where s.id = $2::uuid and s.candidate_user_id = target.candidate_user_id
 		  and s.resume_asset_id = target.resume_asset_id
 		  and s.created_by is distinct from target.created_by
+		  and exists (select 1 from csc.visible_resume_reviews visible where visible.id = s.id)
 	)
 	insert into csc.resume_review_quotes (review_id, source_review_id, annotations_json, audio_ids, excluded_ids)
 	select $1::uuid, s.id, s.annotations_json,
@@ -161,9 +164,6 @@ func insertQuotesTx(ctx context.Context, tx pgx.Tx, reviewID, sourceID string) e
 	union all
 	select $1::uuid, q.source_review_id, q.annotations_json, q.audio_ids, q.excluded_ids || s.omitted_quote_ids
 	from source s join csc.resume_review_quotes q on q.review_id = s.id`, reviewID, sourceID)
-	if err == nil && tag.RowsAffected() == 0 {
-		return ErrNotFound
-	}
 	return err
 }
 
@@ -307,9 +307,10 @@ func loadDetailsTx(ctx context.Context, tx pgx.Tx, review *Review, forShared boo
 		  a.duration_ms, a.created_at, a.review_id <> $1::uuid
 		from csc.resume_review_audio a
 		where a.review_id = $1::uuid or exists (
-			select 1 from csc.resume_review_quotes q
+			select 1 from csc.resume_review_quotes q join csc.resume_reviews target on target.id = q.review_id
 			where q.review_id = $1::uuid and a.id = any(q.audio_ids)
-			  and not (a.comment_id = any(q.excluded_ids) or a.id::text = any(q.excluded_ids)))
+			  and not (a.comment_id = any(q.excluded_ids || target.omitted_quote_ids)
+			    or a.id::text = any(q.excluded_ids || target.omitted_quote_ids)))
 		order by a.created_at asc, a.id`, review.ID)
 	if err != nil {
 		return err
@@ -326,7 +327,7 @@ func loadDetailsTx(ctx context.Context, tx pgx.Tx, review *Review, forShared boo
 		return err
 	}
 	audioRows.Close()
-	if err := loadQuotesTx(ctx, tx, review); err != nil {
+	if err := loadQuotesTx(ctx, tx, review, forShared); err != nil {
 		return err
 	}
 	if err := loadReviewAuthorsTx(ctx, tx, review); err != nil {
@@ -1211,10 +1212,11 @@ func (s Store) GetArchive(ctx context.Context, candidateID, archiveID, viewerID 
 	}
 	var out ArchiveDetail
 	var rawAnnotations []byte
-	err := s.DB.QueryRow(ctx, `select id::text, review_id::text, candidate_user_id::text, version, annotations_json, archived_at
-		from csc.resume_review_archives
-		where id = $1::uuid and candidate_user_id = $2::uuid`, archiveID, candidateID).
-		Scan(&out.ID, &out.ReviewID, &out.CandidateUserID, &out.Version, &rawAnnotations, &out.ArchivedAt)
+	err := s.DB.QueryRow(ctx, `select a.id::text, a.review_id::text, a.candidate_user_id::text,
+		  a.version, a.annotations_json, a.archived_at, r.created_by::text, r.created_by_name
+		from csc.resume_review_archives a join csc.resume_reviews r on r.id = a.review_id
+		where a.id = $1::uuid and a.candidate_user_id = $2::uuid`, archiveID, candidateID).
+		Scan(&out.ID, &out.ReviewID, &out.CandidateUserID, &out.Version, &rawAnnotations, &out.ArchivedAt, &out.CreatedBy, &out.CreatedByName)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ArchiveDetail{}, ErrNotFound
 	}
@@ -1223,6 +1225,47 @@ func (s Store) GetArchive(ctx context.Context, candidateID, archiveID, viewerID 
 	}
 	out.Annotations = json.RawMessage(rawAnnotations)
 	return out, nil
+}
+
+func (s Store) DeleteArchive(ctx context.Context, candidateID, archiveID, actorID string, isStaff bool) error {
+	tag, err := s.DB.Exec(ctx, `delete from csc.resume_review_archives a using csc.resume_reviews r
+		where a.id = $1::uuid and a.candidate_user_id = $2::uuid and r.id = a.review_id
+		  and ($4 or a.candidate_user_id = $3::uuid or r.created_by = $3::uuid)`,
+		archiveID, candidateID, actorID, isStaff)
+	if err == nil && tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return err
+}
+
+func (s Store) ListUnavailableOwnReviews(ctx context.Context, actorID string) ([]UnavailableReview, error) {
+	rows, err := s.DB.Query(ctx, `with unavailable as (
+		select p.auth_user_id
+		from csc.profiles p
+		where p.auth_user_id <> $1::uuid and (not p.details_shared or p.resume_asset_id is null)
+	)
+	select r.id::text, r.candidate_user_id::text, false, r.updated_at
+	from csc.visible_resume_reviews r join unavailable p on p.auth_user_id = r.candidate_user_id
+	where r.created_by = $1::uuid
+	union all
+	select a.id::text, a.candidate_user_id::text, true, a.archived_at
+	from csc.resume_review_archives a join csc.resume_reviews r on r.id = a.review_id
+	join unavailable p on p.auth_user_id = a.candidate_user_id
+	where r.created_by = $1::uuid
+	order by 4 desc, 1`, actorID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	reviews := []UnavailableReview{}
+	for rows.Next() {
+		var review UnavailableReview
+		if err := rows.Scan(&review.ID, &review.CandidateID, &review.Archived, &review.UpdatedAt); err != nil {
+			return nil, err
+		}
+		reviews = append(reviews, review)
+	}
+	return reviews, rows.Err()
 }
 
 func (s Store) GetArchivePDF(ctx context.Context, candidateID, archiveID, viewerID string, isStaff bool) ([]byte, error) {

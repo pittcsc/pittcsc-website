@@ -110,6 +110,9 @@ function ResumeReviewsWorkspace({ identity }) {
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
   const [reviewTarget, setReviewTarget] = useState(null);
+  const [unavailable, setUnavailable] = useState([]);
+  const [unavailableError, setUnavailableError] = useState("");
+  const [removingReview, setRemovingReview] = useState("");
 
   const [myResumeMeta, setMyResumeMeta] = useState(null);
   const [myResumeLoading, setMyResumeLoading] = useState(false);
@@ -214,6 +217,53 @@ function ResumeReviewsWorkspace({ identity }) {
     };
   }, [tab, retry, request, identity.id]);
 
+  useEffect(() => {
+    if (tab !== "my-reviews") return undefined;
+    const controller = new AbortController();
+    setUnavailableError("");
+    request("/resume-reviews/mine/unavailable", {
+      userID: identity.id,
+      signal: controller.signal,
+    })
+      .then((reviews) => {
+        if (!controller.signal.aborted) setUnavailable(reviews);
+      })
+      .catch((err) => {
+        if (!controller.signal.aborted) setUnavailableError(err.message);
+      });
+    return () => controller.abort();
+  }, [tab, retry, request, identity.id]);
+
+  async function removeUnavailableReview(review) {
+    if (
+      removingReview ||
+      !window.confirm("Delete this review and its feedback?")
+    )
+      return;
+    setRemovingReview(review.id);
+    setUnavailableError("");
+    const root = `/members/${review.candidateId}/resume-review`;
+    try {
+      await request(
+        review.archived
+          ? `${root}/archives/${review.id}`
+          : `${root}?reviewId=${review.id}`,
+        {
+          userID: identity.id,
+          method: "DELETE",
+          responseType: "empty",
+        },
+      );
+      setUnavailable((previous) =>
+        previous.filter(({ id }) => id !== review.id),
+      );
+    } catch (err) {
+      setUnavailableError(err.message);
+    } finally {
+      setRemovingReview("");
+    }
+  }
+
   function applyFilters(event) {
     event.preventDefault();
     setPage(1);
@@ -317,6 +367,31 @@ function ResumeReviewsWorkspace({ identity }) {
           My reviews
         </button>
       </nav>
+
+      {tab === "my-reviews" && (unavailable.length > 0 || unavailableError) && (
+        <section className="csc-rrb-panel csc-rrb-pad">
+          <h2>Reviews without an available resume</h2>
+          {unavailableError && <p role="alert">{unavailableError}</p>}
+          <ul>
+            {unavailable.map((review) => (
+              <li key={review.id} className="flex items-center gap-3">
+                <span>
+                  {review.archived ? "Archived review" : "Review"} ·{" "}
+                  {new Date(review.updatedAt).toLocaleString()}
+                </span>
+                <button
+                  type="button"
+                  className="csc-rrb-control-btn"
+                  disabled={Boolean(removingReview)}
+                  onClick={() => void removeUnavailableReview(review)}
+                >
+                  Delete review
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {tab === "my-resume" ? (
         <div className="csc-rrb-panel">

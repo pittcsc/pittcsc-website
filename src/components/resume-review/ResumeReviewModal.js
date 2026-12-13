@@ -188,8 +188,7 @@ function ResumeReviewDialog({
   const [omittedQuoteIds, setOmittedQuoteIds] = useState([]);
   const omittedQuotesRef = useRef([]);
   const getDraftId = useCallback(() => {
-    if (!draftIdRef.current)
-      draftIdRef.current = globalThis.crypto.randomUUID();
+    if (!draftIdRef.current) draftIdRef.current = window.crypto.randomUUID();
     return draftIdRef.current;
   }, []);
   const [creatingReview, setCreatingReview] = useState(false);
@@ -279,10 +278,10 @@ function ResumeReviewDialog({
     Boolean(reviewMeta?.id) &&
     !isCreator;
   const canDeleteReview =
-    !viewingArchivePdf &&
     !isSharedMode &&
-    Boolean(reviewMeta?.id) &&
-    (isCreator || isOwner || isStaff);
+    (viewingArchivePdf
+      ? isOwner || isStaff || viewingArchivePdf.createdBy === identity?.id
+      : Boolean(reviewMeta?.id) && (isCreator || isOwner || isStaff));
 
   const canEdit = canEditFeedback;
   const effectiveCanEdit = canEditFeedback;
@@ -1033,8 +1032,10 @@ function ResumeReviewDialog({
   };
 
   const handleDeleteReview = async () => {
-    const rid = selectedReviewId || reviewMeta?.id || "";
+    const rid =
+      viewingArchivePdf?.id || selectedReviewId || reviewMeta?.id || "";
     if (!canDeleteReview || deletingReview || !rid) return;
+    if (!window.confirm("Delete this review and its feedback?")) return;
     if (saveTimerRef.current) {
       clearTimeout(saveTimerRef.current);
       saveTimerRef.current = null;
@@ -1043,7 +1044,9 @@ function ResumeReviewDialog({
     setDeletingReview(true);
     try {
       await request(
-        `/members/${memberId}/resume-review?reviewId=${encodeURIComponent(rid)}`,
+        viewingArchivePdf
+          ? `/members/${memberId}/resume-review/archives/${encodeURIComponent(rid)}`
+          : `/members/${memberId}/resume-review?reviewId=${encodeURIComponent(rid)}`,
         {
           userID: identity.id,
           method: "DELETE",
@@ -1784,10 +1787,14 @@ function ResumeReviewDialog({
             reviewers={reviewMeta?.authors}
             viewer={reviewMeta?.viewer}
             reviewAuthorId={
-              viewingArchivePdf?.createdBy || reviewMeta?.createdBy
+              viewingArchivePdf
+                ? viewingArchivePdf.createdBy
+                : reviewMeta?.createdBy
             }
             reviewAuthorName={
-              viewingArchivePdf?.createdByName || reviewMeta?.createdByName
+              viewingArchivePdf
+                ? viewingArchivePdf.createdByName
+                : reviewMeta?.createdByName
             }
             getDraftId={getDraftId}
             request={request}

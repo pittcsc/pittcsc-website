@@ -47,6 +47,11 @@ type resumePDFStore interface {
 	ResumePDF(context.Context, string, string, string, bool) ([]byte, error)
 }
 
+type reviewRemovalStore interface {
+	DeleteArchive(context.Context, string, string, string, bool) error
+	ListUnavailableOwnReviews(context.Context, string) ([]resumereview.UnavailableReview, error)
+}
+
 type authorizedAudioStore interface {
 	GetAudioAuthorized(context.Context, string, string, string, bool) (resumereview.AudioBlob, error)
 }
@@ -238,6 +243,38 @@ func registerResumeReviewRoutes(mux *http.ServeMux, authentication authenticator
 			return
 		}
 		writeJSON(w, detail)
+	}))
+
+	mux.HandleFunc("DELETE /members/{id}/resume-review/archives/{archiveId}", member(5*time.Second, func(w http.ResponseWriter, r *http.Request, identity auth.Identity, record profile.Record) {
+		candidateID, archiveID := r.PathValue("id"), r.PathValue("archiveId")
+		if !memberIDPattern.MatchString(candidateID) || !memberIDPattern.MatchString(archiveID) {
+			writeResumeReviewError(w, resumereview.ErrNotFound)
+			return
+		}
+		removal, ok := store.(reviewRemovalStore)
+		if !ok {
+			writeResumeReviewError(w, auth.ErrUnavailable)
+			return
+		}
+		if err := removal.DeleteArchive(r.Context(), candidateID, archiveID, identity.ID, slices.Contains(record.Roles, "staff")); err != nil {
+			writeResumeReviewError(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+
+	mux.HandleFunc("GET /resume-reviews/mine/unavailable", member(5*time.Second, func(w http.ResponseWriter, r *http.Request, identity auth.Identity, _ profile.Record) {
+		removal, ok := store.(reviewRemovalStore)
+		if !ok {
+			writeResumeReviewError(w, auth.ErrUnavailable)
+			return
+		}
+		reviews, err := removal.ListUnavailableOwnReviews(r.Context(), identity.ID)
+		if err != nil {
+			writeResumeReviewError(w, err)
+			return
+		}
+		writeJSON(w, reviews)
 	}))
 
 	mux.HandleFunc("GET /members/{id}/resume-review/pdf/{assetId}", member(10*time.Second, func(w http.ResponseWriter, r *http.Request, identity auth.Identity, record profile.Record) {
