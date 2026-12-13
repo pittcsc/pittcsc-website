@@ -9,8 +9,9 @@ import { createClient } from "@supabase/supabase-js";
 
 const clients = [];
 let stage = "local configuration";
+class FixtureAssertion extends Error {}
 function check(condition, message) {
-  if (!condition) throw new Error(message);
+  if (!condition) throw new FixtureAssertion(message);
 }
 function localURL(value) {
   const url = new URL(value);
@@ -310,8 +311,10 @@ async function main() {
       "First or preferred name search missed a member",
     );
   }
+  const searchFixture = (filters) =>
+    `/members?q=${encodeURIComponent(`Fixture Member${suffix.slice(0, 8)}`)}&${filters}`;
   const companyMatches = await (
-    await api(other, "/members?company=pnC&alumni=1")
+    await api(other, searchFixture("company=pnC&alumni=1"))
   ).json();
   check(
     companyMatches.total === 0,
@@ -322,7 +325,7 @@ async function main() {
     "Future graduation year was allowed to claim alumni status",
   );
   check(
-    (await (await api(other, "/members?company=pnC")).json()).total === 0,
+    (await (await api(other, searchFixture("company=pnC"))).json()).total === 0,
     "Unshared company leaked through search",
   );
   const hidden = await (await api(other, `/members/${owner.id}`)).json();
@@ -377,7 +380,7 @@ async function main() {
     "Alumni self-service changed another role or accepted role fields",
   );
   const alumniMatches = await (
-    await api(other, `/members?q=Test&company=pnC&alumni=1`)
+    await api(other, searchFixture("company=pnC&alumni=1"))
   ).json();
   check(
     alumniMatches.members.some(
@@ -463,7 +466,7 @@ async function main() {
     "Alumni reclaim after graduation year restore failed",
   );
   check(
-    (await (await api(other, "/members?company=google&alumni=1")).json())
+    (await (await api(other, searchFixture("company=google&alumni=1"))).json())
       .total === 0,
     "Company filter included a different employer",
   );
@@ -482,12 +485,13 @@ async function main() {
       publicProfile.contactEmail === career.contactEmail &&
       publicProfile.offersMentorship === true &&
       !("email" in publicProfile) &&
-      !("hasResume" in publicProfile),
+      publicProfile.hasResume === false,
     "Public profile exposed private fields or wrong points",
   );
   check((await share(false)).status === 200, "Unsharing failed");
   check(
-    (await (await api(other, "/members?company=pnC")).json()).total === 0 &&
+    (await (await api(other, searchFixture("company=pnC"))).json()).total ===
+      0 &&
       (await (await api(other, `/members/${owner.id}`)).json()).contactEmail ===
         null,
     "Unshared details leaked through search or profile",
@@ -539,6 +543,238 @@ async function main() {
     ).equals(replacementPDF),
     "Old resume remained after replacement",
   );
+
+  stage = "resume review drafts and concurrent first saves";
+  const reviewPath = `/members/${owner.id}/resume-review`;
+  const state = (who, id = "") =>
+    api(who, id ? `${reviewPath}?reviewId=${id}` : reviewPath).then((result) =>
+      result.json(),
+    );
+  const originalAsset = (await state(owner)).currentResumeAssetId;
+  const reviewInput = (body, extra = {}) => ({
+    resumeAssetId: originalAsset,
+    draftId: randomUUID(),
+    annotationsJson: { comments: [{ id: `cmt_${randomUUID()}`, body }] },
+    ...extra,
+  });
+  const saveReview = (who, input, id = "") =>
+    api(
+      who,
+      id ? `${reviewPath}?reviewId=${id}` : reviewPath,
+      "PUT",
+      JSON.stringify(input),
+    );
+  const deleteReview = (who, id) =>
+    api(who, `${reviewPath}?reviewId=${id}`, "DELETE");
+  const draft = await api(other, `${reviewPath}/new`, "POST");
+  check(draft.ok && !(await draft.json()).id, "Opening New Review saved a row");
+  check(
+    (await saveReview(other, reviewInput("   "))).status === 400,
+    "Blank feedback was saved",
+  );
+  check(
+    (await state(owner)).reviews.length === 0,
+    "Blank drafts appeared in history",
+  );
+  const writes = ["Add an outcome", "Describe the impact"].map((text) =>
+    reviewInput(text),
+  );
+  const concurrent = await Promise.all(
+    writes.map((input) => saveReview(other, input)),
+  );
+  const winner = concurrent.findIndex((response) => response.ok);
+  check(
+    winner !== -1 && concurrent[1 - winner].status === 409,
+    "Daily limit failed under concurrent first saves",
+  );
+  const source = await concurrent[winner].json();
+  check(
+    (await (await saveReview(other, writes[winner])).json()).id === source.id,
+    "Retry made a duplicate review",
+  );
+  check(
+    source.annotationsJson.comments[0].authorId === other.id,
+    "Comment author was not stamped",
+  );
+  check(
+    (
+      await saveReview(
+        other,
+        reviewInput("", { annotationsJson: {} }),
+        source.id,
+      )
+    ).status === 400,
+    "Clearing the saved review was accepted without deleting it",
+  );
+
+  stage = "building from a review and source deletion";
+  const build = await api(owner, `${reviewPath}/fork/${source.id}`, "POST");
+  const draftBuild = await build.json();
+  check(
+    build.ok &&
+      !draftBuild.id &&
+      draftBuild.quotes[0].sourceReviewId === source.id,
+    "Build did not return a draft with attribution",
+  );
+  check(
+    (await saveReview(owner, reviewInput("", { sourceReviewId: source.id })))
+      .status === 400,
+    "Quoted feedback alone was saved",
+  );
+  const audioDraft = randomUUID();
+  const audioResponse = await api(
+    owner,
+    `${reviewPath}/audio?assetId=${originalAsset}&draftId=${audioDraft}&sourceReviewId=${source.id}&commentId=general&audioId=${randomUUID()}`,
+    "POST",
+    Buffer.from("synthetic audio fixture"),
+    "audio/webm",
+  );
+  check(
+    audioResponse.status === 201,
+    `First voice note failed (${audioResponse.status})`,
+  );
+  const built = await state(owner, (await audioResponse.json()).reviewId);
+  check(
+    built.audioNotes.length === 1 && built.quotes.length === 1,
+    "Voice-note build did not preserve its source",
+  );
+  check(
+    (await deleteReview(other, built.id)).status === 404,
+    "An unrelated reviewer could delete feedback",
+  );
+  check(
+    (await deleteReview(owner, source.id)).status === 204,
+    "Resume owner could not delete a review",
+  );
+  check(
+    (await state(owner, built.id)).quotes.length === 0,
+    "Deleted source feedback survived as a quote",
+  );
+  const retryAfterDelete = await saveReview(
+    other,
+    reviewInput("Add a project metric"),
+  );
+  check(retryAfterDelete.ok, "Deleting a review did not free its daily slot");
+  const peerReview = await retryAfterDelete.json();
+
+  stage = "version changes, review history, and link revocation";
+  const shareReview = (id) =>
+    api(
+      owner,
+      `${reviewPath}/share?reviewId=${id}`,
+      "POST",
+      JSON.stringify({ sharePermission: "comment" }),
+    );
+  const settings = await shareReview(peerReview.id);
+  check(settings.ok, "Could not enable a review link");
+  const link = `/resume-reviews/shared/${(await settings.json()).shareToken}`;
+  check(
+    !(await state(other, peerReview.id)).shareToken,
+    "Peer could see a share token without the link",
+  );
+  const sharedComment = await api(
+    null,
+    `${link}/comments`,
+    "POST",
+    JSON.stringify({
+      comment: { id: `cmt_${randomUUID()}`, body: "Guest feedback" },
+    }),
+  );
+  check(sharedComment.ok, "Guest could not contribute to the existing review");
+  check(
+    (
+      await api(
+        owner,
+        "/profile/resume",
+        "PUT",
+        replacementPDF,
+        "application/pdf",
+      )
+    ).status === 204 &&
+      (await state(owner)).currentResumeAssetId === originalAsset,
+    "Identical upload created another version",
+  );
+  check(
+    (await api(owner, "/profile/resume", "PUT", pdf, "application/pdf"))
+      .status === 204,
+    "New version failed",
+  );
+  const newAsset = (await state(owner)).currentResumeAssetId;
+  const oldPDF = await api(other, `${reviewPath}/pdf/${originalAsset}`);
+  check(
+    newAsset !== originalAsset &&
+      oldPDF.ok &&
+      Buffer.from(await oldPDF.arrayBuffer()).equals(replacementPDF),
+    "History did not retain its exact PDF",
+  );
+  check(
+    (await api(null, `${link}/pdf`)).status === 404,
+    "Replacement did not revoke the old share link",
+  );
+  check(
+    (await saveReview(other, reviewInput("Late draft after upload"))).status ===
+      409 &&
+      (
+        await saveReview(
+          other,
+          reviewInput("Late edit after upload"),
+          peerReview.id,
+        )
+      ).status === 409,
+    "A stale draft or edit wrote to the new resume",
+  );
+  const currentSave = await saveReview(
+    other,
+    reviewInput("Feedback for new version", { resumeAssetId: newAsset }),
+  );
+  check(
+    currentSave.ok,
+    "A different PDF version did not get its own daily slot",
+  );
+  const currentReview = await currentSave.json();
+  const activeSettings = await shareReview(currentReview.id);
+  check(activeSettings.ok, "Could not share the current review");
+  const activeLink = `/resume-reviews/shared/${(await activeSettings.json()).shareToken}`;
+  check(
+    (await share(false)).ok && (await api(other, reviewPath)).status === 403,
+    "Turning sharing off did not revoke member access",
+  );
+  check(
+    (await api(null, activeLink)).status === 404,
+    "Turning sharing off did not revoke the URL",
+  );
+  const unavailable = await (
+    await api(other, "/resume-reviews/mine/unavailable")
+  ).json();
+  check(
+    unavailable.some(({ id }) => id === currentReview.id) &&
+      (await deleteReview(other, currentReview.id)).status === 204,
+    "Reviewer lost deletion rights when sharing stopped",
+  );
+  check(
+    (await share(true)).ok && (await api(null, activeLink)).status === 404,
+    "Re-enabling sharing reactivated a revoked URL",
+  );
+  check(
+    (await api(owner, "/profile/resume", "DELETE")).status === 204 &&
+      (await state(owner)).reviews.some(({ id }) => id === peerReview.id),
+    "Removing the current resume hid prior reviews",
+  );
+  check(
+    (await deleteReview(owner, peerReview.id)).status === 204 &&
+      (await deleteReview(owner, built.id)).status === 204 &&
+      (
+        await api(
+          owner,
+          "/profile/resume",
+          "PUT",
+          replacementPDF,
+          "application/pdf",
+        )
+      ).status === 204,
+    "Could not restore the upload fixture",
+  );
+
   stage = "resume sharing invitation";
   const invited = async (who) =>
     (await (await api(who, "/profile")).json()).resumeSharePrompt;
@@ -798,14 +1034,18 @@ async function main() {
     "Generated Data API remains available",
   );
   console.log(
-    "PASS: provisioning, completion gate, sharing consent and revocation, alumni claim/removal and year, contact email, hidden search/photo fields, files, suspension, revocation, and Data API isolation",
+    "PASS: provisioning, completion gate, sharing consent and revocation, alumni claim/removal and year, contact email, hidden search/photo fields, files, resume reviews and history, suspension, revocation, and Data API isolation",
   );
 }
 
 try {
   await main();
-} catch {
-  console.error(`FAIL: ${stage}. Inspect the local implementation and rerun.`);
+} catch (err) {
+  const detail =
+    err instanceof FixtureAssertion
+      ? err.message
+      : "Inspect the local implementation and rerun.";
+  console.error(`FAIL: ${stage}. ${detail}`);
   process.exitCode = 1;
 } finally {
   for (const client of clients) {

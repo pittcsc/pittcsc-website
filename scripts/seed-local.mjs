@@ -313,24 +313,81 @@ function grantStaff(email) {
   );
 }
 
-async function seedOptionalResumeReviews(apiURL, memberToken, foundryToken) {
-  const listResp = await apiRequest(apiURL, "/resume-reviews", memberToken);
-  if (listResp.status === 404) return false;
-  if (!listResp.ok) return false;
-  const data = await listResp.json();
-  const existing = Array.isArray(data?.reviews) ? data.reviews : [];
-  if (existing.length > 0) return true;
+async function seedResumeReviews(
+  apiURL,
+  candidate,
+  reviewer,
+  memberToken,
+  foundryToken,
+) {
+  const path = `/members/${candidate.id}/resume-review`;
+  const response = await apiRequest(apiURL, path, memberToken);
+  check(response.ok, "Could not load demo resume reviews.");
+  let history = await response.json();
+  if (!history.currentResumeAssetId) return false;
 
-  for (const [token, title] of [
-    [memberToken, "Fall SWE Internship Resume"],
-    [foundryToken, "Foundry Sample Resume Review"],
-  ]) {
-    if (!token) continue;
-    await apiRequest(apiURL, "/resume-reviews", token, {
-      method: "POST",
+  async function saveFeedback(token, body, sourceReviewId) {
+    const saved = await apiRequest(apiURL, path, token, {
+      method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ title }),
+      body: JSON.stringify({
+        resumeAssetId: history.currentResumeAssetId,
+        draftId: randomUUID(),
+        sourceReviewId,
+        annotationsJson: {
+          comments: [{ id: `cmt_${randomUUID()}`, pageNumber: 1, body }],
+        },
+      }),
     });
+    check(saved.ok, `Could not save sample resume feedback (${saved.status}).`);
+    history = await saved.json();
+    return history.id;
+  }
+
+  if (history.reviews.length === 0 && history.archives.length === 0) {
+    await saveFeedback(
+      foundryToken,
+      "This earlier PDF could use a clearer project description.",
+    );
+    const revised = buildSamplePdf([
+      ...SAMPLE_RESUME_LINES,
+      ["Contributor, Pitt Computer Science Club", 50, 310, 10],
+    ]);
+    const upload = await apiRequest(apiURL, "/profile/resume", memberToken, {
+      method: "PUT",
+      headers: { "Content-Type": "application/pdf" },
+      body: revised,
+    });
+    check(upload.ok, "Could not upload the revised demo PDF.");
+    const current = await apiRequest(apiURL, path, memberToken);
+    check(current.ok, "Could not reload the revised demo PDF.");
+    history = await current.json();
+  }
+
+  let source = history.reviews.find(
+    (item) =>
+      item.createdBy === reviewer.id &&
+      item.resumeAssetId === history.currentResumeAssetId,
+  );
+  if (!source) {
+    source = {
+      id: await saveFeedback(
+        foundryToken,
+        "Add the outcome to the first project bullet.",
+      ),
+    };
+  }
+  const hasOwnerReview = history.reviews.some(
+    (item) =>
+      item.createdBy === candidate.id &&
+      item.resumeAssetId === history.currentResumeAssetId,
+  );
+  if (!hasOwnerReview) {
+    await saveFeedback(
+      memberToken,
+      "I’ll add what changed for users after launch.",
+      source.id,
+    );
   }
   return true;
 }
@@ -500,10 +557,12 @@ export async function seedLocalAccounts(config = readLocalSeedConfig()) {
   }
 
   await seedSemesterDrafts(config.apiURL, staffToken);
-  const seededReviews = await seedOptionalResumeReviews(
+  const seededReviews = await seedResumeReviews(
     config.apiURL,
-    tokens.get("csc-demo-member@pitt.edu"),
+    sessions.get("csc-demo-foundry@pitt.edu"),
+    sessions.get("csc-demo-member@pitt.edu"),
     tokens.get("csc-demo-foundry@pitt.edu"),
+    tokens.get("csc-demo-member@pitt.edu"),
   );
 
   return SEED_PERSONAS.map((persona) => {
