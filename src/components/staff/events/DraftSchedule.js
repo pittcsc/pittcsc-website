@@ -17,7 +17,7 @@ for (
   semesters.push(term);
 }
 
-export default function DraftSchedule({ placement, onChange }) {
+export default function DraftSchedule({ placement, onChange, showDate }) {
   const weeks = placement.semester ? semesterWeeks(placement.semester) : [];
   return (
     <div
@@ -26,8 +26,9 @@ export default function DraftSchedule({ placement, onChange }) {
       aria-labelledby="draft-placement"
     >
       <p id="draft-placement" className="csc-events-note">
-        Draft placement: leave unscheduled, choose a target week, or pick a date
-        with the time TBD.
+        {showDate
+          ? "Draft placement: leave unscheduled, choose a target week, or pick a date with the time TBD."
+          : "Draft placement: leave unscheduled or choose a target week."}
       </p>
       <div className="csc-events-times">
         <div>
@@ -65,17 +66,21 @@ export default function DraftSchedule({ placement, onChange }) {
           </select>
         </div>
       </div>
-      <label htmlFor="draft-date">Date with time TBD</label>
-      <input
-        id="draft-date"
-        type="date"
-        min="2000-01-01"
-        max="2100-12-31"
-        value={placement.date}
-        onChange={(e) =>
-          onChange({ ...placement, date: e.target.value, week: "" })
-        }
-      />
+      {showDate && (
+        <>
+          <label htmlFor="draft-date">Date with time TBD</label>
+          <input
+            id="draft-date"
+            type="date"
+            min="2000-01-01"
+            max="2100-12-31"
+            value={placement.date}
+            onChange={(e) =>
+              onChange({ ...placement, date: e.target.value, week: "" })
+            }
+          />
+        </>
+      )}
     </div>
   );
 }

@@ -264,8 +264,18 @@ test("staff can use a newly published template, save a draft, reopen it, and pub
   assert.equal(semesterHeading(), semesterLabel(semester));
 
   await click(view, "New event");
+  assert.equal(input(view, "location").props.value, "5317 Sennott Sq.");
+  assert.equal(input(view, "date").props.value, "");
+  assert.equal(input(view, "start").props.value, "20:00");
+  assert.equal(input(view, "end").props.value, "21:00");
+  assert.equal(view.root.findAllByProps({ type: "date" }).length, 1);
   await enter(view, "title", "My workshop");
-  await enter(view, "start", "2027-01-15T18:00");
+  await enter(view, "date", "2027-01-14");
+  await enter(view, "start", "18:00");
+  await enter(view, "end", "17:00");
+  await submit(view, "Save event");
+  assert.match(JSON.stringify(view.toJSON()), /End time must be later/);
+  assert.equal(writes.length, 0);
   await click(view, "Use an event as a template");
   assert.equal(view.root.findAllByType("dialog").length, 1);
   assert.ok(
@@ -295,18 +305,23 @@ test("staff can use a newly published template, save a draft, reopen it, and pub
   assert.equal(view.root.findAllByType("dialog").length, 0);
   assert.equal(input(view, "title").props.value, source.title);
   assert.equal(input(view, "foundry").props.checked, true);
-  assert.equal(input(view, "start").props.value, "2027-01-15T18:00");
-  assert.equal(input(view, "end").props.value, "");
+  assert.equal(input(view, "date").props.value, "2027-01-14");
+  assert.equal(input(view, "start").props.value, "18:00");
+  assert.equal(input(view, "end").props.value, "17:00");
   assert.equal(writes.length, 0);
 
+  await enter(view, "date", "2027-01-15");
+  await enter(view, "end", "19:00");
+  await enter(view, "location", "Alternate room");
   assert.equal(button(view, "Save draft").props.formNoValidate, true);
   await submit(view, "Save draft");
   assert.deepEqual(writes[0], {
     path: `/staff/events/${saved.id}`,
     start: "2027-01-15T18:00",
-    end: "",
+    end: "2027-01-15T19:00",
     draft: true,
   });
+  assert.equal(saved.location, "Alternate room");
   assert.notEqual(saved.id, source.id);
   assert.doesNotMatch(
     JSON.stringify(view.toJSON()),
@@ -315,7 +330,7 @@ test("staff can use a newly published template, save a draft, reopen it, and pub
   await click(view, "Drafts");
   await click(view, source.title);
   assert.equal(input(view, "title").props.value, source.title);
-  await enter(view, "end", "2027-01-15T19:00");
+  assert.equal(input(view, "end").props.value, "2027-01-15T19:00");
   await submit(view, "Save event");
   assert.equal(writes[1].draft, false);
   assert.equal(writes[1].path, writes[0].path);
@@ -379,12 +394,14 @@ test("event details reuse saved values and keep unsaved edits in the original ta
   assert.equal(input(newTab, "title").props.value, source.title);
   assert.equal(input(newTab, "location").props.value, source.location);
   assert.equal(input(newTab, "foundry").props.checked, true);
-  assert.equal(input(newTab, "start").props.value, "");
-  assert.equal(input(newTab, "end").props.value, "");
+  assert.equal(input(newTab, "date").props.value, "");
+  assert.equal(input(newTab, "start").props.value, "20:00");
+  assert.equal(input(newTab, "end").props.value, "21:00");
 
   await enter(original, "title", source.title);
   await click(original, "Use as template");
   assert.equal(input(original, "title").props.value, source.title);
-  assert.equal(input(original, "start").props.value, "");
+  assert.equal(input(original, "date").props.value, "");
+  assert.equal(input(original, "start").props.value, "20:00");
   assert.equal(button(original, "Use as template"), undefined);
 });

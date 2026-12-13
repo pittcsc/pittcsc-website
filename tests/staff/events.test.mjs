@@ -4,6 +4,7 @@ import {
   calendarLink,
   eventForm,
   eventPath,
+  eventSaveFields,
   eventSchedule,
   eventTemplateFields,
   localEventTime,
@@ -61,7 +62,7 @@ test("an event template copies only editable details and preserves the new sched
     speakers: "Last year's speaker",
     placement: { semester: "2027-01-01", date: "2027-02-22" },
   });
-  const form = { ...eventForm(), start: "2027-02-15T18:00" };
+  const form = { ...eventForm(), date: "2027-02-15", start: "18:00" };
   assert.equal(templateReplacesEdits(form, template), false);
   assert.equal(
     templateReplacesEdits({ ...form, location: "My room" }, template),
@@ -77,8 +78,9 @@ test("an event template copies only editable details and preserves the new sched
       title: "Workshop",
       location: "Room 101",
       description: "Bring your resume.",
-      start: "2027-02-15T18:00",
-      end: "",
+      date: "2027-02-15",
+      start: "18:00",
+      end: "21:00",
       food: "",
       speakers: "",
       placement: { semester: "", week: "", date: "" },
@@ -86,6 +88,23 @@ test("an event template copies only editable details and preserves the new sched
       version: 0,
     },
   );
+});
+
+test("new event defaults do not schedule a draft until a date is selected", () => {
+  const form = eventForm();
+  const unscheduled = eventSaveFields(form);
+  assert.equal(unscheduled.start, "");
+  assert.equal(unscheduled.end, "");
+  assert.deepEqual(unscheduled.placement, form.placement);
+
+  const date = "2027-02-15";
+  const timed = eventSaveFields({ ...form, date });
+  assert.equal(timed.start, `${date}T20:00`);
+  assert.equal(timed.end, `${date}T21:00`);
+  const timeTBD = eventSaveFields({ ...form, date, start: "", end: "" });
+  assert.equal(timeTBD.start, "");
+  assert.equal(timeTBD.end, "");
+  assert.deepEqual(timeTBD.placement, { date });
 });
 
 test("editor round-trips staff notes and draft placement", () => {

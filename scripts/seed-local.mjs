@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import { parse } from "dotenv";
 import { createClient } from "@supabase/supabase-js";
 import { localServiceRoleKey } from "./local-dev.mjs";
+import { eventForm, eventSaveFields } from "../src/lib/staff/events.mjs";
 import { semesterWeeks } from "../src/lib/staff/semesters.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -360,6 +361,11 @@ async function seedSemesterDrafts(apiURL, staffToken) {
       location: "Sennott 5317 (tentative)",
       placement: { date: weeks[8].start },
     },
+    eventSaveFields({
+      ...eventForm(),
+      title: "[Demo] Weekly club meeting",
+      date: weeks[10].start,
+    }),
   ];
   for (const [index, draft] of drafts.entries()) {
     const id = `00000000-0000-4000-8000-${semester.replaceAll("-", "")}${String(index + 1).padStart(4, "0")}`;
