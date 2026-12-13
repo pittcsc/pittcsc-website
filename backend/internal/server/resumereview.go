@@ -51,6 +51,10 @@ type authorizedAudioStore interface {
 	GetAudioAuthorized(context.Context, string, string, string, bool) (resumereview.AudioBlob, error)
 }
 
+type draftAudioStore interface {
+	SaveReviewAudio(context.Context, string, string, string, string, string, string, int, []byte, resumereview.AudioTarget) (resumereview.AudioMeta, error)
+}
+
 type forkReviewStore interface {
 	ForkReview(context.Context, string, string, string, string) (resumereview.Review, error)
 }
@@ -84,6 +88,10 @@ func writeResumeReviewError(w http.ResponseWriter, err error) {
 		writeJSONError(w, http.StatusConflict, "This resume review was updated elsewhere. Reload the latest version before saving.")
 	case errors.Is(err, resumereview.ErrResumeChanged):
 		writeJSONError(w, http.StatusConflict, "The resume PDF changed. Copy any unsaved feedback before opening the current resume.")
+	case errors.Is(err, resumereview.ErrDailyLimit):
+		writeJSONError(w, http.StatusConflict, "You’ve already reviewed this resume version today. Open your existing review to add feedback.")
+	case errors.Is(err, resumereview.ErrEmptyReview):
+		writeJSONError(w, http.StatusBadRequest, "Add feedback to save a draft. Use Delete review to remove all saved feedback.")
 	case errors.Is(err, resumereview.ErrInvalid):
 		writeJSONError(w, http.StatusBadRequest, "Check your resume review payload and try again.")
 	case errors.Is(err, resumereview.ErrAudioTooLarge):
@@ -125,6 +133,11 @@ func decodeSaveInput(w http.ResponseWriter, r *http.Request) (resumereview.SaveI
 	}
 	if err := decoder.Decode(new(any)); err != io.EOF {
 		writeJSONError(w, http.StatusBadRequest, "Send one resume review object.")
+		return resumereview.SaveInput{}, false
+	}
+	if (input.ResumeAssetID != nil && !memberIDPattern.MatchString(*input.ResumeAssetID)) ||
+		(input.DraftID != "" && !memberIDPattern.MatchString(input.DraftID)) {
+		writeResumeReviewError(w, resumereview.ErrInvalid)
 		return resumereview.SaveInput{}, false
 	}
 	return input, true
@@ -289,10 +302,7 @@ func registerResumeReviewRoutes(mux *http.ServeMux, authentication authenticator
 			writeResumeReviewError(w, err)
 			return
 		}
-		w.Header().Set("Content-Type", "application/json")
-		w.Header().Set("Cache-Control", "no-store")
-		w.WriteHeader(http.StatusCreated)
-		_ = json.NewEncoder(w).Encode(review)
+		writeJSON(w, review)
 	}))
 
 	mux.HandleFunc("POST /members/{id}/resume-review/fork/{reviewId}", member(5*time.Second, func(w http.ResponseWriter, r *http.Request, identity auth.Identity, record profile.Record) {
@@ -420,6 +430,10 @@ func registerResumeReviewRoutes(mux *http.ServeMux, authentication authenticator
 			writeResumeReviewError(w, resumereview.ErrNotFound)
 			return
 		}
+		if err := enforceCandidateAccess(r.Context(), store, candidateID, identity.ID, slices.Contains(record.Roles, "staff")); err != nil {
+			writeResumeReviewError(w, err)
+			return
+		}
 		review, err := store.RestoreRevision(r.Context(), candidateID, revID, identity.ID, displayNameFromProfile(record))
 		if err != nil {
 			writeResumeReviewError(w, err)
@@ -512,7 +526,15 @@ func registerResumeReviewRoutes(mux *http.ServeMux, authentication authenticator
 			return
 		}
 		var meta resumereview.AudioMeta
-		if multi, ok := store.(multiReviewStore); ok && reviewID != "" {
+		if draftStore, ok := store.(draftAudioStore); ok {
+			assetID, draftID, audioID := r.URL.Query().Get("assetId"), r.URL.Query().Get("draftId"), r.URL.Query().Get("audioId")
+			if !memberIDPattern.MatchString(assetID) || (draftID != "" && !memberIDPattern.MatchString(draftID)) ||
+				(audioID != "" && !memberIDPattern.MatchString(audioID)) {
+				writeResumeReviewError(w, resumereview.ErrInvalid)
+				return
+			}
+			meta, err = draftStore.SaveReviewAudio(r.Context(), candidateID, reviewID, commentID, identity.ID, displayNameFromProfile(record), r.Header.Get("Content-Type"), durationMS, data, resumereview.AudioTarget{ResumeAssetID: &assetID, DraftID: draftID, AudioID: audioID})
+		} else if multi, ok := store.(multiReviewStore); ok && reviewID != "" {
 			meta, err = multi.CreateAudioForReview(r.Context(), candidateID, reviewID, commentID, identity.ID, displayNameFromProfile(record), r.Header.Get("Content-Type"), durationMS, data)
 		} else {
 			meta, err = store.CreateAudio(r.Context(), candidateID, commentID, identity.ID, displayNameFromProfile(record), r.Header.Get("Content-Type"), durationMS, data)

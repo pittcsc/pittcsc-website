@@ -68,6 +68,8 @@ export default function ReviewSidebar({
   currentRawText = "",
   candidateUserId,
   reviewId = "",
+  resumeAssetId,
+  getDraftId,
   shareToken = "",
   audioNotes,
   onAudioUploaded,
@@ -92,6 +94,10 @@ export default function ReviewSidebar({
 
   const visibleComments = (reviewState?.comments || []).filter(
     (c) => showResolved || !c.resolved,
+  );
+  const standaloneAudio = (audioNotes || []).filter(
+    (note) =>
+      !reviewState?.comments?.some((comment) => comment.id === note.commentId),
   );
   const normalizedCurrentText = String(currentRawText || "")
     .replace(/\s+/g, " ")
@@ -343,6 +349,29 @@ export default function ReviewSidebar({
               </label>
             </div>
 
+            {(standaloneAudio.length > 0 || (canEdit && !isSharedMode)) && (
+              <div className="csc-rr-section">
+                {standaloneAudio.map((note) => (
+                  <VoiceNotePlayer
+                    key={note.id}
+                    audioNote={note}
+                    shareToken={shareToken}
+                  />
+                ))}
+                {canEdit && !isSharedMode && (
+                  <VoiceNoteRecorder
+                    candidateUserId={candidateUserId}
+                    reviewId={reviewId}
+                    resumeAssetId={resumeAssetId}
+                    getDraftId={getDraftId}
+                    commentId="general"
+                    request={request}
+                    userID={userID}
+                    onUploaded={onAudioUploaded}
+                  />
+                )}
+              </div>
+            )}
             {visibleComments.length === 0 ? (
               <div className="csc-rr-empty">
                 Select text on the resume to add a highlight, rubric tag, or
@@ -584,6 +613,8 @@ export default function ReviewSidebar({
                         <VoiceNoteRecorder
                           candidateUserId={candidateUserId}
                           reviewId={reviewId}
+                          resumeAssetId={resumeAssetId}
+                          getDraftId={getDraftId}
                           commentId={comment.id}
                           request={request}
                           userID={userID}

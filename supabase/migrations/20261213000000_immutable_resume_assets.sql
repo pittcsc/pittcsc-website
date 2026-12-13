@@ -8,7 +8,7 @@ create index resume_reviews_asset on csc.resume_reviews (resume_asset_id);
 -- Keep legacy rows that own archives, but do not present empty live shells as reviews.
 create view csc.visible_resume_reviews as
 select r.* from csc.resume_reviews r
-where jsonb_path_exists(r.annotations_json, '$.comments[*] ? (@.body like_regex "\\S" || @.suggestedRewrite like_regex "\\S")')
+where jsonb_path_exists(r.annotations_json, '$.comments[*] ? (@.body like_regex "\\S" || @.rewrite.suggested like_regex "\\S")')
    or jsonb_path_exists(r.annotations_json, '$.strokes[*] ? (@.type() == "object")')
    or jsonb_path_exists(r.annotations_json, '$.scanPins[*] ? (@.type() == "object")')
    or jsonb_path_exists(r.annotations_json, '$.scanFlags[*] ? (@.type() == "object")')

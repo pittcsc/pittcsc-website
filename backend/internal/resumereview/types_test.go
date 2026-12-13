@@ -7,6 +7,28 @@ import (
 	"testing"
 )
 
+func TestHasFeedback(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		json string
+		want bool
+	}{
+		{"empty draft", `{}`, false},
+		{"whitespace and title", `{"title":"Feedback","comments":[{"id":"a","body":" \t "}]}`, false},
+		{"bookmark only", `{"comments":[{"id":"a","anchor":{"exact":"Example"}}]}`, false},
+		{"empty drawing", `{"strokes":[{"id":"s","points":[]}]}`, false},
+		{"comment", `{"comments":[{"id":"a","body":"Clarify the outcome"}]}`, true},
+		{"rewrite", `{"comments":[{"id":"a","rewrite":{"suggested":"Led a team of six"}}]}`, true},
+		{"highlight", `{"strokes":[{"id":"s","tool":"highlighter","points":[{"x":0.1},{"x":0.2}]}]}`, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := HasFeedback(json.RawMessage(tc.json)); got != tc.want {
+				t.Fatalf("HasFeedback = %t, want %t", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestValidateSaveInput(t *testing.T) {
 	validJSON := json.RawMessage(` {"comments":[],"strokes":[]} `)
 	cleaned, summary, err := ValidateSaveInput(SaveInput{

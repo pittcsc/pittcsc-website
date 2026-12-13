@@ -161,6 +161,8 @@ export function VoiceNotePlayer({ audioNote, shareToken = "" }) {
 export default function VoiceNoteRecorder({
   candidateUserId,
   reviewId = "",
+  resumeAssetId,
+  getDraftId,
   commentId,
   request,
   userID,
@@ -252,8 +254,11 @@ export default function VoiceNoteRecorder({
           const query = new URLSearchParams({
             commentId,
             durationMs: String(durationMs),
+            assetId: resumeAssetId,
+            audioId: globalThis.crypto.randomUUID(),
           });
           if (reviewId) query.set("reviewId", reviewId);
+          else if (getDraftId) query.set("draftId", getDraftId());
           const meta = await request(
             `/members/${candidateUserId}/resume-review/audio?${query}`,
             {
@@ -263,7 +268,7 @@ export default function VoiceNoteRecorder({
               contentType: rawType,
             },
           );
-          onUploaded?.(meta);
+          if (mountedRef.current) onUploaded?.(meta);
         } catch (err) {
           setError(err?.message || "Could not upload voice note.");
         } finally {

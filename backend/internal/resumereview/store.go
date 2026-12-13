@@ -52,66 +52,38 @@ func (s Store) GetOrInitReview(ctx context.Context, candidateID, reviewID string
 }
 
 func (s Store) CreateReview(ctx context.Context, candidateID, creatorID, creatorName, title string) (Review, error) {
-	tx, err := s.DB.Begin(ctx)
+	review, err := s.GetOrInit(ctx, candidateID)
 	if err != nil {
 		return Review{}, err
 	}
-	defer tx.Rollback(ctx)
+	if review.CurrentResumeAssetID == nil {
+		return Review{}, ErrNotFound
+	}
+	return Review{
+		CandidateUserID: candidateID, CandidateName: review.CandidateName, CreatedBy: &creatorID,
+		CreatedByName: creatorName, Title: title, ResumeAssetID: review.CurrentResumeAssetID,
+		CurrentResumeAssetID: review.CurrentResumeAssetID, ResumeUpdatedAt: review.ResumeUpdatedAt,
+		SharePermission: "none", Annotations: json.RawMessage(`{}`),
+		Reviews: review.Reviews, Archives: review.Archives,
+	}, nil
+}
 
-	var candidateName string
-	var resumeAssetID *string
-	err = tx.QueryRow(ctx, `select `+profile.DisplayNameSQL+`, p.resume_asset_id::text
-		from csc.profiles p
-		join auth.users u on u.id = p.auth_user_id
-		where p.auth_user_id = $1::uuid
-		  and p.account_status = 'active'
-		  and u.deleted_at is null
-		for update of p`, candidateID).
-		Scan(&candidateName, &resumeAssetID)
+func insertReviewTx(ctx context.Context, tx pgx.Tx, candidateID, creatorID, creatorName, draftID string, resumeID *string) (string, error) {
+	title := "New Review"
+	if creatorName != "" {
+		title = fmt.Sprintf("Review by %s", creatorName)
+	}
+	var reviewID string
+	err := tx.QueryRow(ctx, `insert into csc.resume_reviews
+		(id, candidate_user_id, resume_asset_id, title, created_by, created_by_name, review_day)
+		values (coalesce(nullif($1, '')::uuid, gen_random_uuid()), $2::uuid, $3::uuid, $4,
+		  $5::uuid, $6, (statement_timestamp() at time zone 'America/New_York')::date)
+		on conflict do nothing returning id::text`,
+		draftID, candidateID, resumeID, title, creatorID, creatorName).Scan(&reviewID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return Review{}, ErrNotFound
+		return "", ErrDailyLimit
 	}
-	if err != nil {
-		return Review{}, err
-	}
-	if resumeAssetID == nil {
-		return Review{}, ErrNotFound
-	}
-
-	if title == "" {
-		if creatorName != "" {
-			title = fmt.Sprintf("Review by %s", creatorName)
-		} else {
-			title = "New Review"
-		}
-	}
-
-	var review Review
-	review.CandidateName = candidateName
-	review.CurrentResumeAssetID = resumeAssetID
-	var rawAnnotations []byte
-	err = tx.QueryRow(ctx, `insert into csc.resume_reviews
-		(candidate_user_id, resume_asset_id, title, created_by, created_by_name)
-		values ($1::uuid, $2::uuid, $3, nullif($4, '')::uuid, $5)
-		returning id::text, candidate_user_id::text, title, created_by::text, created_by_name,
-		  resume_asset_id::text, share_token, share_permission,
-		  annotations_json, version, updated_by::text, updated_at`,
-		candidateID, resumeAssetID, title, creatorID, creatorName).
-		Scan(&review.ID, &review.CandidateUserID, &review.Title, &review.CreatedBy, &review.CreatedByName,
-			&review.ResumeAssetID, &review.ShareToken, &review.SharePermission,
-			&rawAnnotations, &review.Version, &review.UpdatedBy, &review.UpdatedAt)
-	if err != nil {
-		return Review{}, err
-	}
-	review.Annotations = json.RawMessage(rawAnnotations)
-
-	if err := loadDetailsTx(ctx, tx, &review, false); err != nil {
-		return Review{}, err
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return Review{}, err
-	}
-	return review, nil
+	return reviewID, err
 }
 
 func (s Store) ForkReview(ctx context.Context, candidateID, sourceReviewID, creatorID, creatorName string) (Review, error) {
@@ -442,37 +414,57 @@ func (s Store) SaveReview(ctx context.Context, candidateID, reviewID, editorID, 
 	if err != nil {
 		return Review{}, err
 	}
+	if !isCurrentResume(current, input.ResumeAssetID) {
+		return Review{}, ErrResumeChanged
+	}
+	newReview := reviewID == ""
+	if newReview {
+		if !HasFeedback(annotations) {
+			return Review{}, ErrEmptyReview
+		}
+		reviewID = input.DraftID
+		if reviewID != "" {
+			prior, err := s.getOrInitReviewTx(ctx, tx, candidateID, reviewID)
+			if err == nil {
+				if prior.CreatedBy == nil || *prior.CreatedBy != editorID || !isCurrentResume(current, prior.ResumeAssetID) {
+					return Review{}, ErrForbidden
+				}
+				if HasFeedback(prior.Annotations) {
+					return prior, nil
+				}
+				newReview = false // Recording audio may already have saved this draft.
+			} else if !errors.Is(err, ErrNotFound) {
+				return Review{}, err
+			}
+		}
+		if newReview {
+			reviewID, err = insertReviewTx(ctx, tx, candidateID, editorID, editorName, input.DraftID, current)
+			if err != nil {
+				return Review{}, err
+			}
+		}
+	}
 	review, err := s.getOrInitReviewTx(ctx, tx, candidateID, reviewID)
 	if err != nil {
 		return Review{}, err
 	}
-	if !isCurrentResume(current, review.ResumeAssetID) || (input.ResumeAssetID != nil && !isCurrentResume(current, input.ResumeAssetID)) {
+	if review.CreatedBy == nil || *review.CreatedBy != editorID {
+		return Review{}, ErrForbidden
+	}
+	if !isCurrentResume(current, review.ResumeAssetID) {
 		return Review{}, ErrResumeChanged
 	}
-	if review.ID == "" {
-		// First save on a candidate with no reviews yet creates an owned review.
-		title := "New Review"
-		if editorName != "" {
-			title = fmt.Sprintf("Review by %s", editorName)
-		}
-		var rawInit []byte
-		err = tx.QueryRow(ctx, `insert into csc.resume_reviews
-			(candidate_user_id, resume_asset_id, title, created_by, created_by_name)
-			values ($1::uuid, $2::uuid, $3, $4::uuid, $5)
-			returning id::text, candidate_user_id::text, title, created_by::text, created_by_name,
-			  resume_asset_id::text, share_token, share_permission,
-			  annotations_json, version, updated_by::text, updated_at`,
-			candidateID, review.ResumeAssetID, title, editorID, editorName).
-			Scan(&review.ID, &review.CandidateUserID, &review.Title, &review.CreatedBy, &review.CreatedByName,
-				&review.ResumeAssetID, &review.ShareToken, &review.SharePermission,
-				&rawInit, &review.Version, &review.UpdatedBy, &review.UpdatedAt)
-		if err != nil {
+	if input.ExpectedVersion != nil && *input.ExpectedVersion != review.Version {
+		return Review{}, ErrConflict
+	}
+	if !HasFeedback(annotations) {
+		var hasAudio bool
+		if err := tx.QueryRow(ctx, `select exists(select 1 from csc.resume_review_audio where review_id = $1::uuid)`, reviewID).Scan(&hasAudio); err != nil {
 			return Review{}, err
 		}
-	} else if review.CreatedBy == nil || *review.CreatedBy != editorID {
-		return Review{}, ErrForbidden
-	} else if input.ExpectedVersion != nil && *input.ExpectedVersion != review.Version {
-		return Review{}, ErrConflict
+		if !hasAudio {
+			return Review{}, ErrEmptyReview
+		}
 	}
 
 	var rawAnnotations []byte
@@ -553,6 +545,15 @@ func (s Store) RestoreRevision(ctx context.Context, candidateID, revisionID, edi
 	}
 	if !isCurrentResume(current, resumeAssetID) {
 		return Review{}, ErrResumeChanged
+	}
+	if !HasFeedback(rawAnnotations) {
+		var hasAudio bool
+		if err := tx.QueryRow(ctx, `select exists(select 1 from csc.resume_review_audio where review_id = $1::uuid)`, reviewID).Scan(&hasAudio); err != nil {
+			return Review{}, err
+		}
+		if !hasAudio {
+			return Review{}, ErrEmptyReview
+		}
 	}
 
 	var newVersion int
@@ -951,6 +952,10 @@ func (s Store) CreateAudio(ctx context.Context, candidateID, commentID, authorID
 }
 
 func (s Store) CreateAudioForReview(ctx context.Context, candidateID, reviewID, commentID, authorID, authorName, rawMediaType string, durationMS int, data []byte) (AudioMeta, error) {
+	return s.SaveReviewAudio(ctx, candidateID, reviewID, commentID, authorID, authorName, rawMediaType, durationMS, data, AudioTarget{})
+}
+
+func (s Store) SaveReviewAudio(ctx context.Context, candidateID, reviewID, commentID, authorID, authorName, rawMediaType string, durationMS int, data []byte, target AudioTarget) (AudioMeta, error) {
 	cid, media, err := ValidateAudio(commentID, rawMediaType, durationMS, data)
 	if err != nil {
 		return AudioMeta{}, err
@@ -966,6 +971,27 @@ func (s Store) CreateAudioForReview(ctx context.Context, candidateID, reviewID, 
 	if err != nil {
 		return AudioMeta{}, err
 	}
+	if !isCurrentResume(current, target.ResumeAssetID) {
+		return AudioMeta{}, ErrResumeChanged
+	}
+	if reviewID == "" {
+		if target.DraftID == "" {
+			return AudioMeta{}, ErrInvalid
+		}
+		reviewID = target.DraftID
+		var existing bool
+		err := tx.QueryRow(ctx, `select exists(select 1 from csc.resume_reviews
+			where id = $1::uuid and candidate_user_id = $2::uuid and created_by = $3::uuid)`, reviewID, candidateID, authorID).Scan(&existing)
+		if err != nil {
+			return AudioMeta{}, err
+		}
+		if !existing {
+			reviewID, err = insertReviewTx(ctx, tx, candidateID, authorID, authorName, target.DraftID, current)
+			if err != nil {
+				return AudioMeta{}, err
+			}
+		}
+	}
 	review, err := s.getOrInitReviewTx(ctx, tx, candidateID, reviewID)
 	if err != nil {
 		return AudioMeta{}, err
@@ -980,13 +1006,19 @@ func (s Store) CreateAudioForReview(ctx context.Context, candidateID, reviewID, 
 		return AudioMeta{}, ErrResumeChanged
 	}
 
-	var meta AudioMeta
+	meta := AudioMeta{ReviewID: reviewID}
 	err = tx.QueryRow(ctx, `insert into csc.resume_review_audio
-		(review_id, comment_id, author_user_id, author_name, media_type, bytes, duration_ms)
-		values ($1::uuid, $2, nullif($3, '')::uuid, $4, $5, $6, $7)
+		(id, review_id, comment_id, author_user_id, author_name, media_type, bytes, duration_ms)
+		values (coalesce(nullif($8, '')::uuid, gen_random_uuid()), $1::uuid, $2, $3::uuid, $4, $5, $6, $7)
+		on conflict (id) do nothing
 		returning id::text, comment_id, author_name, media_type, duration_ms, created_at`,
-		review.ID, cid, authorID, authorName, media, data, durationMS).
+		reviewID, cid, authorID, authorName, media, data, durationMS, target.AudioID).
 		Scan(&meta.ID, &meta.CommentID, &meta.AuthorName, &meta.MediaType, &meta.DurationMS, &meta.CreatedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		err = tx.QueryRow(ctx, `select id::text, comment_id, author_name, media_type, duration_ms, created_at
+			from csc.resume_review_audio where id = $1::uuid and review_id = $2::uuid`,
+			target.AudioID, reviewID).Scan(&meta.ID, &meta.CommentID, &meta.AuthorName, &meta.MediaType, &meta.DurationMS, &meta.CreatedAt)
+	}
 	if err != nil {
 		return AudioMeta{}, err
 	}

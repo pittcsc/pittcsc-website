@@ -17,6 +17,8 @@ var (
 	ErrForbidden        = errors.New("resume review access denied")
 	ErrConflict         = errors.New("resume review version conflict")
 	ErrResumeChanged    = errors.New("resume PDF changed")
+	ErrDailyLimit       = errors.New("resume review daily limit")
+	ErrEmptyReview      = errors.New("resume review has no feedback")
 	ErrInvalid          = errors.New("invalid resume review input")
 	ErrAudioTooLarge    = errors.New("voice note exceeds 5 MB limit")
 	ErrUnsupportedAudio = errors.New("unsupported audio media type")
@@ -100,11 +102,18 @@ type AudioMeta struct {
 	MediaType  string    `json:"mediaType"`
 	DurationMS int       `json:"durationMs"`
 	CreatedAt  time.Time `json:"createdAt"`
+	ReviewID   string    `json:"reviewId,omitempty"`
 }
 
 type AudioBlob struct {
 	AudioMeta
 	Bytes []byte `json:"-"`
+}
+
+type AudioTarget struct {
+	ResumeAssetID *string
+	DraftID       string
+	AudioID       string
 }
 
 type ShareSettings struct {
@@ -117,6 +126,38 @@ type SaveInput struct {
 	Summary         string          `json:"summary"`
 	ExpectedVersion *int            `json:"expectedVersion,omitempty"`
 	ResumeAssetID   *string         `json:"resumeAssetId,omitempty"`
+	DraftID         string          `json:"draftId,omitempty"`
+}
+
+// HasFeedback excludes review metadata, empty text and non-renderable markup.
+func HasFeedback(annotations json.RawMessage) bool {
+	var state struct {
+		Comments []struct {
+			ID      string
+			Body    string
+			Rewrite struct{ Suggested string }
+		}
+		Strokes []struct {
+			ID     string
+			Points []json.RawMessage
+			Start  map[string]float64
+			End    map[string]float64
+		}
+	}
+	if err := json.Unmarshal(annotations, &state); err != nil {
+		return false
+	}
+	for _, comment := range state.Comments {
+		if comment.ID != "" && (strings.TrimSpace(comment.Body) != "" || strings.TrimSpace(comment.Rewrite.Suggested) != "") {
+			return true
+		}
+	}
+	for _, stroke := range state.Strokes {
+		if stroke.ID != "" && (len(stroke.Points) > 1 || (len(stroke.Start) > 0 && len(stroke.End) > 0)) {
+			return true
+		}
+	}
+	return false
 }
 
 type RespondInput struct {
