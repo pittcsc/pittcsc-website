@@ -32,6 +32,7 @@ import {
   deleteComment,
   deleteStroke,
   normalizeReviewState,
+  displayQuotedFeedback,
   redoStroke,
   rejectRewrite,
   resetRewrite,
@@ -184,6 +185,8 @@ function ResumeReviewDialog({
   const [restoringRevisionId, setRestoringRevisionId] = useState("");
   const [selectedReviewId, setSelectedReviewId] = useState("");
   const draftIdRef = useRef("");
+  const [omittedQuoteIds, setOmittedQuoteIds] = useState([]);
+  const omittedQuotesRef = useRef([]);
   const getDraftId = useCallback(() => {
     if (!draftIdRef.current)
       draftIdRef.current = globalThis.crypto.randomUUID();
@@ -333,6 +336,8 @@ function ResumeReviewDialog({
         annotationsJson: state,
         summary: summaryOverride || dirtySummaryRef.current || "Updated review",
         resumeAssetId: reviewMeta?.resumeAssetId,
+        sourceReviewId: rid ? undefined : reviewMeta?.sourceReviewId,
+        omittedQuoteIds: omittedQuotesRef.current,
         ...(rid && typeof latestVersionRef.current === "number"
           ? { expectedVersion: latestVersionRef.current }
           : { draftId: getDraftId() }),
@@ -398,6 +403,7 @@ function ResumeReviewDialog({
       identity?.id,
       selectedReviewId,
       reviewMeta?.resumeAssetId,
+      reviewMeta?.sourceReviewId,
       getDraftId,
     ],
   );
@@ -600,6 +606,8 @@ function ResumeReviewDialog({
         const normalized = normalizeReviewState(meta?.annotationsJson);
         setReviewMeta(meta);
         setSelectedReviewId(meta?.id || "");
+        omittedQuotesRef.current = meta?.omittedQuoteIds || [];
+        setOmittedQuoteIds(omittedQuotesRef.current);
         latestVersionRef.current = meta?.version;
         setReviewState(normalized);
         setStrokeHistory(createStrokeHistory(normalized.strokes));
@@ -911,6 +919,8 @@ function ResumeReviewDialog({
     dirtyRef.current = false;
     draftIdRef.current = "";
     reviewMetaIdRef.current = meta?.id || "";
+    omittedQuotesRef.current = meta?.omittedQuoteIds || [];
+    setOmittedQuoteIds(omittedQuotesRef.current);
     latestVersionRef.current = meta?.version;
     setReviewMeta(meta);
     setSelectedReviewId(meta?.id || "");
@@ -1115,7 +1125,27 @@ function ResumeReviewDialog({
   useEffect(() => {
     setExtractedPages({});
   }, [displayedPdfBytes]);
-  const displayedReviewState = viewingArchivePdf?.annotations || reviewState;
+  const displayedReviewState = useMemo(
+    () =>
+      viewingArchivePdf?.annotations ||
+      displayQuotedFeedback(reviewState, reviewMeta?.quotes, omittedQuoteIds),
+    [viewingArchivePdf, reviewState, reviewMeta?.quotes, omittedQuoteIds],
+  );
+  const displayedAudio = viewingArchivePdf
+    ? []
+    : (reviewMeta?.audioNotes || []).filter(
+        (note) =>
+          !note.quoted ||
+          !(
+            omittedQuoteIds.includes(note.id) ||
+            omittedQuoteIds.includes(note.commentId)
+          ),
+      );
+  const handleOmitQuote = (id) => {
+    omittedQuotesRef.current = [...omittedQuotesRef.current, id];
+    setOmittedQuoteIds(omittedQuotesRef.current);
+    scheduleSave("Omitted quoted feedback");
+  };
   const handleAudioUploaded = async (note) => {
     const activeReview = reviewMetaIdRef.current;
     if (!activeReview && note.reviewId) {
@@ -1130,6 +1160,8 @@ function ResumeReviewDialog({
           setSelectedReviewId(meta.id);
           setReviewMeta(meta);
           setSaveStatus("saved");
+          if (omittedQuotesRef.current.length > 0)
+            scheduleSave("Omitted quoted feedback");
           return;
         }
       } catch (err) {
@@ -1368,8 +1400,8 @@ function ResumeReviewDialog({
 
           <div className="csc-rr-header-actions">
             <ShareAndExportBar
-              pdfBytes={pdfBytes}
-              reviewState={reviewState}
+              pdfBytes={displayedPdfBytes}
+              reviewState={displayedReviewState}
               candidateName={candidateDisplayName}
               canManageShare={canManageShare}
               sharePermission={reviewMeta?.sharePermission || "none"}
@@ -1456,7 +1488,17 @@ function ResumeReviewDialog({
               }}
               onTextSelected={handleTextSelected}
               onCommitStroke={handleCommitStroke}
-              onDeleteStroke={handleDeleteStroke}
+              onDeleteStroke={(id) => {
+                if (
+                  displayedReviewState.strokes.some(
+                    (stroke) => stroke.id === id && stroke.quoted,
+                  )
+                ) {
+                  handleOmitQuote(id);
+                } else {
+                  handleDeleteStroke(id);
+                }
+              }}
               onPageItemsExtracted={handlePageItemsExtracted}
             >
               {viewingArchivePdf && (
@@ -1734,9 +1776,11 @@ function ResumeReviewDialog({
             candidateUserId={reviewMeta?.candidateUserId || memberId}
             reviewId={selectedReviewId || reviewMeta?.id || ""}
             shareToken={shareToken || ""}
-            audioNotes={reviewMeta?.audioNotes || []}
+            audioNotes={displayedAudio}
             onAudioUploaded={handleAudioUploaded}
             resumeAssetId={reviewMeta?.resumeAssetId}
+            sourceReviewId={reviewMeta?.sourceReviewId}
+            onOmitQuote={handleOmitQuote}
             getDraftId={getDraftId}
             request={request}
             userID={identity?.id}

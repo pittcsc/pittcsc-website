@@ -102,6 +102,34 @@ export function normalizeReviewState(raw) {
   };
 }
 
+export function displayQuotedFeedback(state, quotes = [], omittedIds = []) {
+  const displayed = normalizeReviewState(state);
+  const omitted = new Set(omittedIds);
+  for (const quote of quotes || []) {
+    const feedback = normalizeReviewState(quote.annotationsJson);
+    for (const key of ["comments", "strokes", "scanPins", "scanFlags"]) {
+      const existing = new Set(displayed[key].map(({ id }) => id));
+      for (const item of feedback[key]) {
+        if (omitted.has(item.id) || existing.has(item.id)) continue;
+        displayed[key].push({
+          ...item,
+          quoted: true,
+          authorId:
+            item.authorId && item.authorId !== "reviewer"
+              ? item.authorId
+              : quote.authorId,
+          authorName:
+            item.authorName && item.authorName !== "Reviewer"
+              ? item.authorName
+              : quote.authorName,
+        });
+        existing.add(item.id);
+      }
+    }
+  }
+  return displayed;
+}
+
 export function addComment(state, commentInput) {
   const base = normalizeReviewState(state);
   const id = commentInput.id || generateId("cmt");

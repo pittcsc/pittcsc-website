@@ -476,13 +476,14 @@ func (s *resumeReviewStub) ForkReview(_ context.Context, candidateID, sourceRevi
 		return resumereview.Review{}, resumereview.ErrNotFound
 	}
 	forked := s.review
-	forked.ID = "55555555-5555-4555-8555-555555555555"
+	forked.ID = ""
+	forked.SourceReviewID = sourceReviewID
 	forked.CandidateUserID = candidateID
 	forked.CreatedBy = &creatorID
 	forked.CreatedByName = creatorName
 	forked.ShareToken = nil
 	forked.SharePermission = "none"
-	forked.Version = 1
+	forked.Version = 0
 	return forked, nil
 }
 
@@ -544,7 +545,8 @@ func TestResumeReviewOwnershipAndFork(t *testing.T) {
 
 	// Another authenticated user CAN fork ("continue from this review")
 	w = doAsOther(http.MethodPost, "/members/"+fixtureMemberID+"/resume-review/fork/"+reviews.review.ID, nil, "")
-	if w.Code != 201 || !strings.Contains(w.Body.String(), `"createdBy":"other-member"`) {
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"createdBy":"other-member"`) ||
+		!strings.Contains(w.Body.String(), `"id":""`) {
 		t.Fatalf("fork failed: %d %s", w.Code, w.Body.String())
 	}
 

@@ -67,6 +67,16 @@ type Review struct {
 	AudioNotes           []AudioMeta       `json:"audioNotes"`
 	Reviews              []ReviewSummary   `json:"reviews"`
 	Archives             []ArchiveSummary  `json:"archives"`
+	Quotes               []ReviewQuote     `json:"quotes"`
+	OmittedQuoteIDs      []string          `json:"omittedQuoteIds"`
+	SourceReviewID       string            `json:"sourceReviewId,omitempty"`
+}
+
+type ReviewQuote struct {
+	SourceReviewID string          `json:"sourceReviewId"`
+	AuthorID       *string         `json:"authorId"`
+	AuthorName     string          `json:"authorName"`
+	Annotations    json.RawMessage `json:"annotationsJson"`
 }
 
 type ArchiveSummary struct {
@@ -103,6 +113,7 @@ type AudioMeta struct {
 	DurationMS int       `json:"durationMs"`
 	CreatedAt  time.Time `json:"createdAt"`
 	ReviewID   string    `json:"reviewId,omitempty"`
+	Quoted     bool      `json:"quoted,omitempty"`
 }
 
 type AudioBlob struct {
@@ -111,9 +122,10 @@ type AudioBlob struct {
 }
 
 type AudioTarget struct {
-	ResumeAssetID *string
-	DraftID       string
-	AudioID       string
+	ResumeAssetID  *string
+	DraftID        string
+	AudioID        string
+	SourceReviewID string
 }
 
 type ShareSettings struct {
@@ -127,6 +139,8 @@ type SaveInput struct {
 	ExpectedVersion *int            `json:"expectedVersion,omitempty"`
 	ResumeAssetID   *string         `json:"resumeAssetId,omitempty"`
 	DraftID         string          `json:"draftId,omitempty"`
+	SourceReviewID  string          `json:"sourceReviewId,omitempty"`
+	OmittedQuoteIDs []string        `json:"omittedQuoteIds,omitempty"`
 }
 
 // HasFeedback excludes review metadata, empty text and non-renderable markup.

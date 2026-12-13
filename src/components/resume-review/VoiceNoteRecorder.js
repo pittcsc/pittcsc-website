@@ -162,6 +162,7 @@ export default function VoiceNoteRecorder({
   candidateUserId,
   reviewId = "",
   resumeAssetId,
+  sourceReviewId,
   getDraftId,
   commentId,
   request,
@@ -259,6 +260,7 @@ export default function VoiceNoteRecorder({
           });
           if (reviewId) query.set("reviewId", reviewId);
           else if (getDraftId) query.set("draftId", getDraftId());
+          if (sourceReviewId) query.set("sourceReviewId", sourceReviewId);
           const meta = await request(
             `/members/${candidateUserId}/resume-review/audio?${query}`,
             {

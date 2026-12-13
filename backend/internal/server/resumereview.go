@@ -136,7 +136,8 @@ func decodeSaveInput(w http.ResponseWriter, r *http.Request) (resumereview.SaveI
 		return resumereview.SaveInput{}, false
 	}
 	if (input.ResumeAssetID != nil && !memberIDPattern.MatchString(*input.ResumeAssetID)) ||
-		(input.DraftID != "" && !memberIDPattern.MatchString(input.DraftID)) {
+		(input.DraftID != "" && !memberIDPattern.MatchString(input.DraftID)) ||
+		(input.SourceReviewID != "" && !memberIDPattern.MatchString(input.SourceReviewID)) {
 		writeResumeReviewError(w, resumereview.ErrInvalid)
 		return resumereview.SaveInput{}, false
 	}
@@ -326,10 +327,7 @@ func registerResumeReviewRoutes(mux *http.ServeMux, authentication authenticator
 			writeResumeReviewError(w, err)
 			return
 		}
-		w.Header().Set("Content-Type", "application/json")
-		w.Header().Set("Cache-Control", "no-store")
-		w.WriteHeader(http.StatusCreated)
-		_ = json.NewEncoder(w).Encode(review)
+		writeJSON(w, review)
 	}))
 
 	mux.HandleFunc("POST /members/{id}/resume-review/respond", member(5*time.Second, func(w http.ResponseWriter, r *http.Request, identity auth.Identity, _ profile.Record) {
@@ -528,12 +526,14 @@ func registerResumeReviewRoutes(mux *http.ServeMux, authentication authenticator
 		var meta resumereview.AudioMeta
 		if draftStore, ok := store.(draftAudioStore); ok {
 			assetID, draftID, audioID := r.URL.Query().Get("assetId"), r.URL.Query().Get("draftId"), r.URL.Query().Get("audioId")
+			sourceID := r.URL.Query().Get("sourceReviewId")
 			if !memberIDPattern.MatchString(assetID) || (draftID != "" && !memberIDPattern.MatchString(draftID)) ||
+				(sourceID != "" && !memberIDPattern.MatchString(sourceID)) ||
 				(audioID != "" && !memberIDPattern.MatchString(audioID)) {
 				writeResumeReviewError(w, resumereview.ErrInvalid)
 				return
 			}
-			meta, err = draftStore.SaveReviewAudio(r.Context(), candidateID, reviewID, commentID, identity.ID, displayNameFromProfile(record), r.Header.Get("Content-Type"), durationMS, data, resumereview.AudioTarget{ResumeAssetID: &assetID, DraftID: draftID, AudioID: audioID})
+			meta, err = draftStore.SaveReviewAudio(r.Context(), candidateID, reviewID, commentID, identity.ID, displayNameFromProfile(record), r.Header.Get("Content-Type"), durationMS, data, resumereview.AudioTarget{ResumeAssetID: &assetID, DraftID: draftID, AudioID: audioID, SourceReviewID: sourceID})
 		} else if multi, ok := store.(multiReviewStore); ok && reviewID != "" {
 			meta, err = multi.CreateAudioForReview(r.Context(), candidateID, reviewID, commentID, identity.ID, displayNameFromProfile(record), r.Header.Get("Content-Type"), durationMS, data)
 		} else {

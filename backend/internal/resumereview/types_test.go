@@ -29,6 +29,18 @@ func TestHasFeedback(t *testing.T) {
 	}
 }
 
+func TestIncludesQuotedItems(t *testing.T) {
+	quotes := []ReviewQuote{{Annotations: json.RawMessage(`{"comments":[{"id":"quoted","body":"Existing comment"}]}`)}}
+	changed := json.RawMessage(`{"comments":[{"id":"quoted","body":"Rewritten quote"}]}`)
+	original := json.RawMessage(`{"comments":[{"id":"original","body":"New comment"}]}`)
+	if found, err := includesQuotedItems(changed, quotes); err != nil || !found {
+		t.Fatalf("editing a quote should be rejected: found=%t, err=%v", found, err)
+	}
+	if found, err := includesQuotedItems(original, quotes); err != nil || found {
+		t.Fatalf("original feedback should be allowed: found=%t, err=%v", found, err)
+	}
+}
+
 func TestValidateSaveInput(t *testing.T) {
 	validJSON := json.RawMessage(` {"comments":[],"strokes":[]} `)
 	cleaned, summary, err := ValidateSaveInput(SaveInput{
