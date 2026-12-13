@@ -344,11 +344,28 @@ async function seedResumeReviews(
     return history.id;
   }
 
-  if (history.reviews.length === 0 && history.archives.length === 0) {
-    await saveFeedback(
-      foundryToken,
-      "This earlier PDF could use a clearer project description.",
+  const hasEarlierReview =
+    history.archives.length > 0 ||
+    history.reviews.some(
+      ({ resumeAssetId }) =>
+        resumeAssetId && resumeAssetId !== history.currentResumeAssetId,
     );
+  const currentFile = await apiRequest(apiURL, "/profile/resume", memberToken);
+  check(currentFile.ok, "Could not read the demo PDF.");
+  const isOriginalSample = Buffer.from(await currentFile.arrayBuffer()).equals(
+    SAMPLE_PDF,
+  );
+  if (!hasEarlierReview && isOriginalSample) {
+    if (
+      !history.reviews.some(
+        ({ resumeAssetId }) => resumeAssetId === history.currentResumeAssetId,
+      )
+    ) {
+      await saveFeedback(
+        foundryToken,
+        "This earlier PDF could use a clearer project description.",
+      );
+    }
     const revised = buildSamplePdf([
       ...SAMPLE_RESUME_LINES,
       ["Contributor, Pitt Computer Science Club", 50, 310, 10],
