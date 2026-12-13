@@ -19,6 +19,7 @@ var (
 	ErrResumeChanged    = errors.New("resume PDF changed")
 	ErrDailyLimit       = errors.New("resume review daily limit")
 	ErrEmptyReview      = errors.New("resume review has no feedback")
+	ErrProfileNotShared = errors.New("resume owner has not enabled sharing")
 	ErrInvalid          = errors.New("invalid resume review input")
 	ErrAudioTooLarge    = errors.New("voice note exceeds 5 MB limit")
 	ErrUnsupportedAudio = errors.New("unsupported audio media type")

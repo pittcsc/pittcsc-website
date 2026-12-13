@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -28,6 +29,26 @@ func lockCandidateResume(ctx context.Context, tx pgx.Tx, candidateID string) (*s
 
 func isCurrentResume(current, selected *string) bool {
 	return current != nil && selected != nil && *current == *selected
+}
+
+func lockCandidateForFeedback(ctx context.Context, tx pgx.Tx, candidateID, actorID string) (*string, error) {
+	current, err := lockCandidateResume(ctx, tx, candidateID)
+	if err != nil {
+		return nil, err
+	}
+	var allowed bool
+	err = tx.QueryRow(ctx, `select p.details_shared or p.auth_user_id = $2::uuid or exists (
+		  select 1 from csc.user_roles where auth_user_id = $2::uuid and role = 'staff')
+		from csc.profiles p join auth.users u on u.id = p.auth_user_id
+		where p.auth_user_id = $1::uuid and u.deleted_at is null and not u.is_anonymous
+		  and (u.banned_until is null or u.banned_until <= now())`, candidateID, actorID).Scan(&allowed)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err == nil && !allowed {
+		return nil, ErrForbidden
+	}
+	return current, err
 }
 
 func (s Store) GetOrInit(ctx context.Context, candidateID string) (Review, error) {
@@ -388,7 +409,7 @@ func (s Store) SaveReview(ctx context.Context, candidateID, reviewID, editorID, 
 	}
 	defer tx.Rollback(ctx)
 
-	current, err := lockCandidateResume(ctx, tx, candidateID)
+	current, err := lockCandidateForFeedback(ctx, tx, candidateID, editorID)
 	if err != nil {
 		return Review{}, err
 	}
@@ -501,7 +522,7 @@ func (s Store) RestoreRevision(ctx context.Context, candidateID, revisionID, edi
 		return Review{}, err
 	}
 	defer tx.Rollback(ctx)
-	current, err := lockCandidateResume(ctx, tx, candidateID)
+	current, err := lockCandidateForFeedback(ctx, tx, candidateID, editorID)
 	if err != nil {
 		return Review{}, err
 	}
@@ -607,6 +628,19 @@ func (s Store) UpdateShareReview(ctx context.Context, candidateID, reviewID, per
 	}
 
 	token := review.ShareToken
+	if permission == "none" {
+		token = nil
+	} else {
+		var shared bool
+		err := tx.QueryRow(ctx, `select details_shared from csc.profiles
+			where auth_user_id = $1::uuid`, candidateID).Scan(&shared)
+		if err != nil {
+			return ShareSettings{}, err
+		}
+		if !shared {
+			return ShareSettings{}, ErrProfileNotShared
+		}
+	}
 	if permission != "none" && (token == nil || *token == "") {
 		generated, err := GenerateShareToken()
 		if err != nil {
@@ -655,6 +689,7 @@ func (s Store) GetByShareToken(ctx context.Context, token string) (Review, error
 		where r.share_token = $1
 		  and r.share_permission in ('view', 'comment')
 		  and r.resume_asset_id = p.resume_asset_id
+		  and p.details_shared
 		  and p.account_status = 'active'
 		  and u.deleted_at is null
 		  and not u.is_anonymous
@@ -716,7 +751,7 @@ func (s Store) AddSharedComment(ctx context.Context, token, editorID, editorName
 		return Review{}, ErrInvalid
 	}
 	bodyStr, _ := incoming["body"].(string)
-	if bodyStr == "" {
+	if strings.TrimSpace(bodyStr) == "" {
 		return Review{}, ErrInvalid
 	}
 
@@ -727,6 +762,16 @@ func (s Store) AddSharedComment(ctx context.Context, token, editorID, editorName
 	defer tx.Rollback(ctx)
 
 	var reviewID, candidateID, permission string
+	if err := tx.QueryRow(ctx, `select candidate_user_id::text from csc.resume_reviews
+		where share_token = $1`, token).Scan(&candidateID); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return Review{}, ErrNotFound
+		}
+		return Review{}, err
+	}
+	if _, err := lockCandidateResume(ctx, tx, candidateID); err != nil {
+		return Review{}, err
+	}
 	var rawAnnotations []byte
 	err = tx.QueryRow(ctx, `select r.id::text, r.candidate_user_id::text, r.share_permission, r.annotations_json
 		from csc.resume_reviews r
@@ -735,6 +780,7 @@ func (s Store) AddSharedComment(ctx context.Context, token, editorID, editorName
 		where r.share_token = $1
 		  and r.share_permission in ('view', 'comment')
 		  and r.resume_asset_id = p.resume_asset_id
+		  and p.details_shared
 		  and p.account_status = 'active'
 		  and u.deleted_at is null
 		  and not u.is_anonymous
@@ -771,7 +817,7 @@ func (s Store) AddSharedComment(ctx context.Context, token, editorID, editorName
 	if editorName != "" {
 		incoming["authorName"] = editorName
 	} else {
-		incoming["authorName"] = "Shared Reviewer"
+		incoming["authorName"] = "Guest reviewer"
 	}
 	incoming["resolved"] = false
 	state["comments"] = append(comments, incoming)
@@ -923,12 +969,15 @@ func (s Store) SharedResumePDF(ctx context.Context, token string) (string, []byt
 	err := s.DB.QueryRow(ctx, `select a.media_type, a.bytes
 		from csc.resume_reviews r
 		join csc.profiles p on p.auth_user_id = r.candidate_user_id
+		join auth.users u on u.id = p.auth_user_id
 		join csc.profile_assets a on a.id = r.resume_asset_id and a.auth_user_id = p.auth_user_id
 		where r.share_token = $1
 		  and r.share_permission in ('view', 'comment')
 		  and r.resume_asset_id is not null
 		  and p.resume_asset_id = r.resume_asset_id
-		  and p.account_status = 'active'`, token).
+		  and p.details_shared
+		  and p.account_status = 'active' and u.deleted_at is null and not u.is_anonymous
+		  and (u.banned_until is null or u.banned_until <= now())`, token).
 		Scan(&mediaType, &bytes)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", nil, ErrNotFound
@@ -956,7 +1005,7 @@ func (s Store) SaveReviewAudio(ctx context.Context, candidateID, reviewID, comme
 	}
 	defer tx.Rollback(ctx)
 
-	current, err := lockCandidateResume(ctx, tx, candidateID)
+	current, err := lockCandidateForFeedback(ctx, tx, candidateID, authorID)
 	if err != nil {
 		return AudioMeta{}, err
 	}
@@ -1036,6 +1085,8 @@ func (s Store) GetAudioAuthorized(ctx context.Context, audioID, shareToken, view
 				  and not (a.comment_id = any(q.excluded_ids || r.omitted_quote_ids)
 				    or a.id::text = any(q.excluded_ids || r.omitted_quote_ids))))
 			  and r.share_permission in ('view', 'comment')
+			  and r.resume_asset_id = p.resume_asset_id
+			  and p.details_shared
 			  and p.account_status = 'active'
 			  and u.deleted_at is null
 			  and not u.is_anonymous
@@ -1062,12 +1113,12 @@ func (s Store) GetAudioAuthorized(ctx context.Context, audioID, shareToken, view
 		where a.id = $1::uuid
 		  and p.account_status = 'active'
 		  and u.deleted_at is null
+		  and not u.is_anonymous
+		  and (u.banned_until is null or u.banned_until <= now())
 		  and (
 			r.candidate_user_id = $2::uuid
-			or r.created_by = $2::uuid
 			or $3
 			or p.details_shared
-			or r.share_permission in ('view', 'comment')
 		  )
 	)`, audioID, viewerID, isStaff).Scan(&allowed)
 	if err != nil {

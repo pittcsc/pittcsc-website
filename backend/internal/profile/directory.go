@@ -287,8 +287,8 @@ func (s Store) MemberAvatar(ctx context.Context, memberID string, staff bool) (A
 	return asset, err
 }
 
-// MemberResume returns a member's uploaded PDF resume if the viewer is the owner,
-// staff, the member has shared profile details, or an explicitly shared resume review exists.
+// MemberResume returns the current PDF to its owner, staff, or eligible members
+// when profile sharing is enabled. Review URLs have their own token-scoped route.
 func (s Store) MemberResume(ctx context.Context, memberID, viewerID string, staff bool) (Asset, error) {
 	var asset Asset
 	err := s.DB.QueryRow(ctx, `select a.media_type, a.bytes, a.updated_at
@@ -299,11 +299,6 @@ func (s Store) MemberResume(ctx context.Context, memberID, viewerID string, staf
 			p.auth_user_id = $2::uuid
 			or $3
 			or p.details_shared
-			or exists(
-				select 1 from csc.resume_reviews rr
-				where rr.candidate_user_id = p.auth_user_id
-				  and rr.share_permission in ('view', 'comment')
-			)
 		)
 		and ($3 or p.auth_user_id = $2::uuid or (`+completeMemberSQL+`))`, memberID, viewerID, staff).
 		Scan(&asset.MediaType, &asset.Bytes, &asset.UpdatedAt)

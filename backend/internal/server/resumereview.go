@@ -92,6 +92,8 @@ func writeResumeReviewError(w http.ResponseWriter, err error) {
 		writeJSONError(w, http.StatusConflict, "You’ve already reviewed this resume version today. Open your existing review to add feedback.")
 	case errors.Is(err, resumereview.ErrEmptyReview):
 		writeJSONError(w, http.StatusBadRequest, "Add feedback to save a draft. Use Delete review to remove all saved feedback.")
+	case errors.Is(err, resumereview.ErrProfileNotShared):
+		writeJSONError(w, http.StatusForbidden, "Enable profile sharing before creating a review link.")
 	case errors.Is(err, resumereview.ErrInvalid):
 		writeJSONError(w, http.StatusBadRequest, "Check your resume review payload and try again.")
 	case errors.Is(err, resumereview.ErrAudioTooLarge):
@@ -151,21 +153,28 @@ func optionalEditor(ctx context.Context, r *http.Request, authentication authent
 
 func optionalViewer(ctx context.Context, r *http.Request, authentication authenticator, profiles profileStore) (string, string, bool) {
 	if authentication == nil || profiles == nil || len(r.Header.Values("Authorization")) != 1 {
-		return "", "Shared Reviewer", false
+		return "", "Guest reviewer", false
 	}
 	identity, err := authentication.Authenticate(ctx, r.Header.Get("Authorization"))
 	if err != nil {
-		return "", "Shared Reviewer", false
+		return "", "Guest reviewer", false
 	}
 	record, err := profiles.GetOrCreate(ctx, identity.ID)
 	if err != nil || !record.Complete {
-		return "", "Shared Reviewer", false
+		return "", "Guest reviewer", false
 	}
 	name := displayNameFromProfile(record)
 	if name == "" {
-		name = "Shared Reviewer"
+		name = "Guest reviewer"
 	}
 	return identity.ID, name, slices.Contains(record.Roles, "staff")
+}
+
+func writeMemberReview(w http.ResponseWriter, review resumereview.Review, viewerID string, viewer profile.Record) {
+	if review.CandidateUserID != viewerID && !slices.Contains(viewer.Roles, "staff") {
+		review.ShareToken = nil
+	}
+	writeJSON(w, review)
 }
 
 func registerResumeReviewRoutes(mux *http.ServeMux, authentication authenticator, profiles profileStore, store resumeReviewStore) {
@@ -207,7 +216,7 @@ func registerResumeReviewRoutes(mux *http.ServeMux, authentication authenticator
 			writeResumeReviewError(w, err)
 			return
 		}
-		writeJSON(w, review)
+		writeMemberReview(w, review, identity.ID, record)
 	}))
 
 	mux.HandleFunc("GET /members/{id}/resume-review/archives/{archiveId}", member(5*time.Second, func(w http.ResponseWriter, r *http.Request, identity auth.Identity, record profile.Record) {
@@ -303,7 +312,7 @@ func registerResumeReviewRoutes(mux *http.ServeMux, authentication authenticator
 			writeResumeReviewError(w, err)
 			return
 		}
-		writeJSON(w, review)
+		writeMemberReview(w, review, identity.ID, record)
 	}))
 
 	mux.HandleFunc("POST /members/{id}/resume-review/fork/{reviewId}", member(5*time.Second, func(w http.ResponseWriter, r *http.Request, identity auth.Identity, record profile.Record) {
@@ -327,7 +336,7 @@ func registerResumeReviewRoutes(mux *http.ServeMux, authentication authenticator
 			writeResumeReviewError(w, err)
 			return
 		}
-		writeJSON(w, review)
+		writeMemberReview(w, review, identity.ID, record)
 	}))
 
 	mux.HandleFunc("POST /members/{id}/resume-review/respond", member(5*time.Second, func(w http.ResponseWriter, r *http.Request, identity auth.Identity, _ profile.Record) {
@@ -364,7 +373,7 @@ func registerResumeReviewRoutes(mux *http.ServeMux, authentication authenticator
 			writeResumeReviewError(w, err)
 			return
 		}
-		writeJSON(w, review)
+		writeMemberReview(w, review, identity.ID, profile.Record{})
 	}))
 
 	mux.HandleFunc("DELETE /members/{id}/resume-review", member(5*time.Second, func(w http.ResponseWriter, r *http.Request, identity auth.Identity, record profile.Record) {
@@ -418,7 +427,7 @@ func registerResumeReviewRoutes(mux *http.ServeMux, authentication authenticator
 			writeResumeReviewError(w, err)
 			return
 		}
-		writeJSON(w, review)
+		writeMemberReview(w, review, identity.ID, record)
 	}))
 
 	mux.HandleFunc("POST /members/{id}/resume-review/restore/{revId}", member(5*time.Second, func(w http.ResponseWriter, r *http.Request, identity auth.Identity, record profile.Record) {
@@ -437,7 +446,7 @@ func registerResumeReviewRoutes(mux *http.ServeMux, authentication authenticator
 			writeResumeReviewError(w, err)
 			return
 		}
-		writeJSON(w, review)
+		writeMemberReview(w, review, identity.ID, record)
 	}))
 
 	mux.HandleFunc("POST /members/{id}/resume-review/share", member(5*time.Second, func(w http.ResponseWriter, r *http.Request, identity auth.Identity, record profile.Record) {
