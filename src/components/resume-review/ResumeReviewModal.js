@@ -257,7 +257,7 @@ function ResumeReviewDialog({
     !viewingArchivePdf &&
     !isSharedMode &&
     Boolean(reviewMeta?.id) &&
-    (isCreator || isStaff);
+    (isCreator || isOwner || isStaff);
 
   const canEdit = canEditFeedback;
   const effectiveCanEdit = canEditFeedback;
@@ -937,13 +937,16 @@ function ResumeReviewDialog({
     dirtyRef.current = false;
     setDeletingReview(true);
     try {
-      const nextReview = await request(
+      await request(
         `/members/${memberId}/resume-review?reviewId=${encodeURIComponent(rid)}`,
         {
           userID: identity.id,
           method: "DELETE",
         },
       );
+      const nextReview = await request(`/members/${memberId}/resume-review`, {
+        userID: identity.id,
+      });
       applyLoadedReview(nextReview);
     } catch (err) {
       setSaveStatus("error");

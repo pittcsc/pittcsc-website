@@ -183,40 +183,21 @@ func (s Store) ForkReview(ctx context.Context, candidateID, sourceReviewID, crea
 	return review, nil
 }
 
-func (s Store) DeleteReview(ctx context.Context, candidateID, reviewID, actorID string, isStaff bool) (Review, error) {
+func (s Store) DeleteReview(ctx context.Context, candidateID, reviewID, actorID string, isStaff bool) error {
 	if reviewID == "" {
-		return Review{}, ErrInvalid
+		return ErrInvalid
 	}
-	tx, err := s.DB.Begin(ctx)
+	tag, err := s.DB.Exec(ctx, `delete from csc.resume_reviews
+		where id = $1::uuid and candidate_user_id = $2::uuid
+		  and ($4 or candidate_user_id = $3::uuid or created_by = $3::uuid)`,
+		reviewID, candidateID, actorID, isStaff)
 	if err != nil {
-		return Review{}, err
+		return err
 	}
-	defer tx.Rollback(ctx)
-
-	var createdBy *string
-	err = tx.QueryRow(ctx, `select created_by::text from csc.resume_reviews where id = $1::uuid and candidate_user_id = $2::uuid`, reviewID, candidateID).Scan(&createdBy)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return Review{}, ErrNotFound
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
 	}
-	if err != nil {
-		return Review{}, err
-	}
-	if !isStaff && (createdBy == nil || *createdBy != actorID) {
-		return Review{}, ErrForbidden
-	}
-
-	if _, err := tx.Exec(ctx, `delete from csc.resume_reviews where id = $1::uuid and candidate_user_id = $2::uuid`, reviewID, candidateID); err != nil {
-		return Review{}, err
-	}
-
-	nextReview, err := s.getOrInitReviewTx(ctx, tx, candidateID, "")
-	if err != nil {
-		return Review{}, err
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return Review{}, err
-	}
-	return nextReview, nil
+	return nil
 }
 
 func (s Store) getOrInitReviewTx(ctx context.Context, tx pgx.Tx, candidateID, reviewID string) (Review, error) {

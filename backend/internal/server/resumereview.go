@@ -32,7 +32,7 @@ type resumeReviewStore interface {
 type multiReviewStore interface {
 	GetOrInitReview(context.Context, string, string) (resumereview.Review, error)
 	CreateReview(context.Context, string, string, string, string) (resumereview.Review, error)
-	DeleteReview(context.Context, string, string, string, bool) (resumereview.Review, error)
+	DeleteReview(context.Context, string, string, string, bool) error
 	SaveReview(context.Context, string, string, string, string, resumereview.SaveInput) (resumereview.Review, error)
 	UpdateShareReview(context.Context, string, string, string) (resumereview.ShareSettings, error)
 	CreateAudioForReview(context.Context, string, string, string, string, string, string, int, []byte) (resumereview.AudioMeta, error)
@@ -343,12 +343,11 @@ func registerResumeReviewRoutes(mux *http.ServeMux, authentication authenticator
 			writeResumeReviewError(w, auth.ErrUnavailable)
 			return
 		}
-		nextReview, err := multi.DeleteReview(r.Context(), candidateID, reviewID, identity.ID, slices.Contains(record.Roles, "staff"))
-		if err != nil {
+		if err := multi.DeleteReview(r.Context(), candidateID, reviewID, identity.ID, slices.Contains(record.Roles, "staff")); err != nil {
 			writeResumeReviewError(w, err)
 			return
 		}
-		writeJSON(w, nextReview)
+		w.WriteHeader(http.StatusNoContent)
 	}))
 
 	mux.HandleFunc("PUT /members/{id}/resume-review", member(5*time.Second, func(w http.ResponseWriter, r *http.Request, identity auth.Identity, record profile.Record) {
