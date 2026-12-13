@@ -95,6 +95,45 @@ $acc-radius-control: 12px;
   }
 }
 
+@mixin acc-chevron-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 44px;
+    width: 44px;
+    min-height: 48px;
+    padding: 0;
+    border: 0;
+    color: $acc-navy;
+    font-size: 0.9375rem;
+
+    &,
+    &:hover:not(:disabled),
+    &:disabled {
+      background: transparent;
+    }
+
+    &:hover:not(:disabled) {
+      color: $acc-navy-dark;
+    }
+
+    &:disabled {
+      color: $acc-muted;
+    }
+
+    &:focus-visible {
+      outline: 2px solid $acc-navy;
+      outline-offset: -4px;
+    }
+  }
+}
+
 @mixin acc-label {
   display: block;
   font-size: 0.9375rem;
