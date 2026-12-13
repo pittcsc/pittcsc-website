@@ -719,6 +719,7 @@ func registerResumeReviewRoutes(mux *http.ServeMux, authentication authenticator
 
 	for _, path := range []string{
 		"/members/{id}/resume-review",
+		"/members/{id}/resume-review/pdf/{assetId}",
 		"/members/{id}/resume-review/new",
 		"/members/{id}/resume-review/fork/{reviewId}",
 		"/members/{id}/resume-review/respond",
@@ -727,6 +728,7 @@ func registerResumeReviewRoutes(mux *http.ServeMux, authentication authenticator
 		"/members/{id}/resume-review/restore/{revId}",
 		"/members/{id}/resume-review/share",
 		"/members/{id}/resume-review/audio",
+		"/resume-reviews/mine/unavailable",
 		"/resume-reviews/shared/{token}",
 		"/resume-reviews/shared/{token}/comments",
 		"/resume-reviews/shared/{token}/pdf",

@@ -284,6 +284,24 @@ func TestResumeReviewLifecycle(t *testing.T) {
 	}
 }
 
+func TestResumeReviewHistoryPreflight(t *testing.T) {
+	handler := newHandler(nil, "http://localhost:8000", verifiedAuth(), &profilesStub{}, nil, nil, nil, newResumeReviewStub())
+	for _, path := range []string{
+		"/members/" + fixtureMemberID + "/resume-review/pdf/" + fixtureArchiveID,
+		"/resume-reviews/mine/unavailable",
+	} {
+		r := httptest.NewRequest(http.MethodOptions, path, nil)
+		r.Header.Set("Origin", "http://localhost:8000")
+		r.Header.Set("Access-Control-Request-Method", http.MethodGet)
+		r.Header.Set("Access-Control-Request-Headers", "authorization")
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, r)
+		if w.Code != http.StatusNoContent || w.Header().Get("Access-Control-Allow-Origin") != "http://localhost:8000" {
+			t.Fatalf("review history preflight failed: %s: %d", path, w.Code)
+		}
+	}
+}
+
 func TestResumeReviewSharingAndAudio(t *testing.T) {
 	profiles := &profilesStub{}
 	reviews := newResumeReviewStub()
