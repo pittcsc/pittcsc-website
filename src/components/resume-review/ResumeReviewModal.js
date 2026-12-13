@@ -776,7 +776,7 @@ function ResumeReviewDialog({
           : null,
       isActionItem: true,
       authorId: identity?.id || "shared",
-      authorName: identity?.name || "Reviewer",
+      authorName: reviewMeta?.viewer?.name || "Guest reviewer",
     };
     if (canAddSharedComment) {
       void submitSharedComment(commentInput);
@@ -1676,7 +1676,7 @@ function ResumeReviewDialog({
               const payload = {
                 ...input,
                 authorId: identity?.id || "shared",
-                authorName: identity?.name || "Reviewer",
+                authorName: reviewMeta?.viewer?.name || "Guest reviewer",
               };
               if (canAddSharedComment) {
                 void submitSharedComment(payload);
@@ -1781,6 +1781,14 @@ function ResumeReviewDialog({
             resumeAssetId={reviewMeta?.resumeAssetId}
             sourceReviewId={reviewMeta?.sourceReviewId}
             onOmitQuote={handleOmitQuote}
+            reviewers={reviewMeta?.authors}
+            viewer={reviewMeta?.viewer}
+            reviewAuthorId={
+              viewingArchivePdf?.createdBy || reviewMeta?.createdBy
+            }
+            reviewAuthorName={
+              viewingArchivePdf?.createdByName || reviewMeta?.createdByName
+            }
             getDraftId={getDraftId}
             request={request}
             userID={identity?.id}

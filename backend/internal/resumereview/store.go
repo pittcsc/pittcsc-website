@@ -139,7 +139,7 @@ func (s Store) ForkReview(ctx context.Context, candidateID, sourceReviewID, crea
 		CreatedByName: creatorName, ResumeAssetID: source.ResumeAssetID, CurrentResumeAssetID: source.CurrentResumeAssetID,
 		ResumeUpdatedAt: source.ResumeUpdatedAt, SharePermission: "none", Annotations: json.RawMessage(`{}`),
 		AudioNotes: source.AudioNotes, Quotes: source.Quotes, SourceReviewID: source.ID,
-		OmittedQuoteIDs: source.OmittedQuoteIDs, Reviews: source.Reviews, Archives: source.Archives,
+		OmittedQuoteIDs: source.OmittedQuoteIDs, Reviews: source.Reviews, Archives: source.Archives, Authors: source.Authors,
 	}, nil
 }
 
@@ -329,6 +329,9 @@ func loadDetailsTx(ctx context.Context, tx pgx.Tx, review *Review, forShared boo
 	if err := loadQuotesTx(ctx, tx, review); err != nil {
 		return err
 	}
+	if err := loadReviewAuthorsTx(ctx, tx, review); err != nil {
+		return err
+	}
 
 	review.Reviews = []ReviewSummary{}
 	review.Archives = []ArchiveSummary{}
@@ -464,6 +467,13 @@ func (s Store) SaveReview(ctx context.Context, candidateID, reviewID, editorID, 
 		return Review{}, err
 	}
 	if includesQuotes {
+		return Review{}, ErrInvalid
+	}
+	annotations, err = stampCommentAuthors(annotations, review.Annotations, editorID, editorName)
+	if err != nil {
+		return Review{}, err
+	}
+	if len(annotations) > MaxAnnotationsBytes {
 		return Review{}, ErrInvalid
 	}
 	if !HasFeedback(annotations) {

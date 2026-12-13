@@ -114,6 +114,11 @@ export function VoiceNotePlayer({ audioNote, shareToken = "" }) {
 
   return (
     <div className="flex items-center gap-2 rounded-md border border-white/10 px-2 py-1 text-xs">
+      {audioNote.authorName && (
+        <span title={audioNote.quoted ? "Quoted voice note" : "Voice note"}>
+          {audioNote.authorName}
+        </span>
+      )}
       <button
         type="button"
         className="csc-rr-btn is-icon"

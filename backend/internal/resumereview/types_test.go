@@ -41,6 +41,27 @@ func TestIncludesQuotedItems(t *testing.T) {
 	}
 }
 
+func TestStampCommentAuthors(t *testing.T) {
+	previous := json.RawMessage(`{"comments":[{"id":"guest","authorId":"shared","authorName":"Guest reviewer"}]}`)
+	input := json.RawMessage(`{"comments":[
+		{"id":"guest","body":"Existing comment","authorId":"pretend"},
+		{"id":"new","body":"New comment","authorName":"Another member"}
+	]}`)
+	stamped, err := stampCommentAuthors(input, previous, "review-author", "Ada Reviewer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	items, err := quoteItems(stamped)
+	if err != nil {
+		t.Fatal(err)
+	}
+	comments := items["comments"]
+	if comments[0]["authorId"] != "shared" || comments[1]["authorId"] != "review-author" ||
+		comments[1]["authorName"] != "Ada Reviewer" {
+		t.Fatalf("unexpected attribution: %s", stamped)
+	}
+}
+
 func TestValidateSaveInput(t *testing.T) {
 	validJSON := json.RawMessage(` {"comments":[],"strokes":[]} `)
 	cleaned, summary, err := ValidateSaveInput(SaveInput{

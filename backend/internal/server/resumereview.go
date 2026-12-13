@@ -174,6 +174,7 @@ func writeMemberReview(w http.ResponseWriter, review resumereview.Review, viewer
 	if review.CandidateUserID != viewerID && !slices.Contains(viewer.Roles, "staff") {
 		review.ShareToken = nil
 	}
+	review.Viewer = &resumereview.ReviewAuthor{ID: viewerID, Name: displayNameFromProfile(viewer), HasAvatar: viewer.HasAvatar}
 	writeJSON(w, review)
 }
 
@@ -339,7 +340,7 @@ func registerResumeReviewRoutes(mux *http.ServeMux, authentication authenticator
 		writeMemberReview(w, review, identity.ID, record)
 	}))
 
-	mux.HandleFunc("POST /members/{id}/resume-review/respond", member(5*time.Second, func(w http.ResponseWriter, r *http.Request, identity auth.Identity, _ profile.Record) {
+	mux.HandleFunc("POST /members/{id}/resume-review/respond", member(5*time.Second, func(w http.ResponseWriter, r *http.Request, identity auth.Identity, record profile.Record) {
 		candidateID := r.PathValue("id")
 		reviewID := r.URL.Query().Get("reviewId")
 		if !memberIDPattern.MatchString(candidateID) || !memberIDPattern.MatchString(reviewID) {
@@ -373,7 +374,7 @@ func registerResumeReviewRoutes(mux *http.ServeMux, authentication authenticator
 			writeResumeReviewError(w, err)
 			return
 		}
-		writeMemberReview(w, review, identity.ID, profile.Record{})
+		writeMemberReview(w, review, identity.ID, record)
 	}))
 
 	mux.HandleFunc("DELETE /members/{id}/resume-review", member(5*time.Second, func(w http.ResponseWriter, r *http.Request, identity auth.Identity, record profile.Record) {

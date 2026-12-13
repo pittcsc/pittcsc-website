@@ -49,28 +49,36 @@ type ReviewSummary struct {
 // clients as a real date. ResumeUpdatedAt is separate because the review changes
 // on each comment, and clients need the upload time of the file itself.
 type Review struct {
-	ID                   string            `json:"id"`
-	CandidateUserID      string            `json:"candidateUserId"`
-	CandidateName        string            `json:"candidateName"`
-	Title                string            `json:"title"`
-	CreatedBy            *string           `json:"createdBy"`
-	CreatedByName        string            `json:"createdByName"`
-	ResumeAssetID        *string           `json:"resumeAssetId"`
-	CurrentResumeAssetID *string           `json:"currentResumeAssetId"`
-	ShareToken           *string           `json:"shareToken"`
-	SharePermission      string            `json:"sharePermission"`
-	Annotations          json.RawMessage   `json:"annotationsJson"`
-	Version              int               `json:"version"`
-	UpdatedBy            *string           `json:"updatedBy"`
-	UpdatedAt            *time.Time        `json:"updatedAt"`
-	ResumeUpdatedAt      *time.Time        `json:"resumeUpdatedAt"`
-	Revisions            []RevisionSummary `json:"revisions"`
-	AudioNotes           []AudioMeta       `json:"audioNotes"`
-	Reviews              []ReviewSummary   `json:"reviews"`
-	Archives             []ArchiveSummary  `json:"archives"`
-	Quotes               []ReviewQuote     `json:"quotes"`
-	OmittedQuoteIDs      []string          `json:"omittedQuoteIds"`
-	SourceReviewID       string            `json:"sourceReviewId,omitempty"`
+	ID                   string                  `json:"id"`
+	CandidateUserID      string                  `json:"candidateUserId"`
+	CandidateName        string                  `json:"candidateName"`
+	Title                string                  `json:"title"`
+	CreatedBy            *string                 `json:"createdBy"`
+	CreatedByName        string                  `json:"createdByName"`
+	ResumeAssetID        *string                 `json:"resumeAssetId"`
+	CurrentResumeAssetID *string                 `json:"currentResumeAssetId"`
+	ShareToken           *string                 `json:"shareToken"`
+	SharePermission      string                  `json:"sharePermission"`
+	Annotations          json.RawMessage         `json:"annotationsJson"`
+	Version              int                     `json:"version"`
+	UpdatedBy            *string                 `json:"updatedBy"`
+	UpdatedAt            *time.Time              `json:"updatedAt"`
+	ResumeUpdatedAt      *time.Time              `json:"resumeUpdatedAt"`
+	Revisions            []RevisionSummary       `json:"revisions"`
+	AudioNotes           []AudioMeta             `json:"audioNotes"`
+	Reviews              []ReviewSummary         `json:"reviews"`
+	Archives             []ArchiveSummary        `json:"archives"`
+	Quotes               []ReviewQuote           `json:"quotes"`
+	OmittedQuoteIDs      []string                `json:"omittedQuoteIds"`
+	SourceReviewID       string                  `json:"sourceReviewId,omitempty"`
+	Authors              map[string]ReviewAuthor `json:"authors,omitempty"`
+	Viewer               *ReviewAuthor           `json:"viewer,omitempty"`
+}
+
+type ReviewAuthor struct {
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	HasAvatar bool   `json:"hasAvatar"`
 }
 
 type ReviewQuote struct {

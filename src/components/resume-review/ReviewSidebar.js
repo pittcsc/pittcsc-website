@@ -15,6 +15,7 @@ import {
   getRewriteStatus,
 } from "../../lib/resume-review/review-state.mjs";
 import AtsXrayPanel from "./AtsXrayPanel";
+import MemberAvatar from "../member/MemberAvatar";
 import VoiceNoteRecorder, { VoiceNotePlayer } from "./VoiceNoteRecorder";
 
 function authorInitials(name) {
@@ -72,6 +73,10 @@ export default function ReviewSidebar({
   sourceReviewId,
   getDraftId,
   onOmitQuote,
+  reviewers,
+  viewer,
+  reviewAuthorId,
+  reviewAuthorName,
   shareToken = "",
   audioNotes,
   onAudioUploaded,
@@ -393,7 +398,19 @@ export default function ReviewSidebar({
                 const commentAudio = (audioNotes || []).filter(
                   (a) => a.commentId === comment.id,
                 );
-                const author = comment.authorName || "Reviewer";
+                const authorId =
+                  comment.authorId && comment.authorId !== "reviewer"
+                    ? comment.authorId
+                    : reviewAuthorId;
+                const ownAvatar = Boolean(viewer?.id && authorId === viewer.id);
+                const profile = ownAvatar ? viewer : reviewers?.[authorId];
+                const author =
+                  profile?.name ||
+                  (comment.authorName && comment.authorName !== "Reviewer"
+                    ? comment.authorName
+                    : "") ||
+                  reviewAuthorName ||
+                  "Reviewer";
                 const editComment = canEdit && !comment.quoted;
                 const respondToComment =
                   !comment.quoted && (canEdit || canRespond);
@@ -409,9 +426,18 @@ export default function ReviewSidebar({
                   >
                     <div className="csc-rr-comment-head">
                       <div className="csc-rr-comment-author">
-                        <span className="csc-rr-avatar" aria-hidden="true">
-                          {authorInitials(author)}
-                        </span>
+                        {userID && profile?.hasAvatar ? (
+                          <MemberAvatar
+                            member={profile}
+                            request={request}
+                            userID={userID}
+                            own={ownAvatar}
+                          />
+                        ) : (
+                          <span className="csc-rr-avatar" aria-hidden="true">
+                            {authorInitials(author)}
+                          </span>
+                        )}
                         <div className="csc-rr-author-meta">
                           <strong>{author}</strong>
                           <span>
