@@ -22,7 +22,7 @@ import MemberAvatar from "./MemberAvatar";
 import ResumeReviewModal from "../resume-review/ResumeReviewModal";
 import "../../styles/directory.scss";
 
-export default function MemberProfile({ identity, memberID }) {
+export default function MemberProfile({ identity, memberID, location }) {
   const request = useMemo(
     () =>
       createAccountClient({
@@ -139,6 +139,12 @@ export default function MemberProfile({ identity, memberID }) {
                 </ul>
               </div>
               <div className="flex flex-wrap items-center gap-2">
+                <Link
+                  className="csc-profile-edit"
+                  to={`/dashboard/members${location?.state?.membersSearch || ""}`}
+                >
+                  Back to members
+                </Link>
                 {(member.hasResume || member.id === identity.id) && (
                   <button
                     type="button"

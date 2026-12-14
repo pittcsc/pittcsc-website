@@ -27,6 +27,12 @@ const activeMemberSQL = `p.account_status = 'active' and u.email_confirmed_at is
 const completeMemberSQL = `p.first_name is not null and p.last_name is not null
 	and p.graduation_year is not null and cardinality(p.majors) > 0`
 
+// isAlumniSQL matches the directory's alumni rule: the alumni role and a
+// graduation year in the current America/New_York year or earlier.
+const isAlumniSQL = `exists(select 1 from csc.user_roles r
+	where r.auth_user_id = p.auth_user_id and r.role = 'alumni')
+	and p.graduation_year <= extract(year from statement_timestamp() at time zone 'America/New_York')::integer`
+
 // DisplayNameSQL is the displayed member name for queries using the profile alias p.
 const DisplayNameSQL = `concat_ws(' ', coalesce(p.preferred_name, p.first_name), p.last_name)`
 
@@ -78,6 +84,7 @@ type DirectorySearch struct {
 	Name         string
 	Company      string
 	Alumni       bool
+	Student      bool
 	HasResume    bool
 	ReviewedByMe bool
 	Sort         string
@@ -86,10 +93,10 @@ type DirectorySearch struct {
 }
 
 func ParseDirectorySearch(query, company, alumni, rawPage string) (DirectorySearch, error) {
-	return ParseDirectorySearchFilters(query, company, alumni, "", rawPage)
+	return ParseDirectorySearchFilters(query, company, alumni, "", rawPage, "", "")
 }
 
-func ParseDirectorySearchFilters(query, company, alumni, hasResume, rawPage string) (DirectorySearch, error) {
+func ParseDirectorySearchFilters(query, company, alumni, hasResume, rawPage, student, sort string) (DirectorySearch, error) {
 	unsafe := func(value string) bool {
 		return !utf8.ValidString(value) || strings.ContainsFunc(value, func(character rune) bool {
 			return unicode.IsControl(character) && character != '\t'
@@ -102,11 +109,22 @@ func ParseDirectorySearchFilters(query, company, alumni, hasResume, rawPage stri
 		Name:      strings.Join(strings.Fields(query), " "),
 		Company:   strings.Join(strings.Fields(company), " "),
 		Alumni:    alumni == "1",
+		Student:   student == "1",
 		HasResume: hasResume == "1",
 		Page:      1,
 	}
+	switch sort {
+	case "", "recent", "class":
+		search.Sort = sort
+	default:
+		return DirectorySearch{}, ErrInvalidSearch
+	}
+	if search.Alumni && search.Student {
+		return DirectorySearch{}, ErrInvalidSearch
+	}
 	if utf8.RuneCountInString(search.Name) > 100 || utf8.RuneCountInString(search.Company) > 160 ||
-		(alumni != "" && alumni != "1") || (hasResume != "" && hasResume != "1") {
+		(alumni != "" && alumni != "1") || (hasResume != "" && hasResume != "1") ||
+		(student != "" && student != "1") {
 		return DirectorySearch{}, ErrInvalidSearch
 	}
 	if rawPage != "" {
@@ -133,19 +151,20 @@ func (s Store) Directory(ctx context.Context, search DirectorySearch) (Directory
 			))
 		)))
 		and ($2 = '' or (p.details_shared and strpos(lower(coalesce(p.current_company, '')), lower($2)) > 0))
-		and (not $3 or exists(select 1 from csc.user_roles r
-			where r.auth_user_id = p.auth_user_id and r.role = 'alumni')
-			and p.graduation_year <= extract(year from statement_timestamp() at time zone 'America/New_York')::integer)
+		and (not $3 or ` + isAlumniSQL + `)
+		and (not $7 or not (` + isAlumniSQL + `))
 		and (not $4 or (p.details_shared and p.resume_asset_id is not null))
 		and (not $5 or ($6 <> '' and exists(select 1 from csc.resume_reviews rr2
 			where rr2.candidate_user_id = p.auth_user_id and rr2.created_by = nullif($6, '')::uuid)))`
 	if err := s.DB.QueryRow(ctx, `select count(*) from csc.profiles p join auth.users u
 		on u.id = p.auth_user_id where `+where,
-		search.Name, search.Company, search.Alumni, search.HasResume, search.ReviewedByMe, search.ViewerID).Scan(&result.Total); err != nil {
+		search.Name, search.Company, search.Alumni, search.HasResume, search.ReviewedByMe, search.ViewerID, search.Student).Scan(&result.Total); err != nil {
 		return DirectoryPage{}, err
 	}
 	orderBy := `lower(` + DisplayNameSQL + `), p.auth_user_id`
-	if search.HasResume {
+	if search.Sort == "class" {
+		orderBy = `p.graduation_year asc nulls last, lower(` + DisplayNameSQL + `), p.auth_user_id`
+	} else if search.HasResume {
 		if search.Sort == "recent" {
 			orderBy = `stats.last_activity_at desc nulls last, lower(` + DisplayNameSQL + `), p.auth_user_id`
 		} else {
@@ -189,7 +208,7 @@ func (s Store) Directory(ctx context.Context, search DirectorySearch) (Directory
 			where $4 and a.candidate_user_id = p.auth_user_id
 		) arch on $4
 		where `+where+` order by `+orderBy+`
-		limit $7 offset $8`, search.Name, search.Company, search.Alumni, search.HasResume, search.ReviewedByMe, search.ViewerID, DirectoryPageSize, (search.Page-1)*DirectoryPageSize)
+		limit $8 offset $9`, search.Name, search.Company, search.Alumni, search.HasResume, search.ReviewedByMe, search.ViewerID, search.Student, DirectoryPageSize, (search.Page-1)*DirectoryPageSize)
 	if err != nil {
 		return DirectoryPage{}, err
 	}

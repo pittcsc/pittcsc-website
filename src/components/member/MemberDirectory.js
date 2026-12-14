@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "gatsby";
+import { Link, navigate } from "gatsby";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faComment, faFilePdf } from "@fortawesome/free-regular-svg-icons";
 import {
@@ -13,9 +13,15 @@ import { createAccountClient } from "../../lib/account/client.mjs";
 import MemberLink from "./MemberLink";
 import MemberAvatar from "./MemberAvatar";
 import ResumeReviewModal from "../resume-review/ResumeReviewModal";
+import {
+  appliedFilterCount,
+  directoryQuery,
+  filtersFromSearch,
+  normalizeDirectoryText,
+} from "../../lib/member/directory-search.mjs";
 import "../../styles/directory.scss";
 
-const normalize = (value) => value.trim().replace(/\s+/g, " ");
+const normalize = normalizeDirectoryText;
 
 function formatRelativeTime(iso) {
   if (!iso) return "";
@@ -33,7 +39,11 @@ function formatRelativeTime(iso) {
   return `${Math.floor(months / 12)}y ago`;
 }
 
-export default function MemberDirectory({ identity, resumeMode = false }) {
+export default function MemberDirectory({
+  identity,
+  resumeMode = false,
+  location,
+}) {
   const request = useMemo(
     () =>
       createAccountClient({
@@ -42,27 +52,33 @@ export default function MemberDirectory({ identity, resumeMode = false }) {
       }),
     [],
   );
-  const [input, setInput] = useState("");
-  const [query, setQuery] = useState("");
-  const [companyInput, setCompanyInput] = useState("");
-  const [company, setCompany] = useState("");
-  const [alumniInput, setAlumniInput] = useState(false);
-  const [alumni, setAlumni] = useState(false);
-  const [hasResumeInput, setHasResumeInput] = useState(resumeMode);
-  const [hasResume, setHasResume] = useState(resumeMode);
+  const applied = filtersFromSearch(resumeMode ? "" : location?.search || "");
+  const [input, setInput] = useState(applied.name);
+  const [companyInput, setCompanyInput] = useState(applied.company);
+  const [alumniInput, setAlumniInput] = useState(applied.alumni);
+  const [studentInput, setStudentInput] = useState(applied.student);
+  const [hasResumeInput, setHasResumeInput] = useState(
+    resumeMode || applied.hasResume,
+  );
+  const [sortClassInput, setSortClassInput] = useState(applied.sortClass);
   const [reviewTarget, setReviewTarget] = useState(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const filtersRef = useRef(null);
   const filterButtonRef = useRef(null);
-  const [page, setPage] = useState(1);
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
-  const activeFilterCount =
-    Number(Boolean(company)) +
-    Number(alumni) +
-    Number(!resumeMode && hasResume);
+  const visibleFilters = filtersOpen
+    ? {
+        company: companyInput,
+        alumni: alumniInput,
+        student: studentInput,
+        hasResume: hasResumeInput,
+        sortClass: sortClassInput,
+      }
+    : applied;
+  const activeFilterCount = appliedFilterCount(visibleFilters, { resumeMode });
 
   useEffect(() => {
     if (reviewTarget) return undefined;
@@ -95,11 +111,10 @@ export default function MemberDirectory({ identity, resumeMode = false }) {
     const controller = new AbortController();
     setLoading(true);
     setError("");
-    const params = new URLSearchParams({ page: String(page) });
-    if (query) params.set("q", query);
-    if (company) params.set("company", company);
-    if (alumni) params.set("alumni", "1");
-    if (hasResume) params.set("hasResume", "1");
+    const params = directoryQuery({
+      ...applied,
+      hasResume: resumeMode || applied.hasResume,
+    });
     request(`/members?${params}`, {
       userID: identity.id,
       signal: controller.signal,
@@ -114,37 +129,98 @@ export default function MemberDirectory({ identity, resumeMode = false }) {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [identity.id, request, query, company, alumni, hasResume, page, retry]);
+  }, [
+    identity.id,
+    request,
+    applied.name,
+    applied.company,
+    applied.alumni,
+    applied.student,
+    applied.hasResume,
+    applied.sortClass,
+    applied.page,
+    resumeMode,
+    retry,
+  ]);
+
+  useEffect(() => {
+    if (filtersOpen) return;
+    setInput(applied.name);
+    setCompanyInput(applied.company);
+    setAlumniInput(applied.alumni);
+    setStudentInput(applied.student);
+    setHasResumeInput(resumeMode || applied.hasResume);
+    setSortClassInput(applied.sortClass);
+  }, [
+    applied.name,
+    applied.company,
+    applied.alumni,
+    applied.student,
+    applied.hasResume,
+    applied.sortClass,
+    resumeMode,
+    filtersOpen,
+  ]);
 
   useEffect(() => {
     const next = normalize(input);
-    if (next === query) return undefined;
+    if (resumeMode || next === applied.name) return undefined;
     const timer = setTimeout(() => {
-      setQuery(next);
-      setPage(1);
+      showMembers({ ...applied, name: next, page: 1 });
     }, 300);
     return () => clearTimeout(timer);
-  }, [input, query]);
+  }, [input, applied.name, resumeMode]);
+
+  function showMembers(filters) {
+    if (resumeMode) return;
+    const search = directoryQuery(filters).toString();
+    navigate(`/dashboard/members${search ? `?${search}` : ""}`, {
+      replace: true,
+    });
+  }
 
   function search(event) {
     event.preventDefault();
-    setPage(1);
-    setQuery(normalize(input));
-    setCompany(normalize(companyInput));
-    setAlumni(alumniInput);
-    setHasResume(hasResumeInput);
+    const next = {
+      name: normalize(input),
+      company: normalize(companyInput),
+      alumni: alumniInput && !studentInput,
+      student: studentInput && !alumniInput,
+      hasResume: hasResumeInput,
+      sortClass: sortClassInput,
+      page: 1,
+    };
     setFiltersOpen(false);
+    showMembers(next);
   }
 
   function clearFilters() {
     setCompanyInput("");
-    setCompany("");
     setAlumniInput(false);
-    setAlumni(false);
+    setStudentInput(false);
     setHasResumeInput(resumeMode);
-    setHasResume(resumeMode);
-    setPage(1);
+    setSortClassInput(false);
     setFiltersOpen(false);
+    showMembers({
+      name: normalize(input),
+      company: "",
+      alumni: false,
+      student: false,
+      hasResume: resumeMode,
+      sortClass: false,
+      page: 1,
+    });
+  }
+
+  function toggleFilters() {
+    if (!filtersOpen) {
+      setCompanyInput(applied.company);
+      setAlumniInput(applied.alumni);
+      setStudentInput(applied.student);
+      setHasResumeInput(resumeMode || applied.hasResume);
+      setSortClassInput(applied.sortClass);
+    }
+    setFiltersOpen((open) => !open);
   }
 
   return (
@@ -167,7 +243,7 @@ export default function MemberDirectory({ identity, resumeMode = false }) {
                 before submitting.
               </>
             ) : (
-              "Find CSC members by name, current company, or alumni status."
+              "Find CSC members by name, class, company, or alumni status."
             )}
           </p>
         </div>
@@ -228,7 +304,7 @@ export default function MemberDirectory({ identity, resumeMode = false }) {
               aria-controls={
                 filtersOpen ? "csc-directory-filter-panel" : undefined
               }
-              onClick={() => setFiltersOpen((open) => !open)}
+              onClick={toggleFilters}
             >
               Filters
               {activeFilterCount > 0 && (
@@ -251,8 +327,34 @@ export default function MemberDirectory({ identity, resumeMode = false }) {
                 <label className="csc-directory-alumni-filter">
                   <input
                     type="checkbox"
+                    checked={sortClassInput}
+                    onChange={(event) =>
+                      setSortClassInput(event.target.checked)
+                    }
+                  />
+                  <span className="csc-directory-checkbox" aria-hidden="true" />
+                  Sort by class
+                </label>
+                <label className="csc-directory-alumni-filter">
+                  <input
+                    type="checkbox"
+                    checked={studentInput}
+                    onChange={(event) => {
+                      setStudentInput(event.target.checked);
+                      if (event.target.checked) setAlumniInput(false);
+                    }}
+                  />
+                  <span className="csc-directory-checkbox" aria-hidden="true" />
+                  Student only
+                </label>
+                <label className="csc-directory-alumni-filter">
+                  <input
+                    type="checkbox"
                     checked={alumniInput}
-                    onChange={(event) => setAlumniInput(event.target.checked)}
+                    onChange={(event) => {
+                      setAlumniInput(event.target.checked);
+                      if (event.target.checked) setStudentInput(false);
+                    }}
                   />
                   <span className="csc-directory-checkbox" aria-hidden="true" />
                   Alumni only
@@ -320,7 +422,7 @@ export default function MemberDirectory({ identity, resumeMode = false }) {
               {loading
                 ? "Searching…"
                 : `${result.total} ${result.total === 1 ? "member" : "members"}${
-                    query ? ` matching “${query}”` : ""
+                    applied.name ? ` matching “${applied.name}”` : ""
                   }`}
             </p>
             {result.members.length === 0 ? (
@@ -393,6 +495,7 @@ export default function MemberDirectory({ identity, resumeMode = false }) {
                           <MemberLink
                             id={member.id}
                             className="csc-resume-thread-profile"
+                            state={{ membersSearch: location?.search || "" }}
                           >
                             Profile
                           </MemberLink>
@@ -450,6 +553,7 @@ export default function MemberDirectory({ identity, resumeMode = false }) {
                       <MemberLink
                         id={member.id}
                         className="csc-directory-member"
+                        state={{ membersSearch: location?.search || "" }}
                       >
                         <MemberAvatar
                           member={member}
@@ -497,19 +601,24 @@ export default function MemberDirectory({ identity, resumeMode = false }) {
                 <button
                   type="button"
                   aria-label="Previous page"
-                  disabled={page <= 1}
-                  onClick={() => setPage(page - 1)}
+                  disabled={applied.page <= 1}
+                  onClick={() =>
+                    showMembers({ ...applied, page: applied.page - 1 })
+                  }
                 >
                   <FontAwesomeIcon icon={faChevronLeft} aria-hidden="true" />
                 </button>
                 <span aria-live="polite">
-                  Page {page} of {Math.ceil(result.total / result.pageSize)}
+                  Page {applied.page} of{" "}
+                  {Math.ceil(result.total / result.pageSize)}
                 </span>
                 <button
                   type="button"
                   aria-label="Next page"
-                  disabled={page * result.pageSize >= result.total}
-                  onClick={() => setPage(page + 1)}
+                  disabled={applied.page * result.pageSize >= result.total}
+                  onClick={() =>
+                    showMembers({ ...applied, page: applied.page + 1 })
+                  }
                 >
                   <FontAwesomeIcon icon={faChevronRight} aria-hidden="true" />
                 </button>

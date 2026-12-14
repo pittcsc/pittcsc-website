@@ -12,11 +12,20 @@ func TestParseDirectorySearch(t *testing.T) {
 			t.Fatalf("accepted invalid search %+v", input)
 		}
 	}
-	withResume, err := ParseDirectorySearchFilters("Ada", "", "", "1", "1")
+	withResume, err := ParseDirectorySearchFilters("Ada", "", "", "1", "1", "", "")
 	if err != nil || !withResume.HasResume {
 		t.Fatalf("unexpected parsed hasResume search: %+v %v", withResume, err)
 	}
-	if _, err := ParseDirectorySearchFilters("Ada", "", "", "true", "1"); err != ErrInvalidSearch {
+	if _, err := ParseDirectorySearchFilters("Ada", "", "", "true", "1", "", ""); err != ErrInvalidSearch {
 		t.Fatalf("accepted invalid hasResume filter")
+	}
+	byClass, err := ParseDirectorySearchFilters("", "", "", "", "1", "1", "class")
+	if err != nil || !byClass.Student || byClass.Sort != "class" {
+		t.Fatalf("unexpected class search: %+v %v", byClass, err)
+	}
+	for _, input := range [][2]string{{"1", "1"}, {"", "year"}, {"yes", ""}} {
+		if _, err := ParseDirectorySearchFilters("", "", input[0], "", "1", input[0], input[1]); err != ErrInvalidSearch {
+			t.Fatalf("accepted invalid class filter %+v", input)
+		}
 	}
 }

@@ -134,9 +134,14 @@ export default function Dashboard({ location }) {
               key={memberID}
               identity={auth.identity}
               memberID={memberID}
+              location={location}
             />
           ) : /^\/dashboard\/members\/?$/.test(location.pathname) ? (
-            <MemberDirectory key={auth.identity.id} identity={auth.identity} />
+            <MemberDirectory
+              key={auth.identity.id}
+              identity={auth.identity}
+              location={location}
+            />
           ) : isResumeReviews ? (
             <ResumeReviewsBoard
               key={auth.identity.id}

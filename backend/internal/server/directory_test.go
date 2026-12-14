@@ -60,7 +60,10 @@ func TestDirectoryRequiresCompletedVerifiedAccount(t *testing.T) {
 	if w := directoryRequest(store, "/members?q=+Ada++Lovelace+&company=pNc&alumni=1&page=2", "valid"); w.Code != 200 || store.search.Name != "Ada Lovelace" || store.search.Company != "pNc" || !store.search.Alumni || store.search.Page != 2 {
 		t.Fatalf("directory search failed: %d, %+v", w.Code, store.search)
 	}
-	for _, path := range []string{"/members?page=wrong", "/members?alumni=staff", "/members?company=" + strings.Repeat("x", 161)} {
+	if w := directoryRequest(store, "/members?student=1&sort=class", "valid"); w.Code != 200 || !store.search.Student || store.search.Sort != "class" || store.search.Alumni {
+		t.Fatalf("class search failed: %d %+v", w.Code, store.search)
+	}
+	for _, path := range []string{"/members?page=wrong", "/members?alumni=staff", "/members?company=" + strings.Repeat("x", 161), "/members?alumni=1&student=1", "/members?sort=year"} {
 		if w := directoryRequest(store, path, "valid"); w.Code != 400 {
 			t.Fatalf("invalid filter accepted: %s %d", path, w.Code)
 		}
