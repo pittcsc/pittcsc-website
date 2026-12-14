@@ -78,6 +78,10 @@ test(
           if (style(".csc-auth-header", "color") !== "rgb(243, 244, 250)") {
             throw Error("The dark navbar needs light navigation text");
           }
+          const tile = getComputedStyle(document.querySelector(".csc-auth-logo"), "::after");
+          if (tile.position !== "absolute" || tile.width !== tile.height || tile.width !== "48px") {
+            throw Error("The dark navbar logo needs a square tile outside the layout flow");
+          }
           document.body.dataset.layout = "consistent";
         </script>`,
       );
