@@ -114,6 +114,11 @@ export function VoiceNotePlayer({ audioNote, shareToken = "" }) {
 
   return (
     <div className="flex items-center gap-2 rounded-md border border-white/10 px-2 py-1 text-xs">
+      {audioNote.authorName && (
+        <span title={audioNote.quoted ? "Quoted voice note" : "Voice note"}>
+          {audioNote.authorName}
+        </span>
+      )}
       <button
         type="button"
         className="csc-rr-btn is-icon"
@@ -161,6 +166,9 @@ export function VoiceNotePlayer({ audioNote, shareToken = "" }) {
 export default function VoiceNoteRecorder({
   candidateUserId,
   reviewId = "",
+  resumeAssetId,
+  sourceReviewId,
+  getDraftId,
   commentId,
   request,
   userID,
@@ -252,8 +260,12 @@ export default function VoiceNoteRecorder({
           const query = new URLSearchParams({
             commentId,
             durationMs: String(durationMs),
+            assetId: resumeAssetId,
+            audioId: window.crypto.randomUUID(),
           });
           if (reviewId) query.set("reviewId", reviewId);
+          else if (getDraftId) query.set("draftId", getDraftId());
+          if (sourceReviewId) query.set("sourceReviewId", sourceReviewId);
           const meta = await request(
             `/members/${candidateUserId}/resume-review/audio?${query}`,
             {
@@ -263,7 +275,7 @@ export default function VoiceNoteRecorder({
               contentType: rawType,
             },
           );
-          onUploaded?.(meta);
+          if (mountedRef.current) onUploaded?.(meta);
         } catch (err) {
           setError(err?.message || "Could not upload voice note.");
         } finally {

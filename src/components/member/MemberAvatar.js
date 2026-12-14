@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 
-export default function MemberAvatar({ member, request, userID }) {
+export default function MemberAvatar({ member, request, userID, own = false }) {
   const [url, setURL] = useState(null);
   useEffect(() => {
     if (!member.hasAvatar) {
@@ -9,7 +9,7 @@ export default function MemberAvatar({ member, request, userID }) {
     }
     const controller = new AbortController();
     let objectURL;
-    request(`/members/${member.id}/avatar`, {
+    request(own ? "/profile/avatar" : `/members/${member.id}/avatar`, {
       userID,
       signal: controller.signal,
       responseType: "blob",
@@ -26,7 +26,7 @@ export default function MemberAvatar({ member, request, userID }) {
       controller.abort();
       if (objectURL) URL.revokeObjectURL(objectURL);
     };
-  }, [member.id, member.hasAvatar, request, userID]);
+  }, [member.id, member.hasAvatar, request, userID, own]);
 
   const initials = (member.name || "CSC member")
     .split(/\s+/)

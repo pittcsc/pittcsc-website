@@ -2,11 +2,10 @@ package profile
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
-	"github.com/jackc/pgx/v5"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 )
 
 type Asset struct {
@@ -15,151 +14,89 @@ type Asset struct {
 	UpdatedAt time.Time
 }
 
+func lockAssetOwner(ctx context.Context, tx pgx.Tx, authUserID string) (*string, error) {
+	var status string
+	var resumeID *string
+	err := tx.QueryRow(ctx, `select account_status, resume_asset_id::text
+		from csc.profiles where auth_user_id = $1::uuid for update`, authUserID).Scan(&status, &resumeID)
+	if err == nil && status != "active" {
+		return nil, ErrSuspended
+	}
+	return resumeID, err
+}
+
 func (s Store) PutAsset(ctx context.Context, authUserID, kind, mediaType string, data []byte) error {
 	tx, err := s.DB.Begin(ctx)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback(ctx)
-	var status string
-	err = tx.QueryRow(ctx, `select account_status from csc.profiles where auth_user_id = $1::uuid for update`, authUserID).Scan(&status)
+
+	previousResume, err := lockAssetOwner(ctx, tx, authUserID)
 	if err != nil {
 		return err
 	}
-	if status != "active" {
-		return ErrSuspended
-	}
-	if kind == "resume" {
-		if err := archiveReviewedResumeTx(ctx, tx, authUserID, data); err != nil {
+	if kind == "resume" && previousResume != nil {
+		var identical bool
+		if err := tx.QueryRow(ctx, `select bytes = $2 from csc.profile_assets where id = $1::uuid`, previousResume, data).Scan(&identical); err != nil {
 			return err
 		}
+		if identical {
+			return tx.Commit(ctx)
+		}
+	}
+
+	insert := `insert into csc.profile_assets (auth_user_id, kind, media_type, bytes)
+		values ($1::uuid, $2, $3, $4)`
+	column := "resume_asset_id"
+	if kind == "avatar" {
+		column = "avatar_asset_id"
+		insert += ` on conflict (auth_user_id) where kind = 'avatar' do update
+			set media_type = excluded.media_type, bytes = excluded.bytes, updated_at = now()`
 	}
 	var id string
-	err = tx.QueryRow(ctx, `
-		insert into csc.profile_assets (auth_user_id, kind, media_type, bytes)
-		values ($1::uuid, $2, $3, $4)
-		on conflict (auth_user_id, kind) do update set media_type = excluded.media_type,
-		  bytes = excluded.bytes, updated_at = now()
-		returning id::text
-	`, authUserID, kind, mediaType, data).Scan(&id)
-	if err != nil {
+	if err := tx.QueryRow(ctx, insert+` returning id::text`, authUserID, kind, mediaType, data).Scan(&id); err != nil {
 		return err
 	}
-	column := "avatar_asset_id"
+	if _, err := tx.Exec(ctx, `update csc.profiles set `+column+` = $2::uuid, updated_at = now()
+		where auth_user_id = $1::uuid`, authUserID, id); err != nil {
+		return err
+	}
 	if kind == "resume" {
-		column = "resume_asset_id"
-	}
-	_, err = tx.Exec(ctx, `update csc.profiles set `+column+` = $2::uuid, updated_at = now() where auth_user_id = $1::uuid`, authUserID, id)
-	if err != nil {
-		return err
+		if err := retireResume(ctx, tx, authUserID, previousResume); err != nil {
+			return err
+		}
 	}
 	return tx.Commit(ctx)
 }
 
-func archiveReviewedResumeTx(ctx context.Context, tx pgx.Tx, authUserID string, newData []byte) error {
-	var oldBytes []byte
-	err := tx.QueryRow(ctx, `
-		select bytes from csc.profile_assets
-		where auth_user_id = $1::uuid and kind = 'resume'
-	`, authUserID).Scan(&oldBytes)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil
-	}
-	if err != nil {
+func retireResume(ctx context.Context, tx pgx.Tx, authUserID string, previousResume *string) error {
+	if _, err := tx.Exec(ctx, `update csc.resume_reviews set share_token = null, share_permission = 'none'
+		where candidate_user_id = $1::uuid and share_token is not null`, authUserID); err != nil {
 		return err
 	}
-	oldSum := sha256.Sum256(oldBytes)
-	newSum := sha256.Sum256(newData)
-	if oldSum == newSum {
-		return nil
-	}
-	return resetReviewedResumeTx(ctx, tx, authUserID, oldBytes, oldSum)
+	return PruneResumeAsset(ctx, tx, previousResume)
 }
 
-func resetReviewedResumeTx(ctx context.Context, tx pgx.Tx, authUserID string, oldBytes []byte, oldSum [32]byte) error {
-	type pendingArchive struct {
-		reviewID    string
-		annotations []byte
-		version     int
+// PruneResumeAsset runs while holding the candidate's profile lock.
+func PruneResumeAsset(ctx context.Context, tx pgx.Tx, resumeID *string) error {
+	if resumeID == nil {
+		return nil
 	}
-	var toArchive []pendingArchive
-	rows, err := tx.Query(ctx, `
-		select id::text, annotations_json, version
-		from csc.resume_reviews
-		where candidate_user_id = $1::uuid
-		  and (
-			(jsonb_typeof(annotations_json -> 'comments') = 'array' and jsonb_array_length(annotations_json -> 'comments') > 0) or
-			(jsonb_typeof(annotations_json -> 'strokes') = 'array' and jsonb_array_length(annotations_json -> 'strokes') > 0) or
-			(jsonb_typeof(annotations_json -> 'scanPins') = 'array' and jsonb_array_length(annotations_json -> 'scanPins') > 0) or
-			(jsonb_typeof(annotations_json -> 'scanFlags') = 'array' and jsonb_array_length(annotations_json -> 'scanFlags') > 0)
-		  )
-		for update
-	`, authUserID)
-	if err != nil {
-		return err
-	}
-	for rows.Next() {
-		var item pendingArchive
-		if err := rows.Scan(&item.reviewID, &item.annotations, &item.version); err != nil {
-			rows.Close()
-			return err
-		}
-		toArchive = append(toArchive, item)
-	}
-	if err := rows.Err(); err != nil {
-		rows.Close()
-		return err
-	}
-	rows.Close()
-
-	if len(toArchive) > 0 {
-		oldHash := hex.EncodeToString(oldSum[:])
-		for _, item := range toArchive {
-			if _, err := tx.Exec(ctx, `
-				insert into csc.resume_review_archives
-					(review_id, candidate_user_id, resume_sha256, resume_bytes, annotations_json, version)
-				values ($1::uuid, $2::uuid, $3, $4, $5::jsonb, $6)
-			`, item.reviewID, authUserID, oldHash, oldBytes, item.annotations, item.version); err != nil {
-				return err
-			}
-		}
-	}
-
-	// Clear old-PDF voice notes and revision snapshots so they cannot bleed onto
-	// a replacement PDF (PutAsset reuses profile_assets.id on conflict).
-	if _, err := tx.Exec(ctx, `
-		delete from csc.resume_review_audio
-		where review_id in (select id from csc.resume_reviews where candidate_user_id = $1::uuid)
-	`, authUserID); err != nil {
-		return err
-	}
-	if _, err := tx.Exec(ctx, `
-		delete from csc.resume_review_revisions
-		where review_id in (select id from csc.resume_reviews where candidate_user_id = $1::uuid)
-	`, authUserID); err != nil {
-		return err
-	}
-
-	// Reset annotations and revoke active share links from the previous resume.
-	_, err = tx.Exec(ctx, `
-		update csc.resume_reviews
-		set annotations_json = '{}'::jsonb,
-		    share_token = null,
-		    share_permission = 'none',
-		    version = version + 1,
-		    updated_by = $1::uuid,
-		    updated_at = now()
-		where candidate_user_id = $1::uuid
-	`, authUserID)
+	_, err := tx.Exec(ctx, `delete from csc.profile_assets a
+		where a.id = $1::uuid and a.kind = 'resume'
+		  and not exists (select 1 from csc.profiles p where p.resume_asset_id = a.id)
+		  and not exists (select 1 from csc.resume_reviews r where r.resume_asset_id = a.id)`, resumeID)
 	return err
 }
 
 func (s Store) GetAsset(ctx context.Context, authUserID, kind string) (Asset, error) {
 	var asset Asset
 	err := s.DB.QueryRow(ctx, `
-		select a.media_type, a.bytes, a.updated_at from csc.profile_assets a
-		join csc.profiles p on p.auth_user_id = a.auth_user_id
-		where a.auth_user_id = $1::uuid and a.kind = $2 and p.account_status = 'active'
+		select a.media_type, a.bytes, a.updated_at
+		from csc.profiles p
+		join csc.profile_assets a on a.id = case $2 when 'resume' then p.resume_asset_id else p.avatar_asset_id end
+		where p.auth_user_id = $1::uuid and a.kind = $2 and p.account_status = 'active'
 	`, authUserID, kind).Scan(&asset.MediaType, &asset.Bytes, &asset.UpdatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Asset{}, ErrNotFound
@@ -173,34 +110,23 @@ func (s Store) DeleteAsset(ctx context.Context, authUserID, kind string) error {
 		return err
 	}
 	defer tx.Rollback(ctx)
-	var status string
-	err = tx.QueryRow(ctx, `select account_status from csc.profiles where auth_user_id = $1::uuid for update`, authUserID).Scan(&status)
+	previousResume, err := lockAssetOwner(ctx, tx, authUserID)
 	if err != nil {
 		return err
-	}
-	if status != "active" {
-		return ErrSuspended
 	}
 	column := "avatar_asset_id"
 	if kind == "resume" {
 		column = "resume_asset_id"
 	}
-	_, err = tx.Exec(ctx, `update csc.profiles set `+column+` = null, updated_at = now() where auth_user_id = $1::uuid`, authUserID)
-	if err != nil {
+	if _, err := tx.Exec(ctx, `update csc.profiles set `+column+` = null, updated_at = now()
+		where auth_user_id = $1::uuid`, authUserID); err != nil {
 		return err
 	}
 	if kind == "resume" {
-		var oldBytes []byte
-		err = tx.QueryRow(ctx, `select bytes from csc.profile_assets where auth_user_id = $1::uuid and kind = 'resume'`, authUserID).Scan(&oldBytes)
-		if err == nil {
-			if err := resetReviewedResumeTx(ctx, tx, authUserID, oldBytes, sha256.Sum256(oldBytes)); err != nil {
-				return err
-			}
-		} else if !errors.Is(err, pgx.ErrNoRows) {
-			return err
-		}
+		err = retireResume(ctx, tx, authUserID, previousResume)
+	} else {
+		_, err = tx.Exec(ctx, `delete from csc.profile_assets where auth_user_id = $1::uuid and kind = $2`, authUserID, kind)
 	}
-	_, err = tx.Exec(ctx, `delete from csc.profile_assets where auth_user_id = $1::uuid and kind = $2`, authUserID, kind)
 	if err != nil {
 		return err
 	}

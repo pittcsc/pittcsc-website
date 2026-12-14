@@ -7,6 +7,61 @@ import (
 	"testing"
 )
 
+func TestHasFeedback(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		json string
+		want bool
+	}{
+		{"empty draft", `{}`, false},
+		{"whitespace and title", `{"title":"Feedback","comments":[{"id":"a","body":" \t "}]}`, false},
+		{"bookmark only", `{"comments":[{"id":"a","anchor":{"exact":"Example"}}]}`, false},
+		{"empty drawing", `{"strokes":[{"id":"s","points":[]}]}`, false},
+		{"comment", `{"comments":[{"id":"a","body":"Clarify the outcome"}]}`, true},
+		{"rewrite", `{"comments":[{"id":"a","rewrite":{"suggested":"Led a team of six"}}]}`, true},
+		{"highlight", `{"strokes":[{"id":"s","tool":"highlighter","points":[{"x":0.1},{"x":0.2}]}]}`, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := HasFeedback(json.RawMessage(tc.json)); got != tc.want {
+				t.Fatalf("HasFeedback = %t, want %t", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestIncludesQuotedItems(t *testing.T) {
+	quotes := []ReviewQuote{{Annotations: json.RawMessage(`{"comments":[{"id":"quoted","body":"Existing comment"}]}`)}}
+	changed := json.RawMessage(`{"comments":[{"id":"quoted","body":"Rewritten quote"}]}`)
+	original := json.RawMessage(`{"comments":[{"id":"original","body":"New comment"}]}`)
+	if found, err := includesQuotedItems(changed, quotes); err != nil || !found {
+		t.Fatalf("editing a quote should be rejected: found=%t, err=%v", found, err)
+	}
+	if found, err := includesQuotedItems(original, quotes); err != nil || found {
+		t.Fatalf("original feedback should be allowed: found=%t, err=%v", found, err)
+	}
+}
+
+func TestStampCommentAuthors(t *testing.T) {
+	previous := json.RawMessage(`{"comments":[{"id":"guest","authorId":"shared","authorName":"Guest reviewer"}]}`)
+	input := json.RawMessage(`{"comments":[
+		{"id":"guest","body":"Existing comment","authorId":"pretend"},
+		{"id":"new","body":"New comment","authorName":"Another member"}
+	]}`)
+	stamped, err := stampCommentAuthors(input, previous, "review-author", "Ada Reviewer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	items, err := quoteItems(stamped)
+	if err != nil {
+		t.Fatal(err)
+	}
+	comments := items["comments"]
+	if comments[0]["authorId"] != "shared" || comments[1]["authorId"] != "review-author" ||
+		comments[1]["authorName"] != "Ada Reviewer" {
+		t.Fatalf("unexpected attribution: %s", stamped)
+	}
+}
+
 func TestValidateSaveInput(t *testing.T) {
 	validJSON := json.RawMessage(` {"comments":[],"strokes":[]} `)
 	cleaned, summary, err := ValidateSaveInput(SaveInput{

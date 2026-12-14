@@ -32,7 +32,7 @@ type resumeReviewStore interface {
 type multiReviewStore interface {
 	GetOrInitReview(context.Context, string, string) (resumereview.Review, error)
 	CreateReview(context.Context, string, string, string, string) (resumereview.Review, error)
-	DeleteReview(context.Context, string, string, string, bool) (resumereview.Review, error)
+	DeleteReview(context.Context, string, string, string, bool) error
 	SaveReview(context.Context, string, string, string, string, resumereview.SaveInput) (resumereview.Review, error)
 	UpdateShareReview(context.Context, string, string, string) (resumereview.ShareSettings, error)
 	CreateAudioForReview(context.Context, string, string, string, string, string, string, int, []byte) (resumereview.AudioMeta, error)
@@ -43,8 +43,21 @@ type archiveReviewStore interface {
 	GetArchivePDF(context.Context, string, string, string, bool) ([]byte, error)
 }
 
+type resumePDFStore interface {
+	ResumePDF(context.Context, string, string, string, bool) ([]byte, error)
+}
+
+type reviewRemovalStore interface {
+	DeleteArchive(context.Context, string, string, string, bool) error
+	ListUnavailableOwnReviews(context.Context, string) ([]resumereview.UnavailableReview, error)
+}
+
 type authorizedAudioStore interface {
 	GetAudioAuthorized(context.Context, string, string, string, bool) (resumereview.AudioBlob, error)
+}
+
+type draftAudioStore interface {
+	SaveReviewAudio(context.Context, string, string, string, string, string, string, int, []byte, resumereview.AudioTarget) (resumereview.AudioMeta, error)
 }
 
 type forkReviewStore interface {
@@ -78,6 +91,14 @@ func writeResumeReviewError(w http.ResponseWriter, err error) {
 		writeJSONError(w, http.StatusForbidden, "You do not have permission to edit this resume review.")
 	case errors.Is(err, resumereview.ErrConflict):
 		writeJSONError(w, http.StatusConflict, "This resume review was updated elsewhere. Reload the latest version before saving.")
+	case errors.Is(err, resumereview.ErrResumeChanged):
+		writeJSONError(w, http.StatusConflict, "The resume PDF changed. Copy any unsaved feedback before opening the current resume.")
+	case errors.Is(err, resumereview.ErrDailyLimit):
+		writeJSONError(w, http.StatusConflict, "You’ve already reviewed this resume version today. Open your existing review to add feedback.")
+	case errors.Is(err, resumereview.ErrEmptyReview):
+		writeJSONError(w, http.StatusBadRequest, "Add feedback to save a draft. Use Delete review to remove all saved feedback.")
+	case errors.Is(err, resumereview.ErrProfileNotShared):
+		writeJSONError(w, http.StatusForbidden, "Enable profile sharing before creating a review link.")
 	case errors.Is(err, resumereview.ErrInvalid):
 		writeJSONError(w, http.StatusBadRequest, "Check your resume review payload and try again.")
 	case errors.Is(err, resumereview.ErrAudioTooLarge):
@@ -121,6 +142,12 @@ func decodeSaveInput(w http.ResponseWriter, r *http.Request) (resumereview.SaveI
 		writeJSONError(w, http.StatusBadRequest, "Send one resume review object.")
 		return resumereview.SaveInput{}, false
 	}
+	if (input.ResumeAssetID != nil && !memberIDPattern.MatchString(*input.ResumeAssetID)) ||
+		(input.DraftID != "" && !memberIDPattern.MatchString(input.DraftID)) ||
+		(input.SourceReviewID != "" && !memberIDPattern.MatchString(input.SourceReviewID)) {
+		writeResumeReviewError(w, resumereview.ErrInvalid)
+		return resumereview.SaveInput{}, false
+	}
 	return input, true
 }
 
@@ -131,21 +158,29 @@ func optionalEditor(ctx context.Context, r *http.Request, authentication authent
 
 func optionalViewer(ctx context.Context, r *http.Request, authentication authenticator, profiles profileStore) (string, string, bool) {
 	if authentication == nil || profiles == nil || len(r.Header.Values("Authorization")) != 1 {
-		return "", "Shared Reviewer", false
+		return "", "Guest reviewer", false
 	}
 	identity, err := authentication.Authenticate(ctx, r.Header.Get("Authorization"))
 	if err != nil {
-		return "", "Shared Reviewer", false
+		return "", "Guest reviewer", false
 	}
 	record, err := profiles.GetOrCreate(ctx, identity.ID)
 	if err != nil || !record.Complete {
-		return "", "Shared Reviewer", false
+		return "", "Guest reviewer", false
 	}
 	name := displayNameFromProfile(record)
 	if name == "" {
-		name = "Shared Reviewer"
+		name = "Guest reviewer"
 	}
 	return identity.ID, name, slices.Contains(record.Roles, "staff")
+}
+
+func writeMemberReview(w http.ResponseWriter, review resumereview.Review, viewerID string, viewer profile.Record) {
+	if review.CandidateUserID != viewerID && !slices.Contains(viewer.Roles, "staff") {
+		review.ShareToken = nil
+	}
+	review.Viewer = &resumereview.ReviewAuthor{ID: viewerID, Name: displayNameFromProfile(viewer), HasAvatar: viewer.HasAvatar}
+	writeJSON(w, review)
 }
 
 func registerResumeReviewRoutes(mux *http.ServeMux, authentication authenticator, profiles profileStore, store resumeReviewStore) {
@@ -187,7 +222,7 @@ func registerResumeReviewRoutes(mux *http.ServeMux, authentication authenticator
 			writeResumeReviewError(w, err)
 			return
 		}
-		writeJSON(w, review)
+		writeMemberReview(w, review, identity.ID, record)
 	}))
 
 	mux.HandleFunc("GET /members/{id}/resume-review/archives/{archiveId}", member(5*time.Second, func(w http.ResponseWriter, r *http.Request, identity auth.Identity, record profile.Record) {
@@ -208,6 +243,60 @@ func registerResumeReviewRoutes(mux *http.ServeMux, authentication authenticator
 			return
 		}
 		writeJSON(w, detail)
+	}))
+
+	mux.HandleFunc("DELETE /members/{id}/resume-review/archives/{archiveId}", member(5*time.Second, func(w http.ResponseWriter, r *http.Request, identity auth.Identity, record profile.Record) {
+		candidateID, archiveID := r.PathValue("id"), r.PathValue("archiveId")
+		if !memberIDPattern.MatchString(candidateID) || !memberIDPattern.MatchString(archiveID) {
+			writeResumeReviewError(w, resumereview.ErrNotFound)
+			return
+		}
+		removal, ok := store.(reviewRemovalStore)
+		if !ok {
+			writeResumeReviewError(w, auth.ErrUnavailable)
+			return
+		}
+		if err := removal.DeleteArchive(r.Context(), candidateID, archiveID, identity.ID, slices.Contains(record.Roles, "staff")); err != nil {
+			writeResumeReviewError(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+
+	mux.HandleFunc("GET /resume-reviews/mine/unavailable", member(5*time.Second, func(w http.ResponseWriter, r *http.Request, identity auth.Identity, _ profile.Record) {
+		removal, ok := store.(reviewRemovalStore)
+		if !ok {
+			writeResumeReviewError(w, auth.ErrUnavailable)
+			return
+		}
+		reviews, err := removal.ListUnavailableOwnReviews(r.Context(), identity.ID)
+		if err != nil {
+			writeResumeReviewError(w, err)
+			return
+		}
+		writeJSON(w, reviews)
+	}))
+
+	mux.HandleFunc("GET /members/{id}/resume-review/pdf/{assetId}", member(10*time.Second, func(w http.ResponseWriter, r *http.Request, identity auth.Identity, record profile.Record) {
+		candidateID, assetID := r.PathValue("id"), r.PathValue("assetId")
+		if !memberIDPattern.MatchString(candidateID) || !memberIDPattern.MatchString(assetID) {
+			writeResumeReviewError(w, resumereview.ErrNotFound)
+			return
+		}
+		pdfStore, ok := store.(resumePDFStore)
+		if !ok {
+			writeResumeReviewError(w, auth.ErrUnavailable)
+			return
+		}
+		pdf, err := pdfStore.ResumePDF(r.Context(), candidateID, assetID, identity.ID, slices.Contains(record.Roles, "staff"))
+		if err != nil {
+			writeResumeReviewError(w, err)
+			return
+		}
+		w.Header().Set("Content-Type", "application/pdf")
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		_, _ = w.Write(pdf)
 	}))
 
 	mux.HandleFunc("GET /members/{id}/resume-review/archives/{archiveId}/pdf", member(10*time.Second, func(w http.ResponseWriter, r *http.Request, identity auth.Identity, record profile.Record) {
@@ -261,10 +350,7 @@ func registerResumeReviewRoutes(mux *http.ServeMux, authentication authenticator
 			writeResumeReviewError(w, err)
 			return
 		}
-		w.Header().Set("Content-Type", "application/json")
-		w.Header().Set("Cache-Control", "no-store")
-		w.WriteHeader(http.StatusCreated)
-		_ = json.NewEncoder(w).Encode(review)
+		writeMemberReview(w, review, identity.ID, record)
 	}))
 
 	mux.HandleFunc("POST /members/{id}/resume-review/fork/{reviewId}", member(5*time.Second, func(w http.ResponseWriter, r *http.Request, identity auth.Identity, record profile.Record) {
@@ -288,13 +374,10 @@ func registerResumeReviewRoutes(mux *http.ServeMux, authentication authenticator
 			writeResumeReviewError(w, err)
 			return
 		}
-		w.Header().Set("Content-Type", "application/json")
-		w.Header().Set("Cache-Control", "no-store")
-		w.WriteHeader(http.StatusCreated)
-		_ = json.NewEncoder(w).Encode(review)
+		writeMemberReview(w, review, identity.ID, record)
 	}))
 
-	mux.HandleFunc("POST /members/{id}/resume-review/respond", member(5*time.Second, func(w http.ResponseWriter, r *http.Request, identity auth.Identity, _ profile.Record) {
+	mux.HandleFunc("POST /members/{id}/resume-review/respond", member(5*time.Second, func(w http.ResponseWriter, r *http.Request, identity auth.Identity, record profile.Record) {
 		candidateID := r.PathValue("id")
 		reviewID := r.URL.Query().Get("reviewId")
 		if !memberIDPattern.MatchString(candidateID) || !memberIDPattern.MatchString(reviewID) {
@@ -328,7 +411,7 @@ func registerResumeReviewRoutes(mux *http.ServeMux, authentication authenticator
 			writeResumeReviewError(w, err)
 			return
 		}
-		writeJSON(w, review)
+		writeMemberReview(w, review, identity.ID, record)
 	}))
 
 	mux.HandleFunc("DELETE /members/{id}/resume-review", member(5*time.Second, func(w http.ResponseWriter, r *http.Request, identity auth.Identity, record profile.Record) {
@@ -343,12 +426,11 @@ func registerResumeReviewRoutes(mux *http.ServeMux, authentication authenticator
 			writeResumeReviewError(w, auth.ErrUnavailable)
 			return
 		}
-		nextReview, err := multi.DeleteReview(r.Context(), candidateID, reviewID, identity.ID, slices.Contains(record.Roles, "staff"))
-		if err != nil {
+		if err := multi.DeleteReview(r.Context(), candidateID, reviewID, identity.ID, slices.Contains(record.Roles, "staff")); err != nil {
 			writeResumeReviewError(w, err)
 			return
 		}
-		writeJSON(w, nextReview)
+		w.WriteHeader(http.StatusNoContent)
 	}))
 
 	mux.HandleFunc("PUT /members/{id}/resume-review", member(5*time.Second, func(w http.ResponseWriter, r *http.Request, identity auth.Identity, record profile.Record) {
@@ -383,7 +465,7 @@ func registerResumeReviewRoutes(mux *http.ServeMux, authentication authenticator
 			writeResumeReviewError(w, err)
 			return
 		}
-		writeJSON(w, review)
+		writeMemberReview(w, review, identity.ID, record)
 	}))
 
 	mux.HandleFunc("POST /members/{id}/resume-review/restore/{revId}", member(5*time.Second, func(w http.ResponseWriter, r *http.Request, identity auth.Identity, record profile.Record) {
@@ -393,12 +475,16 @@ func registerResumeReviewRoutes(mux *http.ServeMux, authentication authenticator
 			writeResumeReviewError(w, resumereview.ErrNotFound)
 			return
 		}
+		if err := enforceCandidateAccess(r.Context(), store, candidateID, identity.ID, slices.Contains(record.Roles, "staff")); err != nil {
+			writeResumeReviewError(w, err)
+			return
+		}
 		review, err := store.RestoreRevision(r.Context(), candidateID, revID, identity.ID, displayNameFromProfile(record))
 		if err != nil {
 			writeResumeReviewError(w, err)
 			return
 		}
-		writeJSON(w, review)
+		writeMemberReview(w, review, identity.ID, record)
 	}))
 
 	mux.HandleFunc("POST /members/{id}/resume-review/share", member(5*time.Second, func(w http.ResponseWriter, r *http.Request, identity auth.Identity, record profile.Record) {
@@ -485,7 +571,17 @@ func registerResumeReviewRoutes(mux *http.ServeMux, authentication authenticator
 			return
 		}
 		var meta resumereview.AudioMeta
-		if multi, ok := store.(multiReviewStore); ok && reviewID != "" {
+		if draftStore, ok := store.(draftAudioStore); ok {
+			assetID, draftID, audioID := r.URL.Query().Get("assetId"), r.URL.Query().Get("draftId"), r.URL.Query().Get("audioId")
+			sourceID := r.URL.Query().Get("sourceReviewId")
+			if !memberIDPattern.MatchString(assetID) || (draftID != "" && !memberIDPattern.MatchString(draftID)) ||
+				(sourceID != "" && !memberIDPattern.MatchString(sourceID)) ||
+				(audioID != "" && !memberIDPattern.MatchString(audioID)) {
+				writeResumeReviewError(w, resumereview.ErrInvalid)
+				return
+			}
+			meta, err = draftStore.SaveReviewAudio(r.Context(), candidateID, reviewID, commentID, identity.ID, displayNameFromProfile(record), r.Header.Get("Content-Type"), durationMS, data, resumereview.AudioTarget{ResumeAssetID: &assetID, DraftID: draftID, AudioID: audioID, SourceReviewID: sourceID})
+		} else if multi, ok := store.(multiReviewStore); ok && reviewID != "" {
 			meta, err = multi.CreateAudioForReview(r.Context(), candidateID, reviewID, commentID, identity.ID, displayNameFromProfile(record), r.Header.Get("Content-Type"), durationMS, data)
 		} else {
 			meta, err = store.CreateAudio(r.Context(), candidateID, commentID, identity.ID, displayNameFromProfile(record), r.Header.Get("Content-Type"), durationMS, data)
@@ -623,6 +719,7 @@ func registerResumeReviewRoutes(mux *http.ServeMux, authentication authenticator
 
 	for _, path := range []string{
 		"/members/{id}/resume-review",
+		"/members/{id}/resume-review/pdf/{assetId}",
 		"/members/{id}/resume-review/new",
 		"/members/{id}/resume-review/fork/{reviewId}",
 		"/members/{id}/resume-review/respond",
@@ -631,6 +728,7 @@ func registerResumeReviewRoutes(mux *http.ServeMux, authentication authenticator
 		"/members/{id}/resume-review/restore/{revId}",
 		"/members/{id}/resume-review/share",
 		"/members/{id}/resume-review/audio",
+		"/resume-reviews/mine/unavailable",
 		"/resume-reviews/shared/{token}",
 		"/resume-reviews/shared/{token}/comments",
 		"/resume-reviews/shared/{token}/pdf",

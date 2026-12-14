@@ -48,3 +48,22 @@ initiatives such as site visits and Dev Lab, and access to Foundry-exclusive eve
 A 30-day activation of Foundry membership given by staff. Staff can renew or
 revoke a grant, and earned points can keep Foundry membership active after a
 grant ends.
+
+## Resume reviews
+
+**Resume version**:
+The PDF a member uploaded at a particular point in time. The current resume
+version is the one available for new feedback.
+
+**Resume review**:
+One reviewer's saved feedback on a specific **Resume version**. Opening the
+editor without saving feedback does not create a review.
+
+**Review draft**:
+Feedback a reviewer is preparing before it becomes a **Resume review**. A draft
+can include quoted feedback from another review, but quotes alone do not make
+it a review.
+
+**Review history**:
+The collection of saved **Resume reviews** for a member, including reviews of
+earlier **Resume versions**.

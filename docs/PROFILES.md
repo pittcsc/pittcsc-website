@@ -139,6 +139,29 @@ tall. Smaller windows show â€œPlease sign in to desktop or expand your screen.â€
 Expanding the window opens or restores the review without reloading the page.
 Resume uploads and autofill in My Account remain available on smaller screens.
 
+New reviews open on the current PDF. Each saved review opens on the PDF it was
+written on, even after a replacement or removal. Earlier reviews are read-only
+and remain in the ordered **Review history** list. Uploading identical bytes
+while that PDF is current does not create another version.
+
+**New Review** and **Build on this review** start drafts. A highlight, nonblank
+comment, or voice note saves the draft. Each reviewer can start one saved review
+per resume version per Pittsburgh calendar day and continue editing their own
+review while its PDF is current. The reviewer, resume owner, or staff can delete
+the whole review, which frees that day's slot. Build keeps quoted feedback
+attributed to its original authors; deleting the source also removes its quotes
+from later reviews.
+
+A comment link adds feedback to an existing review. Replacing or removing the
+current PDF, turning off profile sharing, or disabling the link revokes its URL.
+Owners and staff can still read history; peers need profile sharing. A reviewer
+can remove their own unavailable review under **My reviews** without reopening
+the feedback. Reviewer photos follow existing profile photo visibility.
+
+Legacy archives with saved PDFs are available in History. An older edit
+snapshot whose original PDF cannot be established is not shown on a different
+PDF.
+
 ## Storage and authorization
 
 Migrations create `csc.profiles` and `csc.profile_assets` in a private schema.
@@ -147,12 +170,12 @@ browser policies. Local PostgREST is disabled through `[api].enabled`. Auth rema
 available through the gateway. Setup derives its origin from the local storage
 endpoint when CLI status omits `API_URL`; no storage keys are copied.
 
-Files are bounded `bytea` values in Postgres, referenced from their profile. This
-keeps replacement/removal and ownership constraints in one transaction without
-new credentials. One file per user and kind is enforced by a unique constraint.
-Replacement overwrites the old bytes; removal deletes the reference and bytes
-atomically. Concurrent file writes serialize on the profile row. Database backups
-include files; an object-storage migration may be warranted as file volume grows.
+Files are bounded `bytea` values in Postgres. Each profile points to a single
+replaceable avatar and its current resume PDF. A new resume uses a new asset ID;
+prior PDFs remain stored while a review references them. An unreferenced
+noncurrent PDF is removed. Concurrent file writes serialize on the profile row.
+Database backups include files; an object-storage migration may be warranted
+as file volume grows.
 
 Go verifies Auth and current profile status on every protected request. Suspended
 accounts receive 403. Payloads cannot change identity, status, email, roles, or

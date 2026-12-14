@@ -15,6 +15,7 @@ import {
   getRewriteStatus,
 } from "../../lib/resume-review/review-state.mjs";
 import AtsXrayPanel from "./AtsXrayPanel";
+import MemberAvatar from "../member/MemberAvatar";
 import VoiceNoteRecorder, { VoiceNotePlayer } from "./VoiceNoteRecorder";
 
 function authorInitials(name) {
@@ -54,6 +55,8 @@ export default function ReviewSidebar({
   onRestoreDismissed,
   onCollapse,
   revisions,
+  reviews = [],
+  onSelectReview,
   onRestoreRevision,
   restoringRevisionId,
   archives = [],
@@ -66,6 +69,14 @@ export default function ReviewSidebar({
   currentRawText = "",
   candidateUserId,
   reviewId = "",
+  resumeAssetId,
+  sourceReviewId,
+  getDraftId,
+  onOmitQuote,
+  reviewers,
+  viewer,
+  reviewAuthorId,
+  reviewAuthorName,
   shareToken = "",
   audioNotes,
   onAudioUploaded,
@@ -90,6 +101,10 @@ export default function ReviewSidebar({
 
   const visibleComments = (reviewState?.comments || []).filter(
     (c) => showResolved || !c.resolved,
+  );
+  const standaloneAudio = (audioNotes || []).filter(
+    (note) =>
+      !reviewState?.comments?.some((comment) => comment.id === note.commentId),
   );
   const normalizedCurrentText = String(currentRawText || "")
     .replace(/\s+/g, " ")
@@ -341,6 +356,37 @@ export default function ReviewSidebar({
               </label>
             </div>
 
+            {(standaloneAudio.length > 0 || (canEdit && !isSharedMode)) && (
+              <div className="csc-rr-section">
+                {standaloneAudio.map((note) => (
+                  <div key={note.id} className="flex items-center gap-2">
+                    <VoiceNotePlayer audioNote={note} shareToken={shareToken} />
+                    {canEdit && note.quoted && (
+                      <button
+                        type="button"
+                        className="csc-rr-btn is-subtle"
+                        onClick={() => onOmitQuote(note.id)}
+                      >
+                        Omit quoted note
+                      </button>
+                    )}
+                  </div>
+                ))}
+                {canEdit && !isSharedMode && (
+                  <VoiceNoteRecorder
+                    candidateUserId={candidateUserId}
+                    reviewId={reviewId}
+                    resumeAssetId={resumeAssetId}
+                    sourceReviewId={sourceReviewId}
+                    getDraftId={getDraftId}
+                    commentId="general"
+                    request={request}
+                    userID={userID}
+                    onUploaded={onAudioUploaded}
+                  />
+                )}
+              </div>
+            )}
             {visibleComments.length === 0 ? (
               <div className="csc-rr-empty">
                 Select text on the resume to add a highlight, rubric tag, or
@@ -352,7 +398,22 @@ export default function ReviewSidebar({
                 const commentAudio = (audioNotes || []).filter(
                   (a) => a.commentId === comment.id,
                 );
-                const author = comment.authorName || "Reviewer";
+                const authorId =
+                  comment.authorId && comment.authorId !== "reviewer"
+                    ? comment.authorId
+                    : reviewAuthorId;
+                const ownAvatar = Boolean(viewer?.id && authorId === viewer.id);
+                const profile = ownAvatar ? viewer : reviewers?.[authorId];
+                const author =
+                  profile?.name ||
+                  (comment.authorName && comment.authorName !== "Reviewer"
+                    ? comment.authorName
+                    : "") ||
+                  reviewAuthorName ||
+                  "Reviewer";
+                const editComment = canEdit && !comment.quoted;
+                const respondToComment =
+                  !comment.quoted && (canEdit || canRespond);
                 return (
                   <article
                     key={comment.id}
@@ -365,18 +426,30 @@ export default function ReviewSidebar({
                   >
                     <div className="csc-rr-comment-head">
                       <div className="csc-rr-comment-author">
-                        <span className="csc-rr-avatar" aria-hidden="true">
-                          {authorInitials(author)}
-                        </span>
+                        {userID && profile?.hasAvatar ? (
+                          <MemberAvatar
+                            member={profile}
+                            request={request}
+                            userID={userID}
+                            own={ownAvatar}
+                          />
+                        ) : (
+                          <span className="csc-rr-avatar" aria-hidden="true">
+                            {authorInitials(author)}
+                          </span>
+                        )}
                         <div className="csc-rr-author-meta">
                           <strong>{author}</strong>
                           <span>
-                            Comment {idx + 1} · Page {comment.pageNumber || 1}
+                            {comment.quoted
+                              ? "Quoted feedback"
+                              : `Comment ${idx + 1}`}{" "}
+                            · Page {comment.pageNumber || 1}
                           </span>
                         </div>
                       </div>
                       <div className="flex items-center gap-0.5">
-                        {(canEdit || canRespond) && (
+                        {respondToComment && (
                           <button
                             type="button"
                             className="csc-rr-btn is-icon"
@@ -400,11 +473,20 @@ export default function ReviewSidebar({
                             type="button"
                             className="csc-rr-btn is-icon is-danger"
                             style={{ width: 26, height: 26 }}
-                            title="Delete comment"
-                            aria-label="Delete comment"
+                            title={
+                              comment.quoted
+                                ? "Omit quoted comment"
+                                : "Delete comment"
+                            }
+                            aria-label={
+                              comment.quoted
+                                ? "Omit quoted comment"
+                                : "Delete comment"
+                            }
                             onClick={(e) => {
                               e.stopPropagation();
-                              onDeleteComment(comment.id);
+                              if (comment.quoted) onOmitQuote(comment.id);
+                              else onDeleteComment(comment.id);
                             }}
                           >
                             <FontAwesomeIcon icon={faTrashCan} />
@@ -451,7 +533,7 @@ export default function ReviewSidebar({
                             {rewriteStatus.charAt(0).toUpperCase() +
                               rewriteStatus.slice(1)}
                           </span>
-                          {(canEdit || canRespond) && (
+                          {respondToComment && (
                             <div className="flex items-center gap-1">
                               <button
                                 type="button"
@@ -499,7 +581,7 @@ export default function ReviewSidebar({
                       </div>
                     )}
 
-                    {(comment.tags?.length > 0 || canEdit) && (
+                    {(comment.tags?.length > 0 || editComment) && (
                       <div className="csc-rr-tags">
                         {(editingTagsId === comment.id
                           ? RUBRIC_TAGS
@@ -511,7 +593,7 @@ export default function ReviewSidebar({
                             <button
                               key={tag}
                               type="button"
-                              disabled={!canEdit}
+                              disabled={!editComment}
                               className={`csc-rr-tag ${selected ? "is-selected" : ""}`}
                               style={
                                 selected && meta?.color
@@ -520,7 +602,7 @@ export default function ReviewSidebar({
                               }
                               onClick={(e) => {
                                 e.stopPropagation();
-                                if (!canEdit) return;
+                                if (!editComment) return;
                                 const current = comment.tags || [];
                                 const next = current.includes(tag)
                                   ? current.filter((t) => t !== tag)
@@ -532,7 +614,7 @@ export default function ReviewSidebar({
                             </button>
                           );
                         })}
-                        {canEdit && (
+                        {editComment && (
                           <button
                             type="button"
                             className="csc-rr-tag"
@@ -549,7 +631,7 @@ export default function ReviewSidebar({
                       </div>
                     )}
 
-                    {canEdit && (
+                    {editComment && (
                       <label
                         className="flex cursor-pointer items-center gap-1.5 text-xs"
                         style={{ color: "var(--rr-muted)" }}
@@ -577,11 +659,14 @@ export default function ReviewSidebar({
                       </div>
                     ))}
 
-                    {canEdit && !isSharedMode && candidateUserId && (
+                    {editComment && !isSharedMode && candidateUserId && (
                       <div onClick={(e) => e.stopPropagation()}>
                         <VoiceNoteRecorder
                           candidateUserId={candidateUserId}
                           reviewId={reviewId}
+                          resumeAssetId={resumeAssetId}
+                          sourceReviewId={sourceReviewId}
+                          getDraftId={getDraftId}
                           commentId={comment.id}
                           request={request}
                           userID={userID}
@@ -613,6 +698,18 @@ export default function ReviewSidebar({
 
         {activeTab === "history" && (
           <div className="flex flex-col">
+            {reviews.map((review) => (
+              <div key={review.id} className="csc-rr-section">
+                <button
+                  type="button"
+                  className="csc-rr-btn is-subtle"
+                  onClick={() => onSelectReview(review.id)}
+                >
+                  {review.title || review.createdByName || "Review"} ·{" "}
+                  {new Date(review.updatedAt).toLocaleDateString()}
+                </button>
+              </div>
+            ))}
             {archives.length > 0 && (
               <>
                 <div

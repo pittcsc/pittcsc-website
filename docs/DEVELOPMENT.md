@@ -246,6 +246,9 @@ roles through the API or `grant-staff`; neither managed Auth tables nor `csc`
 tables are edited directly. Both commands refuse any service that is not a
 loopback address, so they cannot reach a hosted project.
 
+In **Resume Reviews**, the Foundry demo profile has sample feedback, including
+a review built on another member's feedback and a review of an earlier PDF.
+
 Gatsby takes the first free port in 8000-8019, which is often not 8000, so the
 API started here receives the matching `FRONTEND_ORIGIN` through its environment
 rather than an edit to `backend/.env`. An API that is already running has to

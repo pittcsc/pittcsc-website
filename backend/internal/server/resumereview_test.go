@@ -284,6 +284,24 @@ func TestResumeReviewLifecycle(t *testing.T) {
 	}
 }
 
+func TestResumeReviewHistoryPreflight(t *testing.T) {
+	handler := newHandler(nil, "http://localhost:8000", verifiedAuth(), &profilesStub{}, nil, nil, nil, newResumeReviewStub())
+	for _, path := range []string{
+		"/members/" + fixtureMemberID + "/resume-review/pdf/" + fixtureArchiveID,
+		"/resume-reviews/mine/unavailable",
+	} {
+		r := httptest.NewRequest(http.MethodOptions, path, nil)
+		r.Header.Set("Origin", "http://localhost:8000")
+		r.Header.Set("Access-Control-Request-Method", http.MethodGet)
+		r.Header.Set("Access-Control-Request-Headers", "authorization")
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, r)
+		if w.Code != http.StatusNoContent || w.Header().Get("Access-Control-Allow-Origin") != "http://localhost:8000" {
+			t.Fatalf("review history preflight failed: %s: %d", path, w.Code)
+		}
+	}
+}
+
 func TestResumeReviewSharingAndAudio(t *testing.T) {
 	profiles := &profilesStub{}
 	reviews := newResumeReviewStub()
@@ -476,13 +494,14 @@ func (s *resumeReviewStub) ForkReview(_ context.Context, candidateID, sourceRevi
 		return resumereview.Review{}, resumereview.ErrNotFound
 	}
 	forked := s.review
-	forked.ID = "55555555-5555-4555-8555-555555555555"
+	forked.ID = ""
+	forked.SourceReviewID = sourceReviewID
 	forked.CandidateUserID = candidateID
 	forked.CreatedBy = &creatorID
 	forked.CreatedByName = creatorName
 	forked.ShareToken = nil
 	forked.SharePermission = "none"
-	forked.Version = 1
+	forked.Version = 0
 	return forked, nil
 }
 
@@ -544,7 +563,8 @@ func TestResumeReviewOwnershipAndFork(t *testing.T) {
 
 	// Another authenticated user CAN fork ("continue from this review")
 	w = doAsOther(http.MethodPost, "/members/"+fixtureMemberID+"/resume-review/fork/"+reviews.review.ID, nil, "")
-	if w.Code != 201 || !strings.Contains(w.Body.String(), `"createdBy":"other-member"`) {
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"createdBy":"other-member"`) ||
+		!strings.Contains(w.Body.String(), `"id":""`) {
 		t.Fatalf("fork failed: %d %s", w.Code, w.Body.String())
 	}
 
