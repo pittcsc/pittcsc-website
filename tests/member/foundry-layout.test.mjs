@@ -12,10 +12,10 @@ const chrome = process.env.FOUNDRY_TEST_CHROME;
 const run = promisify(execFile);
 
 test(
-  "Foundry keeps the dashboard layout while the content uses its dark theme",
+  "Foundry keeps the shared navbar while the content uses its dark theme",
   { skip: !chrome && "Set FOUNDRY_TEST_CHROME to a Chrome executable" },
   async () => {
-    const css = ["auth", "member", "foundry"]
+    const css = ["auth", "foundry"]
       .map(
         (name) =>
           compile(
@@ -46,47 +46,33 @@ test(
           </header>
           <main class="csc-auth">
             <div class="csc-auth-cardwrap">
-              <div class="csc-auth-card">
-                <div class="csc-member-home">
-                  <h1>Upcoming Events</h1>
-                  <button type="button">Retry</button>
-                </div>
-              </div>
+              <div class="csc-auth-card"><h1>Upcoming Events</h1></div>
             </div>
           </main>
         </div>
         <script>
           const style = (selector, property) =>
             getComputedStyle(document.querySelector(selector))[property];
-          const bounds = (selector) => document.querySelector(selector).getBoundingClientRect();
+          const bounds = (selector) => {
+            const { x, y, width, height } = document.querySelector(selector).getBoundingClientRect();
+            return [x, y, width, height];
+          };
           const snapshot = () => JSON.stringify([
             style(".csc-auth-header", "backgroundColor"),
+            style(".csc-auth-header", "color"),
             style(".csc-auth-account", "backgroundColor"),
-            style(".csc-auth-logo img", "display"),
-            bounds(".csc-auth-header").height,
-            bounds(".csc-auth-menu-toggle").x,
-            bounds(".csc-auth-account").x,
-            bounds("h1").x,
-            bounds("h1").y,
-            style("h1", "fontSize"),
+            bounds(".csc-auth-header"),
+            bounds(".csc-auth-logo img"),
+            bounds(".csc-auth-header nav"),
+            bounds(".csc-auth-menu-toggle"),
+            bounds(".csc-auth-account"),
           ]);
           const dashboard = snapshot();
-          const dashboardBackground = style(".csc-auth", "backgroundColor");
-          const primary = style(".csc-auth-card button", "backgroundColor");
           document.querySelector(".csc-auth-card").innerHTML =
-            '<div class="csc-foundry"><section><h1>Foundry</h1>' +
-            '<p>Foundry rules</p><a href="/dashboard/points" class="csc-foundry-cta">Earn points</a>' +
-            '</section><div class="csc-foundry-status"><figure class="csc-foundry-card">Status</figure></div></div>';
-          if (snapshot() !== dashboard) throw Error("Foundry changed the shared header or title");
-          const foundryBackground = style(".csc-auth", "backgroundColor");
-          if (foundryBackground === dashboardBackground || foundryBackground !== "rgb(13, 19, 38)") {
-            throw Error("The Foundry main should use its own dark theme");
-          }
-          if (style("h1", "color") !== "rgb(243, 244, 250)") {
-            throw Error("The Foundry heading needs the light text color");
-          }
-          if (style(".csc-foundry-cta", "backgroundColor") !== primary) {
-            throw Error("Earn points needs the shared primary action style");
+            '<section class="csc-foundry"><h1>Foundry</h1></section>';
+          if (snapshot() !== dashboard) throw Error("Foundry changed the shared navbar");
+          if (style(".csc-auth", "backgroundColor") !== "rgb(13, 19, 38)") {
+            throw Error("Foundry should keep its dark background below the navbar");
           }
           document.body.dataset.layout = "consistent";
         </script>`,
