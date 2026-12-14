@@ -1,4 +1,4 @@
-// Foundry keeps its dark content below the shared dashboard header.
+// Foundry uses its dark palette with the shared dashboard header.
 
 @import "./helpers/account-tokens";
 
@@ -7,6 +7,26 @@ $foundry-text: #f3f4fa;
 $foundry-muted: #b4bacb;
 $foundry-gold: #ffb81c;
 $foundry-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+
+.csc-auth-layout:has(.csc-foundry) .csc-auth-header {
+  background: $foundry-night;
+  color: $foundry-text;
+  box-shadow: inset 0 -1px #ffffff1a;
+
+  .csc-auth-logo img {
+    border-radius: 8px;
+    background: #fff;
+  }
+
+  .csc-auth-account {
+    background: $foundry-text;
+    color: $foundry-night;
+
+    &:hover {
+      background: #fff;
+    }
+  }
+}
 
 .csc-auth:has(.csc-foundry) {
   align-items: center;

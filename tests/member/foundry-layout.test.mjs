@@ -12,7 +12,7 @@ const chrome = process.env.FOUNDRY_TEST_CHROME;
 const run = promisify(execFile);
 
 test(
-  "Foundry keeps the shared navbar while the content uses its dark theme",
+  "Foundry uses a dark navbar without shifting the shared controls",
   { skip: !chrome && "Set FOUNDRY_TEST_CHROME to a Chrome executable" },
   async () => {
     const css = ["auth", "foundry"]
@@ -58,9 +58,6 @@ test(
             return [x, y, width, height];
           };
           const snapshot = () => JSON.stringify([
-            style(".csc-auth-header", "backgroundColor"),
-            style(".csc-auth-header", "color"),
-            style(".csc-auth-account", "backgroundColor"),
             bounds(".csc-auth-header"),
             bounds(".csc-auth-logo img"),
             bounds(".csc-auth-header nav"),
@@ -68,11 +65,18 @@ test(
             bounds(".csc-auth-account"),
           ]);
           const dashboard = snapshot();
+          if (style(".csc-auth-header", "backgroundColor") !== "rgb(255, 255, 255)") {
+            throw Error("Upcoming Events should keep the light navbar");
+          }
           document.querySelector(".csc-auth-card").innerHTML =
             '<section class="csc-foundry"><h1>Foundry</h1></section>';
           if (snapshot() !== dashboard) throw Error("Foundry changed the shared navbar");
-          if (style(".csc-auth", "backgroundColor") !== "rgb(13, 19, 38)") {
-            throw Error("Foundry should keep its dark background below the navbar");
+          const headerBackground = style(".csc-auth-header", "backgroundColor");
+          if (headerBackground !== "rgb(13, 19, 38)" || headerBackground !== style(".csc-auth", "backgroundColor")) {
+            throw Error("The Foundry navbar should match the dark page background");
+          }
+          if (style(".csc-auth-header", "color") !== "rgb(243, 244, 250)") {
+            throw Error("The dark navbar needs light navigation text");
           }
           document.body.dataset.layout = "consistent";
         </script>`,
