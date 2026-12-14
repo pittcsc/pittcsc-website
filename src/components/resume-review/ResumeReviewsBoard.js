@@ -421,11 +421,9 @@ function ResumeReviewsWorkspace({ identity }) {
                 <button
                   type="button"
                   className="csc-rrb-control-btn"
-                  onClick={() =>
-                    setReviewTarget({ id: identity.id, initialTab: "history" })
-                  }
+                  onClick={() => setReviewTarget({ id: identity.id })}
                 >
-                  Review history
+                  Previous reviews
                 </button>
               )}
             </div>
@@ -471,19 +469,6 @@ function ResumeReviewsWorkspace({ identity }) {
                       : `${myStats.remaining} ${myStats.remaining === 1 ? "suggestion" : "suggestions"} remaining`}
                 </span>
                 <div className="csc-rrb-my-actions">
-                  <button
-                    type="button"
-                    className="csc-rrb-control-btn"
-                    onClick={() =>
-                      setReviewTarget({
-                        id: identity.id,
-                        name: identity.name || "Your resume",
-                        initialTab: "history",
-                      })
-                    }
-                  >
-                    Review history
-                  </button>
                   <button
                     type="button"
                     className="csc-rrb-primary-btn"
@@ -781,7 +766,6 @@ function ResumeReviewsWorkspace({ identity }) {
           onClose={() => setReviewTarget(null)}
           memberId={reviewTarget.id}
           memberName={reviewTarget.name}
-          initialTab={reviewTarget.initialTab}
           identity={identity}
           defaultTheme="light"
           backLabel="Resume Reviews"
