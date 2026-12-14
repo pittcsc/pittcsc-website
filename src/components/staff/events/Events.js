@@ -11,6 +11,7 @@ import {
   calendarLink,
   eventFilters,
   eventForm,
+  eventSaveFields,
   eventPath,
   eventSchedule,
   eventTemplateFields,
@@ -398,7 +399,7 @@ function EventEditor({
           contentType: "application/json",
           body: JSON.stringify(
             saving
-              ? { ...form, draft: action === "draft" }
+              ? { ...eventSaveFields(form), draft: action === "draft" }
               : { version: record.version },
           ),
         }),
@@ -440,16 +441,26 @@ function EventEditor({
   const draft = record?.status === "draft";
   const published = Boolean(record) && !draft;
   const previousSemester = (record && eventSemester(record)) || semester;
+  const scheduleDate = selected.isNew
+    ? form.date
+    : form.start || form.end || form.placement.date;
   const scheduleSemester =
-    semesterForDate(form.start || form.end || form.placement.date) ||
-    form.placement.semester;
+    semesterForDate(scheduleDate) || form.placement.semester;
   const movedSemester =
     scheduleSemester && scheduleSemester !== previousSemester;
+  const showDraftPlacement = selected.isNew
+    ? !form.date
+    : !published && !form.start && !form.end;
 
   function changeTime(field, value) {
     setForm((old) => {
       const updated = { ...old, [field]: value };
-      if (!updated.start && !updated.end && !old.placement.semester) {
+      if (
+        !selected.isNew &&
+        !updated.start &&
+        !updated.end &&
+        !old.placement.semester
+      ) {
         updated.placement = { ...old.placement, semester: previousSemester };
       }
       return updated;
@@ -626,6 +637,16 @@ function EventEditor({
                           ?.focus();
                         return;
                       }
+                      if (
+                        selected.isNew &&
+                        form.date &&
+                        form.start &&
+                        form.end &&
+                        form.end <= form.start
+                      ) {
+                        setError("End time must be later than start time.");
+                        return;
+                      }
                       void mutate(savingDraft ? "draft" : "save");
                     }}
                   >
@@ -679,15 +700,40 @@ function EventEditor({
                             America/New_York (Eastern Time)
                           </span>
                         </div>
+                        {selected.isNew && (
+                          <div>
+                            <label className="sr-only" htmlFor="event-date">
+                              Event date
+                            </label>
+                            <input
+                              id="event-date"
+                              type="date"
+                              required
+                              min="2000-01-01"
+                              max="2100-12-31"
+                              aria-describedby="event-timezone"
+                              value={form.date}
+                              onChange={(e) =>
+                                changeTime("date", e.target.value)
+                              }
+                            />
+                          </div>
+                        )}
                         <div className="csc-events-times">
                           <div>
-                            <label htmlFor="event-start">Start</label>
+                            <label htmlFor="event-start">
+                              {selected.isNew ? "Start time" : "Start"}
+                            </label>
                             <input
                               id="event-start"
-                              type="datetime-local"
+                              type={selected.isNew ? "time" : "datetime-local"}
                               required
-                              min="2000-01-01T00:00"
-                              max="2100-12-31T23:59"
+                              min={
+                                selected.isNew ? undefined : "2000-01-01T00:00"
+                              }
+                              max={
+                                selected.isNew ? undefined : "2100-12-31T23:59"
+                              }
                               step={60}
                               aria-describedby="event-timezone"
                               value={form.start}
@@ -697,13 +743,21 @@ function EventEditor({
                             />
                           </div>
                           <div>
-                            <label htmlFor="event-end">End</label>
+                            <label htmlFor="event-end">
+                              {selected.isNew ? "End time" : "End"}
+                            </label>
                             <input
                               id="event-end"
-                              type="datetime-local"
+                              type={selected.isNew ? "time" : "datetime-local"}
                               required
-                              min={form.start || "2000-01-01T00:00"}
-                              max="2100-12-31T23:59"
+                              min={
+                                selected.isNew
+                                  ? undefined
+                                  : form.start || "2000-01-01T00:00"
+                              }
+                              max={
+                                selected.isNew ? undefined : "2100-12-31T23:59"
+                              }
                               step={60}
                               aria-describedby="event-timezone"
                               value={form.end}
@@ -714,8 +768,9 @@ function EventEditor({
                           </div>
                         </div>
                       </div>
-                      {!published && !form.start && !form.end && (
+                      {showDraftPlacement && (
                         <DraftSchedule
+                          showDate={!selected.isNew}
                           placement={form.placement}
                           onChange={(placement) =>
                             setForm({ ...form, placement })

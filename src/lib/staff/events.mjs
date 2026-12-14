@@ -33,10 +33,11 @@ export function localEventTime(value) {
 export function eventForm(record) {
   return {
     title: record?.title || "",
-    location: record?.location || "",
+    location: record ? record.location || "" : "5317 Sennott Sq.",
     description: record?.description || "",
-    start: localEventTime(record?.startsAt),
-    end: localEventTime(record?.endsAt),
+    ...(record ? {} : { date: "" }),
+    start: record ? localEventTime(record.startsAt) : "20:00",
+    end: record ? localEventTime(record.endsAt) : "21:00",
     food: record?.food || "",
     speakers: record?.speakers || "",
     placement: {
@@ -46,6 +47,18 @@ export function eventForm(record) {
     },
     foundryEvent: Boolean(record?.foundryEvent),
     version: record?.version || 0,
+  };
+}
+
+export function eventSaveFields(form) {
+  const { date, ...fields } = form;
+  if (date === undefined) return fields;
+
+  return {
+    ...fields,
+    start: date && fields.start ? `${date}T${fields.start}` : "",
+    end: date && fields.end ? `${date}T${fields.end}` : "",
+    placement: date ? { date } : fields.placement,
   };
 }
 

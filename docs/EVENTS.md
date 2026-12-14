@@ -46,9 +46,12 @@ show published events based on their end time, with in-progress events in Upcomi
 **Drafts** and **Cancelled** show only those statuses.
 
 Select an event name to open its editor. **New event** opens the same editor with
-the viewed semester preselected. A draft can stay **Unscheduled**, get a target
-week, or have a date with time TBD. Once a start time is set, its
-Pittsburgh date determines placement; a legacy end-only draft uses its end date.
+the viewed semester preselected. The location defaults to **5317 Sennott Sq.**
+and the times to **8:00–9:00 p.m. Eastern**; all three are editable. Select one
+event date for both times. A draft can stay **Unscheduled**, get a target
+week, or have a date with time TBD (select the date and clear both times).
+Once a start time is set, its Pittsburgh date determines placement; a legacy
+end-only draft uses its end date.
 Unassigned drafts without dates appear in the current semester until staff assign
 them. The editor flags cross-semester moves before saving and returns to the
 destination semester after a save.
@@ -69,9 +72,10 @@ keeps any dates already entered and asks before replacing edited details. Staff
 can also select **Use as template** from an open draft or published event. If the
 source has unsaved edits, the action opens its saved details in a new tab and
 shows a toast in the original editor, where the edits stay open. A new event
-started from the detail action has blank dates and its own identity.
+started from the detail action has a blank date, the default times, and its own
+identity.
 
-**Save draft** requires a title. Location, description, and either date can
+**Save draft** requires a title. Location, description, date, and times can
 be left blank. Dates that are entered follow the normal New York time and
 ordering rules. Any active staff member can reopen and update the event from
 **Drafts**, publish it with **Save event**, or confirm **Delete draft**.
@@ -350,8 +354,8 @@ and [service-account authorization](https://developers.google.com/identity/proto
 Run `mise run check` and `mise run build`. Unit tests cover denied access across
 role combinations, protected fields, validation/DST, Google payloads, outages,
 lost responses, insertion conflicts, manual deletion, and idempotent removal.
-`mise run seed` also adds example unscheduled, target-week, and date-only drafts
-for the current semester without overwriting edits to existing demo events.
+`mise run seed` adds unscheduled, target-week, date-only, and scheduled draft
+examples for the current semester without overwriting edits to existing demo events.
 
 With local Supabase and the updated Go API running in disabled mode:
 
