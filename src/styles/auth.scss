@@ -89,12 +89,6 @@
     width: 3rem;
     height: auto;
   }
-  // Shown instead of the default logo on dark pages such as Foundry.
-  .csc-auth-logo .csc-auth-logo-tile {
-    display: none;
-    border-radius: 8px;
-  }
-
   .csc-auth-account {
     display: block;
     padding: 0.5rem 1rem;
@@ -145,7 +139,6 @@
   font-size: 1.25rem;
   cursor: pointer;
 
-  // Translucent so it also works on the Foundry page's dark header.
   &:hover {
     background: #8a94ab33;
   }

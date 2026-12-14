@@ -1,7 +1,4 @@
-// /dashboard/foundry: a full-screen dark page with an inverted header and a
-// floating status card. Inactive cards stay fully grayscale; active cards get
-// the warm-to-violet "forge" palette. Motion is decorative and is removed for
-// prefers-reduced-motion.
+// Foundry uses its dark palette with the shared dashboard header.
 
 @import "./helpers/account-tokens";
 
@@ -11,41 +8,48 @@ $foundry-muted: #b4bacb;
 $foundry-gold: #ffb81c;
 $foundry-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 
-// Take over the whole dashboard shell: dark background, inverted header, and
-// no floating white card or cream slab.
-.csc-auth-layout:has(.csc-foundry) {
+.csc-auth-layout:has(.csc-foundry) .csc-auth-header {
+  background: $foundry-night;
+  color: $foundry-text;
+  box-shadow: inset 0 -1px #ffffff1a;
+
+  .csc-auth-logo {
+    position: relative;
+
+    img {
+      opacity: 0;
+    }
+
+    // Center the original square tile over the shared logo's layout box.
+    &::after {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 0;
+      width: 100%;
+      aspect-ratio: 1;
+      border-radius: 8px;
+      background: url("../images/icon.svg") center / contain no-repeat;
+      transform: translateY(-50%);
+    }
+  }
+
+  .csc-auth-account {
+    background: $foundry-text;
+    color: $foundry-night;
+
+    &:hover {
+      background: #fff;
+    }
+  }
+}
+
+.csc-auth:has(.csc-foundry) {
+  align-items: center;
+  padding: clamp(2rem, 6vh, 4rem) clamp(1rem, 5vw, 4rem);
   background: $foundry-night;
   color: $foundry-text;
 
-  .csc-auth-header {
-    background: $foundry-night;
-    color: $foundry-text;
-    border-bottom: 1px solid #ffffff1a;
-
-    .csc-auth-logo {
-      color: $foundry-text;
-
-      img {
-        display: none;
-      }
-      .csc-auth-logo-tile {
-        display: block;
-      }
-    }
-    .csc-auth-account {
-      background: $foundry-text;
-      color: $foundry-night;
-
-      &:hover {
-        background: #fff;
-      }
-    }
-  }
-
-  .csc-auth {
-    align-items: center;
-    padding: clamp(2rem, 6vh, 4rem) clamp(1rem, 5vw, 4rem);
-  }
   .csc-auth-cardwrap {
     max-width: 72rem;
 
