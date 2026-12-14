@@ -12,7 +12,7 @@ const chrome = process.env.FOUNDRY_TEST_CHROME;
 const run = promisify(execFile);
 
 test(
-  "Foundry keeps the dashboard header, title and action styling",
+  "Foundry keeps the dashboard layout while the content uses its dark theme",
   { skip: !chrome && "Set FOUNDRY_TEST_CHROME to a Chrome executable" },
   async () => {
     const css = ["auth", "member", "foundry"]
@@ -60,7 +60,6 @@ test(
             getComputedStyle(document.querySelector(selector))[property];
           const bounds = (selector) => document.querySelector(selector).getBoundingClientRect();
           const snapshot = () => JSON.stringify([
-            style(".csc-auth-layout", "backgroundColor"),
             style(".csc-auth-header", "backgroundColor"),
             style(".csc-auth-account", "backgroundColor"),
             style(".csc-auth-logo img", "display"),
@@ -72,12 +71,20 @@ test(
             style("h1", "fontSize"),
           ]);
           const dashboard = snapshot();
+          const dashboardBackground = style(".csc-auth", "backgroundColor");
           const primary = style(".csc-auth-card button", "backgroundColor");
           document.querySelector(".csc-auth-card").innerHTML =
             '<div class="csc-foundry"><section><h1>Foundry</h1>' +
             '<p>Foundry rules</p><a href="/dashboard/points" class="csc-foundry-cta">Earn points</a>' +
             '</section><div class="csc-foundry-status"><figure class="csc-foundry-card">Status</figure></div></div>';
           if (snapshot() !== dashboard) throw Error("Foundry changed the shared header or title");
+          const foundryBackground = style(".csc-auth", "backgroundColor");
+          if (foundryBackground === dashboardBackground || foundryBackground !== "rgb(13, 19, 38)") {
+            throw Error("The Foundry main should use its own dark theme");
+          }
+          if (style("h1", "color") !== "rgb(243, 244, 250)") {
+            throw Error("The Foundry heading needs the light text color");
+          }
           if (style(".csc-foundry-cta", "backgroundColor") !== primary) {
             throw Error("Earn points needs the shared primary action style");
           }

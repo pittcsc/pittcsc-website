@@ -1,9 +1,26 @@
 @import "./helpers/account-tokens";
 
+$foundry-night: #0d1326;
+$foundry-text: #f3f4fa;
+$foundry-muted: #b4bacb;
+$foundry-gold: #ffb81c;
 $foundry-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 
-.csc-auth:has(.csc-foundry) .csc-auth-cardwrap {
-  max-width: 72rem;
+.csc-auth:has(.csc-foundry) {
+  background: $foundry-night;
+
+  .csc-auth-cardwrap {
+    max-width: 72rem;
+
+    &::before {
+      background: #25304a;
+    }
+  }
+
+  .csc-auth-card {
+    background: #151e33;
+    color: $foundry-text;
+  }
 }
 
 .csc-auth .csc-foundry {
@@ -17,6 +34,7 @@ $foundry-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 
   .csc-foundry-lede {
     margin-top: 0.35rem;
+    color: $foundry-muted;
   }
 
   .csc-foundry-rules {
@@ -26,11 +44,11 @@ $foundry-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
     margin: 1.25rem 0 0;
     padding-left: 1.5rem;
     list-style: decimal;
-    color: $acc-body;
+    color: $foundry-text;
     line-height: 1.5;
 
     li::marker {
-      color: $acc-navy;
+      color: $foundry-gold;
       font-weight: 700;
     }
   }
@@ -40,6 +58,7 @@ $foundry-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
     display: inline-flex;
     align-items: center;
     margin-top: 1.25rem;
+    box-shadow: inset 0 0 0 1px #91a8ff;
     text-decoration: none;
   }
 
@@ -48,15 +67,16 @@ $foundry-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
   }
 
   [role="status"] {
+    color: $foundry-muted;
     text-align: center;
   }
 
   .csc-foundry-benefits {
     grid-column: 1 / -1;
     padding: clamp(1rem, 3vw, 1.75rem);
-    border: 1px solid $acc-hairline;
+    border: 1px solid #ffffff3d;
     border-radius: 0.85rem;
-    background: $acc-mist;
+    background: #1c2740;
 
     ul {
       display: grid;
@@ -65,16 +85,16 @@ $foundry-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
       margin: 1rem 0 0;
       padding: 0;
       list-style: none;
-      color: $acc-body;
+      color: $foundry-muted;
       line-height: 1.5;
     }
 
     strong {
-      color: $acc-ink;
+      color: $foundry-text;
     }
 
     a {
-      color: $acc-navy;
+      color: $foundry-gold;
       text-decoration: underline;
     }
   }
@@ -283,7 +303,7 @@ $foundry-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 }
 
 .csc-auth .csc-foundry .csc-foundry-caption {
-  color: $acc-muted;
+  color: $foundry-muted;
   font-family: $foundry-mono;
   font-size: 0.75rem;
   letter-spacing: 0.08em;
