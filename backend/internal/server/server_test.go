@@ -46,6 +46,21 @@ func TestHealth(t *testing.T) {
 	}
 }
 
+func TestVersionReportsTheDeployedCommit(t *testing.T) {
+	for _, commit := range []string{"0123abc", ""} {
+		t.Setenv("RENDER_GIT_COMMIT", commit)
+		handler := NewHandler(pingFunc(func(context.Context) error { return nil }), "http://localhost:8000", nil, nil, nil, nil)
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/version", nil))
+		if response.Code != http.StatusOK || strings.TrimSpace(response.Body.String()) != `{"commit":"`+commit+`"}` {
+			t.Fatalf("got %d %s", response.Code, response.Body.String())
+		}
+		if response.Header().Get("Cache-Control") != "no-store" {
+			t.Fatal("a cached version would hide a new deploy")
+		}
+	}
+}
+
 type authenticateFunc func(context.Context, string) (auth.Identity, error)
 
 func (f authenticateFunc) Authenticate(ctx context.Context, header string) (auth.Identity, error) {
