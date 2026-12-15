@@ -122,8 +122,8 @@ export default function CompanyPicker({
   function keyDown(event) {
     if (event.key === "Escape" && open) {
       event.stopPropagation();
-      setOpen(false);
       input.current.focus();
+      setOpen(false);
     }
     if (
       event.target === input.current &&
