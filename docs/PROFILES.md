@@ -131,6 +131,31 @@ dates cannot replace employment suggestions.
 Leading middle initials are omitted from the suggested last name. These remain
 editable suggestions, not verified employment or identity information.
 
+## Companies and interview discovery
+
+**Members** links to **My Interviews** at `/dashboard/members/my-interviews`.
+Check a company after completing a live interview there. Checking saves right
+away, and unchecking removes the entry. Multiple rounds with the same company
+use one entry. Only the owner can read their full checklist.
+
+**Interviewed at** finds active, completed members who checked that company
+and share a separate contact email or a LinkedIn profile. Results label the
+matched company and open the member’s existing profile, where their contact
+details appear under the usual sharing rules. Withdrawing profile sharing or
+removing the last eligible contact method hides interview matches immediately.
+The owner’s checklist is still saved.
+
+The **Current company** and **Interviewed at** filters combine with the other
+directory filters. Both use the same catalog as My Account and My Interviews.
+Company suggestions resolve known aliases and surface likely misspellings.
+An explicit **Add** action in either editor adds a missing name to the shared
+catalog. In My Account that happens when the profile is saved. Known legacy
+employer names link to the catalog automatically. Other legacy labels retain
+their existing profile visibility and text search behavior until the owner
+chooses a catalog company. If resume autofill supplies a different employer,
+confirm the company in the profile editor before saving. The Resume Reviews
+board continues to support its text filter.
+
 ## Resume reviews
 
 The Resume Reviews board, review buttons on member profiles, and shared review
@@ -182,20 +207,25 @@ accounts receive 403. Payloads cannot change identity, status, email, roles, or
 file references. Ownership always comes from the verified identity. Responses use
 `Cache-Control: no-store`; file access also requires a bearer token.
 
-| Endpoint                                           | Behavior                                                                                                                            |
-| -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /auth/session`                                | Provision/check profile, return current verified Auth identity                                                                      |
-| `GET /profile`                                     | Own fields, completion, email, file flags, and update timestamp                                                                     |
-| `PUT /profile`                                     | Replace editable profile fields; omitted or blank fields are cleared; role fields are rejected                                      |
-| `PUT /profile/alumni`                              | Self-assign alumni to the verified caller; empty body; repeat calls are safe                                                        |
-| `DELETE /profile/alumni`                           | Remove the verified caller's alumni role; empty body; repeat calls are safe                                                         |
-| `PUT /profile/sharing`                             | Set `{ "shared": true/false }` for the verified, completed owner; repeat calls are safe                                             |
-| `GET /profile/avatar`, `GET /profile/resume`       | Retrieve own file; missing files return 404                                                                                         |
-| `PUT /profile/avatar`, `PUT /profile/resume`       | Validate and replace own file from a raw binary request body                                                                        |
-| `DELETE /profile/avatar`, `DELETE /profile/resume` | Remove own file; repeated removal succeeds                                                                                          |
-| `GET /members?q=&company=&alumni=1&page=1`         | Paginated active, completed directory; optional name, case-insensitive partial current-company, and alumni filters combine with AND |
-| `GET /members/{id}`                                | Member profile with name, majors, year, optional handles/career details/help offers, alumni label, all-time points, and 7-day rank  |
-| `GET /members/{id}/avatar`                         | Authenticated avatar bytes for an eligible profile                                                                                  |
+| Endpoint                                           | Behavior                                                                                                                                      |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /auth/session`                                | Provision/check profile, return current verified Auth identity                                                                                |
+| `GET /profile`                                     | Own fields, completion, email, file flags, and update timestamp                                                                               |
+| `PUT /profile`                                     | Replace editable profile fields; omitted or blank fields are cleared; role fields are rejected                                                |
+| `PUT /profile/alumni`                              | Self-assign alumni to the verified caller; empty body; repeat calls are safe                                                                  |
+| `DELETE /profile/alumni`                           | Remove the verified caller's alumni role; empty body; repeat calls are safe                                                                   |
+| `PUT /profile/sharing`                             | Set `{ "shared": true/false }` for the verified, completed owner; repeat calls are safe                                                       |
+| `GET /profile/avatar`, `GET /profile/resume`       | Retrieve own file; missing files return 404                                                                                                   |
+| `PUT /profile/avatar`, `PUT /profile/resume`       | Validate and replace own file from a raw binary request body                                                                                  |
+| `DELETE /profile/avatar`, `DELETE /profile/resume` | Remove own file; repeated removal succeeds                                                                                                    |
+| `GET /companies?q=`                                | Authenticated company suggestions from the shared catalog, with exact-match metadata                                                          |
+| `GET /profile/interviews`                          | Owner's checked companies and whether their contact information is shared                                                                     |
+| `PUT /profile/interviews/{companyID}`              | Check a catalog company for the completed owner; repeat calls are safe                                                                        |
+| `POST /profile/interviews`                         | Resolve or add a company by name and check it in the same transaction                                                                         |
+| `DELETE /profile/interviews/{companyID}`           | Uncheck a company; repeat calls are safe                                                                                                      |
+| `GET /members?q=&companyId=&interviewCompanyId=`   | Paginated active, completed directory with combinable name, company, alumni, and resume filters; the legacy `company` text filter still works |
+| `GET /members/{id}`                                | Member profile with name, majors, year, optional handles/career details/help offers, alumni label, all-time points, and 7-day rank            |
+| `GET /members/{id}/avatar`                         | Authenticated avatar bytes for an eligible profile                                                                                            |
 
 These member endpoints require the viewer's completed active account. Staff can
 open an active incomplete profile by ID from User Management, but incomplete
@@ -227,8 +257,9 @@ write the same cache/output directories.
 `test:profiles` refuses nonlocal URLs and creates real OTP/Mailpit fixtures named
 `csc-profile-test-*`. It checks concurrent first use, partial saves, completion,
 protected fields, ownership, contact-email validation, sharing and unsharing,
-hidden search and avatar access, alumni year eligibility, concurrent sharing and
-profile writes, file limits/replacement/removal, suspension, logout, and Data API
+hidden search and avatar access, alumni year eligibility, employer aliases and
+typos, concurrent company and interview writes, interview contact visibility,
+concurrent sharing and profile writes, file limits/replacement/removal, suspension, logout, and Data API
 isolation. It temporarily suspends only its synthetic application
 profile and restores it in `finally`; it never edits managed Auth tables.
 Synthetic accounts/profiles/mail remain for inspection, and sessions are signed

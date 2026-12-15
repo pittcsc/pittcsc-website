@@ -140,6 +140,7 @@ export const SEED_PERSONAS = [
     view: "Foundry view",
     email: "csc-demo-foundry@pitt.edu",
     foundry: true,
+    interviews: ["SIG", "Google"],
     resume: true,
     shared: true,
     profile: {
@@ -148,6 +149,8 @@ export const SEED_PERSONAS = [
       graduationYear: 2026,
       majors: ["Computer Science", "Mathematics"],
       currentCompany: "PittCSC Foundry",
+      createCompany: true,
+      linkedinUsername: "jordan-chen-pitt-demo",
       jobTitle: "Foundry Lead",
       offersResumeReview: true,
       offersMentorship: true,
@@ -158,6 +161,7 @@ export const SEED_PERSONAS = [
     view: "Alumni view",
     email: "csc-demo-alumni@pitt.edu",
     alumni: true,
+    interviews: ["SIG", "PNC"],
     shared: true,
     resume: false,
     profile: {
@@ -166,6 +170,7 @@ export const SEED_PERSONAS = [
       graduationYear: 2024,
       majors: ["Computer Science"],
       currentCompany: "Datadog",
+      contactEmail: "csc-demo-alumni@example.org",
       jobTitle: "Software Engineer",
       location: "New York, NY",
       offersCoffee: true,
@@ -613,6 +618,23 @@ export async function seedLocalAccounts(config = readLocalSeedConfig()) {
       check(
         putResp.ok,
         `Could not update profile for ${persona.email} (${putResp.status}).`,
+      );
+    }
+
+    for (const companyName of persona.interviews || []) {
+      const response = await apiRequest(
+        config.apiURL,
+        "/profile/interviews",
+        token,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ companyName }),
+        },
+      );
+      check(
+        response.ok,
+        `Could not seed an interview for ${persona.email} (${response.status}).`,
       );
     }
 
