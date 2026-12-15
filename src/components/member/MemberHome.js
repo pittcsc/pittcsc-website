@@ -1,12 +1,88 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import {
+  faCalendarDays,
+  faClock,
+  faLocationDot,
+} from "@fortawesome/free-solid-svg-icons";
 import { getAuthClient } from "../../lib/auth/client";
 import { createAccountClient } from "../../lib/account/client.mjs";
 import {
+  eventDateBadge,
   eventExcerpt,
-  formatEventRange,
+  formatEventTimes,
   isInProgress,
 } from "../../lib/member/events.mjs";
 import "../../styles/member.scss";
+
+function EventDate({ date, dateTime }) {
+  return (
+    <time className="csc-member-event-date" dateTime={dateTime}>
+      <span aria-hidden="true">{date.month}</span>
+      <strong aria-hidden="true">{date.day}</strong>
+      <span aria-hidden="true">{date.weekday}</span>
+      <span className="sr-only">{date.label}</span>
+    </time>
+  );
+}
+
+function EventCard({ event }) {
+  const start = eventDateBadge(event.startsAt);
+  const end = eventDateBadge(event.endsAt);
+  const inProgress = isInProgress(event);
+
+  return (
+    <li className="csc-member-event">
+      <div className="csc-member-event-top">
+        <h2>{event.title}</h2>
+        <div className="csc-member-event-dates">
+          <EventDate date={start} dateTime={event.startsAt} />
+          {start.label !== end.label && (
+            <>
+              <span aria-hidden="true">–</span>
+              <span className="sr-only">to</span>
+              <EventDate date={end} dateTime={event.endsAt} />
+            </>
+          )}
+        </div>
+        <div className="csc-member-event-details">
+          <p className="csc-member-event-meta">
+            <FontAwesomeIcon icon={faClock} aria-hidden="true" />
+            <span>{formatEventTimes(event)}</span>
+          </p>
+          <p className="csc-member-event-meta">
+            <FontAwesomeIcon icon={faLocationDot} aria-hidden="true" />
+            {event.location}
+          </p>
+        </div>
+      </div>
+      {event.description && (
+        <p className="csc-member-event-description">
+          {eventExcerpt(event.description)}
+        </p>
+      )}
+      {(inProgress || event.foundryEvent) && (
+        <div className="csc-member-event-badges">
+          {inProgress && <span className="csc-member-live">In progress</span>}
+          {event.foundryEvent && (
+            <>
+              <span className="csc-member-foundry">Foundry event</span>
+              <span
+                className={
+                  event.eligible
+                    ? "csc-member-eligible"
+                    : "csc-member-ineligible"
+                }
+              >
+                {event.eligible ? "Eligible" : "Not eligible"}
+              </span>
+            </>
+          )}
+        </div>
+      )}
+    </li>
+  );
+}
 
 export default function MemberHome({ identity, revalidate }) {
   const [events, setEvents] = useState(null);
@@ -61,7 +137,9 @@ export default function MemberHome({ identity, revalidate }) {
 
   return (
     <section className="csc-member-home" aria-labelledby="member-events-title">
-      <h1 id="member-events-title">Upcoming Events</h1>
+      <header className="csc-crm-heading">
+        <h1 id="member-events-title">Upcoming Events</h1>
+      </header>
       {error ? (
         <div className="csc-member-state" role="alert">
           <p>{error}</p>
@@ -73,45 +151,23 @@ export default function MemberHome({ identity, revalidate }) {
           </button>
         </div>
       ) : events === null ? (
-        <p role="status">Loading events…</p>
-      ) : events.length === 0 ? (
-        <p className="csc-member-state">
-          Nothing on the calendar yet. Check back soon for the next CSC event!
+        <p role="status" className="csc-member-state">
+          Loading events…
         </p>
+      ) : events.length === 0 ? (
+        <div className="csc-member-state csc-member-empty">
+          <span className="csc-member-empty-icon" aria-hidden="true">
+            <FontAwesomeIcon icon={faCalendarDays} />
+          </span>
+          <div>
+            <h2>No upcoming events</h2>
+            <p>Check back soon for the next CSC event.</p>
+          </div>
+        </div>
       ) : (
         <ul className="csc-member-events">
           {events.map((event) => (
-            <li className="csc-member-event" key={event.id}>
-              {isInProgress(event) && (
-                <div className="csc-member-event-badges">
-                  <span className="csc-member-live">In progress</span>
-                </div>
-              )}
-              <h2>{event.title}</h2>
-              <p className="csc-member-event-time">
-                <time dateTime={event.startsAt}>{formatEventRange(event)}</time>
-              </p>
-              <p className="csc-member-event-location">{event.location}</p>
-              {event.description && (
-                <p className="csc-member-event-description">
-                  {eventExcerpt(event.description)}
-                </p>
-              )}
-              {event.foundryEvent && (
-                <div className="csc-member-event-badges csc-member-event-badges--bottom">
-                  <span className="csc-member-foundry">Foundry event</span>
-                  <span
-                    className={
-                      event.eligible
-                        ? "csc-member-eligible"
-                        : "csc-member-ineligible"
-                    }
-                  >
-                    {event.eligible ? "Eligible" : "Not eligible"}
-                  </span>
-                </div>
-              )}
-            </li>
+            <EventCard key={event.id} event={event} />
           ))}
         </ul>
       )}

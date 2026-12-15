@@ -11,6 +11,7 @@ import {
   searchPath,
 } from "../../../lib/staff/user-management.mjs";
 import "../../../styles/staff/user-management.scss";
+import Pagination from "../../auth/Pagination";
 import MemberLink from "../../member/MemberLink";
 import StaffBreadcrumb from "../StaffBreadcrumb";
 
@@ -199,7 +200,9 @@ export default function UserManagement({ identity, request, revalidate }) {
       }}
     >
       <StaffBreadcrumb current="User Management" />
-      <h1>User Management</h1>
+      <header className="csc-crm-heading">
+        <h1>User Management</h1>
+      </header>
       <div className="csc-staff-search">
         <form
           role="search"
@@ -452,35 +455,15 @@ export default function UserManagement({ identity, request, revalidate }) {
       )}
 
       {results && pages > 1 && (
-        <nav className="csc-auth-actions" aria-label="Member pages">
-          <button
-            className="csc-auth-secondary"
-            disabled={page <= 1 || loading}
-            onClick={() =>
-              setFilters((previous) => ({
-                ...previous,
-                page: previous.page - 1,
-              }))
-            }
-          >
-            Previous
-          </button>
-          <span className="csc-staff-page">
-            Page {page} of {pages}
-          </span>
-          <button
-            className="csc-auth-secondary"
-            disabled={page >= pages || loading}
-            onClick={() =>
-              setFilters((previous) => ({
-                ...previous,
-                page: previous.page + 1,
-              }))
-            }
-          >
-            Next
-          </button>
-        </nav>
+        <Pagination
+          label="Member pages"
+          page={page}
+          pageCount={pages}
+          disabled={loading}
+          onPageChange={(page) =>
+            setFilters((previous) => ({ ...previous, page }))
+          }
+        />
       )}
     </section>
   );

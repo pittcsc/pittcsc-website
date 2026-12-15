@@ -97,9 +97,8 @@ active. Staff-triggered global logout is outside this issue.
 `/login` offers email entry, code entry, loading, invalid/expired-code feedback,
 resend countdown, retries, and change-email. New and returning users follow the
 same path. A verified session reaches the `/dashboard` member home.
-Logout and **Back to Website** appear
-only on My Account. Signed-in app screens have a
-shared header with a top-right **My Account** button. The private
+Logout is in My Account. Signed-in app screens have a shared header with a
+**My Account** button and a Pitt CSC logo that links to the public site. The private
 editor at `/dashboard/account` accepts partial saves without a completion gate.
 `/dashboard/*` has a Gatsby client-only
 match and a scoped Netlify fallback, preserving existing public/API routes.

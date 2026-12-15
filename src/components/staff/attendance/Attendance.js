@@ -6,6 +6,7 @@ import {
   loadAttendanceReport,
 } from "../../../lib/staff/attendance.mjs";
 import "../../../styles/staff/attendance.scss";
+import Pagination from "../../auth/Pagination";
 import StaffBreadcrumb from "../StaffBreadcrumb";
 
 export default function Attendance({ identity, request, revalidate }) {
@@ -148,7 +149,9 @@ export default function Attendance({ identity, request, revalidate }) {
   return (
     <section className="csc-staff csc-staff-attendance">
       <StaffBreadcrumb current="Attendance" />
-      <h1>Attendance</h1>
+      <header className="csc-crm-heading">
+        <h1>Attendance</h1>
+      </header>
       <div className="csc-attendance-filters">
         <div role="search" aria-label="Member attendance">
           <label htmlFor="attendance-search">Search by name</label>
@@ -311,23 +314,13 @@ export default function Attendance({ identity, request, revalidate }) {
         )}
       </div>
       {(filters.page > 1 || report?.hasMore) && (
-        <nav className="csc-attendance-pages" aria-label="Attendance pages">
-          <button
-            className="csc-auth-secondary"
-            disabled={filters.page <= 1 || !settled}
-            onClick={() => updateFilters({ page: filters.page - 1 })}
-          >
-            Previous
-          </button>
-          <span>Page {filters.page}</span>
-          <button
-            className="csc-auth-secondary"
-            disabled={!report?.hasMore}
-            onClick={() => updateFilters({ page: filters.page + 1 })}
-          >
-            Next
-          </button>
-        </nav>
+        <Pagination
+          label="Attendance pages"
+          page={filters.page}
+          hasMore={Boolean(report?.hasMore)}
+          disabled={!settled}
+          onPageChange={(page) => updateFilters({ page })}
+        />
       )}
     </section>
   );

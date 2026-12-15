@@ -248,6 +248,9 @@ loopback address, so they cannot reach a hosted project.
 
 In **Resume Reviews**, the Foundry demo profile has sample feedback, including
 a review built on another member's feedback and a review of an earlier PDF.
+With calendar delivery disabled, seeding adds three published events for the
+following week, including a Foundry event. Repeated seeding in the same week
+reuses the same events.
 
 Gatsby takes the first free port in 8000-8019, which is often not 8000, so the
 API started here receives the matching `FRONTEND_ORIGIN` through its environment

@@ -1,31 +1,31 @@
 export const EVENT_TIMEZONE = "America/New_York";
 
-const dateTime = new Intl.DateTimeFormat("en-US", {
-  timeZone: EVENT_TIMEZONE,
-  year: "numeric",
-  month: "short",
-  day: "numeric",
-  hour: "numeric",
-  minute: "2-digit",
-  timeZoneName: "short",
-});
-const dateOnly = new Intl.DateTimeFormat("en-US", {
-  timeZone: EVENT_TIMEZONE,
-  year: "numeric",
-  month: "numeric",
-  day: "numeric",
-});
 const timeOnly = new Intl.DateTimeFormat("en-US", {
   timeZone: EVENT_TIMEZONE,
   hour: "numeric",
   minute: "2-digit",
   timeZoneName: "short",
 });
+const dateBadge = new Intl.DateTimeFormat("en-US", {
+  timeZone: EVENT_TIMEZONE,
+  weekday: "short",
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+});
 
-export function formatEventRange(event) {
-  const start = new Date(event.startsAt);
-  const end = new Date(event.endsAt);
-  return `${dateTime.format(start)} – ${dateOnly.format(start) === dateOnly.format(end) ? timeOnly.format(end) : dateTime.format(end)}`;
+export function eventDateBadge(timestamp) {
+  const parts = dateBadge.formatToParts(new Date(timestamp));
+  return {
+    weekday: parts.find(({ type }) => type === "weekday").value,
+    month: parts.find(({ type }) => type === "month").value,
+    day: parts.find(({ type }) => type === "day").value,
+    label: parts.map(({ value }) => value).join(""),
+  };
+}
+
+export function formatEventTimes({ startsAt, endsAt }) {
+  return `${timeOnly.format(new Date(startsAt))} – ${timeOnly.format(new Date(endsAt))}`;
 }
 
 export function isInProgress(event, now = Date.now()) {

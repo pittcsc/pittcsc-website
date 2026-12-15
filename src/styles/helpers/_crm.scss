@@ -1,0 +1,57 @@
+// Signed-in UI. The account palette is shared with /login; CRM dimensions and
+// surfaces live here so changing them doesn't restyle the sign-in screen.
+@import "./account-tokens";
+
+$crm-canvas: #f6f7f9;
+$crm-surface: #fff;
+$crm-subtle: #f0f3f8;
+$crm-line: #dce2ec;
+$crm-radius: 12px;
+$crm-control-radius: 7px;
+$crm-control-height: 44px;
+$crm-page-width: 75rem;
+$crm-gutter: clamp(1rem, 4vw, 3rem);
+$crm-frame-padding: clamp(1.25rem, 4vw, 2.5rem);
+$crm-section-gap: clamp(1.5rem, 4vw, 2.75rem);
+$crm-font:
+  system-ui,
+  -apple-system,
+  "Segoe UI",
+  sans-serif;
+$crm-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+
+@mixin crm-panel {
+  border: 1px solid $crm-line;
+  border-radius: $crm-radius;
+  background: $crm-surface;
+}
+
+@mixin crm-field {
+  @include acc-field;
+  height: $crm-control-height;
+  border-width: 1px;
+  border-radius: $crm-control-radius;
+}
+
+@mixin crm-textarea($min-height: 7rem) {
+  @include crm-field;
+  display: block;
+  height: auto;
+  min-height: $min-height;
+  margin-top: 0.5rem;
+  padding: 0.75rem 1rem;
+  resize: vertical;
+}
+
+// For screens that provide their own panels (or use the canvas directly).
+// Compact flows such as check-in keep the AuthFrame card.
+@mixin crm-open-page($width: $crm-page-width) {
+  .csc-auth-cardwrap {
+    max-width: $width;
+  }
+  .csc-auth-card {
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+}

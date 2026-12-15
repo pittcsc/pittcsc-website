@@ -1,15 +1,13 @@
 // Invitation to share a resume for review (ResumeSharePrompt). A native
 // <dialog>, so the browser supplies the focus trap and the Escape key.
 
-@import "./helpers/account-tokens";
+@import "./helpers/crm";
 
 dialog.csc-resume-prompt {
+  @include crm-panel;
   width: min(26rem, calc(100vw - 2rem));
   margin: auto;
   padding: 2rem;
-  border: 0;
-  border-radius: $acc-radius-card;
-  background: #fff;
   color: $acc-ink;
   box-shadow: 0 24px 64px #1b2a4a40;
   box-sizing: border-box;
@@ -40,7 +38,7 @@ dialog.csc-resume-prompt {
     margin: 0 0 0.5rem;
     font-size: 1.5rem;
     line-height: 1.2;
-    font-weight: 800;
+    font-weight: 680;
     color: $acc-ink;
   }
 
@@ -80,15 +78,17 @@ dialog.csc-resume-prompt {
     align-items: center;
     justify-content: center;
     width: 100%;
+    min-height: $crm-control-height;
+    border-radius: $crm-control-radius;
     box-sizing: border-box;
     text-decoration: none;
   }
 
   .csc-resume-prompt-quiet {
-    min-height: 44px;
+    min-height: $crm-control-height;
     width: 100%;
     border: 0;
-    border-radius: $acc-radius-control;
+    border-radius: $crm-control-radius;
     background: transparent;
     color: $acc-muted;
     font: inherit;
@@ -107,7 +107,7 @@ dialog.csc-resume-prompt {
   }
 
   :is(a, button):focus-visible {
-    outline: 3px solid $acc-gold;
+    outline: 2px solid $acc-navy;
     outline-offset: 2px;
   }
 
@@ -117,7 +117,7 @@ dialog.csc-resume-prompt {
     max-width: 100%;
     margin: auto 0 0;
     padding: 1.75rem 1.25rem calc(1.25rem + env(safe-area-inset-bottom));
-    border-radius: $acc-radius-card $acc-radius-card 0 0;
+    border-radius: $crm-radius $crm-radius 0 0;
   }
 
   @media (prefers-reduced-motion: reduce) {

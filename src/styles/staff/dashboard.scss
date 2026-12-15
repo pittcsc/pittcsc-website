@@ -1,9 +1,9 @@
-@import "../helpers/account-tokens";
+@import "../helpers/crm";
 
 // Shared staff layout and the staff home's tool cards. Each tool keeps its own
 // stylesheet next to the others in this folder.
-.csc-auth:has(.csc-staff) .csc-auth-cardwrap {
-  max-width: 72rem;
+.csc-auth:has(.csc-staff) {
+  @include crm-open-page;
 }
 
 .csc-auth .csc-staff-breadcrumb ol {
@@ -53,7 +53,7 @@
   }
 }
 
-.csc-auth .csc-staff-breadcrumb + h1 {
+.csc-auth .csc-staff-breadcrumb + .csc-crm-heading {
   margin-top: 1.25rem;
 }
 
@@ -106,49 +106,48 @@
 .csc-staff-home {
   .csc-staff-tools {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
     gap: 1rem;
-    margin: 1.5rem 0 0;
+    margin: $crm-section-gap 0 0;
     padding: 0;
-    list-style: none;
+    list-style: "";
   }
   .csc-staff-tool {
+    @include crm-panel;
     position: relative;
     display: flex;
     flex-direction: column;
     align-items: flex-start;
     padding: 1.5rem;
-    border: 1px solid $acc-hairline;
-    border-radius: 0.75rem;
-    background: $acc-mist;
-    transition:
-      border-color 150ms,
-      box-shadow 150ms;
 
     &:hover,
     &:focus-within {
-      border-color: $acc-navy;
-      box-shadow: 0 8px 16px #1b2a4a1f;
+      border-color: $acc-border;
+      background: $crm-subtle;
     }
+  }
+  .csc-staff-tool-top {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    justify-content: space-between;
+    color: $acc-muted;
   }
   .csc-staff-tool-icon {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 3rem;
-    height: 3rem;
-    border: 2px solid $acc-navy;
-    border-radius: 0.6rem;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: $crm-control-radius;
     background: $acc-navy-soft;
     color: $acc-navy;
-    font-size: 1.25rem;
+    font-size: 1rem;
   }
   h2 {
     margin: 1.25rem 0 0;
-    font-size: 0.95rem;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
+    font-size: 1.125rem;
+    letter-spacing: -0.02em;
   }
   h2 a {
     color: inherit;
@@ -166,7 +165,7 @@
     }
   }
   .csc-staff-tool:has(a:focus-visible) {
-    outline: 3px solid $acc-gold;
+    outline: 2px solid $acc-navy;
     outline-offset: 3px;
   }
   .csc-staff-tool p {

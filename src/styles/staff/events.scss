@@ -1,26 +1,6 @@
-@import "../helpers/account-tokens";
+@import "../helpers/crm";
 
 $events-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
-
-// Events is an open page of cards on the shell's background, so it drops the
-// floating white card and cream slab. The doubled class in :has() outranks the
-// shared staff width regardless of stylesheet order.
-.csc-auth:has(.csc-staff.csc-staff-events) {
-  padding-top: 2.5rem;
-
-  .csc-auth-cardwrap {
-    max-width: 75rem;
-
-    &::before {
-      display: none;
-    }
-  }
-  .csc-auth-card {
-    padding: 0;
-    background: transparent;
-    box-shadow: none;
-  }
-}
 
 // Nested under .csc-auth so these beat its generic element rules.
 .csc-auth .csc-staff-events {
@@ -47,28 +27,8 @@ $events-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
     border-width: 1px;
   }
   textarea {
-    display: block;
-    width: 100%;
-    margin-top: 0.5rem;
-    padding: 0.75rem 1rem;
-    border: 1px solid $acc-border;
-    border-radius: $acc-radius-control;
-    background: #fff;
-    color: $acc-ink;
-    font: inherit;
-    resize: vertical;
+    @include crm-textarea(0);
 
-    &:focus {
-      border-color: $acc-navy;
-      outline: none;
-      box-shadow: 0 0 0 4px #213f9d33;
-    }
-    &:disabled {
-      background: $acc-mist;
-      border-color: $acc-hairline;
-      color: #5c6680;
-      cursor: not-allowed;
-    }
     &::placeholder {
       color: #6b7690;
     }
@@ -100,11 +60,9 @@ $events-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
     font-weight: 500;
   }
   .csc-events-card {
+    @include crm-panel;
     margin: 0;
     padding: 1.75rem;
-    border: 1px solid $acc-hairline;
-    border-radius: $acc-radius-card;
-    background: #fff;
     overflow-wrap: anywhere;
 
     h2 {
@@ -504,11 +462,6 @@ $events-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
       font-size: 0.875rem;
     }
   }
-  .csc-event-checkins nav {
-    justify-content: space-between;
-    margin-top: 0.75rem;
-  }
-
   // Spending --------------------------------------------------------------
 
   // The budget export sits in the card's top-right corner, wrapping below
@@ -692,12 +645,36 @@ $events-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
   // Semester planner ------------------------------------------------------
 
   .csc-events-semester-nav {
-    @include acc-chevron-nav;
+    display: flex;
+    width: fit-content;
+    max-width: 100%;
+    gap: 0.4rem;
     margin-bottom: 1rem;
 
+    button {
+      flex: 0 0 $crm-control-height;
+      min-height: $crm-control-height;
+      padding: 0;
+      border: 1px solid $crm-line;
+      background: $crm-surface;
+      color: $acc-navy;
+
+      &:hover:not(:disabled) {
+        background: $crm-subtle;
+        color: $acc-navy-dark;
+      }
+
+      &:disabled {
+        background: $crm-canvas;
+        color: $acc-muted;
+      }
+    }
+
     h2 {
+      min-width: min(8rem, 100%);
+      text-align: center;
       font-size: 1.25rem;
-      font-weight: 700;
+      font-weight: 650;
     }
   }
 
@@ -719,9 +696,9 @@ $events-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
       padding: 0 1rem;
     }
     button[aria-pressed="true"] {
-      border-color: $acc-navy;
-      background: $acc-navy;
-      color: #fff;
+      border-color: $acc-border;
+      background: $acc-navy-soft;
+      color: $acc-navy-dark;
     }
   }
   .csc-events-empty {
@@ -735,11 +712,9 @@ $events-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
     background: $acc-navy-soft;
   }
   .csc-events-planner-scroll {
+    @include crm-panel;
     max-height: min(68vh, 46rem);
     overflow: auto;
-    border: 1px solid $acc-line;
-    border-radius: $acc-radius-control;
-    background: #fff;
   }
   .csc-events-planner {
     width: 100%;
@@ -750,15 +725,15 @@ $events-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 
     th,
     td {
-      padding: 0.45rem 0.65rem;
-      border-bottom: 1px solid $acc-hairline;
-      border-right: 1px solid $acc-hairline;
+      padding: 0.75rem;
+      border-bottom: 1px solid $crm-line;
       vertical-align: top;
       text-align: left;
       overflow-wrap: anywhere;
     }
-    tr > :last-child {
-      border-right: 0;
+    tbody tr:hover,
+    tbody tr:focus-within {
+      background: $crm-canvas;
     }
     tbody:last-child tr:last-child > * {
       border-bottom: 0;
@@ -767,8 +742,11 @@ $events-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
       position: sticky;
       top: 0;
       z-index: 1;
-      background: $acc-navy;
-      color: #fff;
+      background: $crm-subtle;
+      color: $acc-body;
+      font: 600 0.75rem/1.4 $crm-mono;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
     }
     thead th:nth-child(1) {
       width: 13%;

@@ -15,7 +15,7 @@ const gatsbyRequire = createRequire(require.resolve("gatsby/package.json"));
 const { transformFileSync } = gatsbyRequire("@babel/core");
 
 function loadComponent(name, overrides = {}) {
-  const path = require.resolve(`../../src/components/staff/events/${name}.js`);
+  const path = require.resolve(`../../src/components/${name}.js`);
   const { code } = transformFileSync(path, {
     babelrc: false,
     configFile: false,
@@ -34,10 +34,12 @@ function loadComponent(name, overrides = {}) {
   return module.exports.default;
 }
 
-const SemesterPlanner = loadComponent("SemesterPlanner");
-const Events = loadComponent("Events", {
-  "./EventTemplatePicker": loadComponent("EventTemplatePicker"),
-  "./DraftSchedule": loadComponent("DraftSchedule"),
+const SemesterPlanner = loadComponent("staff/events/SemesterPlanner");
+const Events = loadComponent("staff/events/Events", {
+  "./EventTemplatePicker": loadComponent("staff/events/EventTemplatePicker", {
+    "../../auth/Pagination": loadComponent("auth/Pagination"),
+  }),
+  "./DraftSchedule": loadComponent("staff/events/DraftSchedule"),
   "./SemesterPlanner": SemesterPlanner,
   "./EventAttendance": () =>
     React.createElement("h2", null, "Attendance tools"),
@@ -202,7 +204,10 @@ test("staff can use a newly published template, save a draft, reopen it, and pub
     if (path.includes("filter=templates")) {
       const params = new URLSearchParams(path.split("?")[1]);
       searches.push(Object.fromEntries(params));
-      return { events: params.has("q") ? [source] : [source, draftSource] };
+      return {
+        events: params.has("q") ? [source] : [source, draftSource],
+        hasMore: params.get("page") === "1" && !params.has("q"),
+      };
     }
     if (path.startsWith("/staff/events/semester?")) {
       const params = new URLSearchParams(path.split("?")[1]);
@@ -250,13 +255,11 @@ test("staff can use a newly published template, save a draft, reopen it, and pub
 
   const semester = currentSemester();
   const semesterHeading = () => view.root.findByType("h2").children[0];
-  const clickArrow = (label) =>
-    act(async () =>
-      view.root
-        .findAllByType("button")
-        .find((node) => node.props["aria-label"] === label)
-        .props.onClick(),
-    );
+  const arrow = (label) =>
+    view.root
+      .findAllByType("button")
+      .find((node) => node.props["aria-label"] === label);
+  const clickArrow = (label) => act(async () => arrow(label).props.onClick());
   assert.equal(semesterHeading(), semesterLabel(semester));
   await clickArrow("Next semester");
   assert.equal(semesterHeading(), semesterLabel(shiftSemester(semester, 1)));
@@ -287,6 +290,12 @@ test("staff can use a newly published template, save a draft, reopen it, and pub
     "A draft is available as a template",
   );
   assert.match(JSON.stringify(view.toJSON()), /Workshop draft.*Draft/);
+  assert.equal(arrow("Previous page").props.disabled, true);
+  await clickArrow("Next page");
+  assert.equal(searches.at(-1).page, "2");
+  assert.equal(arrow("Next page").props.disabled, true);
+  await clickArrow("Previous page");
+  assert.equal(searches.at(-1).page, "1");
   await click(view, "Published");
   await enter(view, "template-search", " Room 1 ");
   await act(async () => new Promise((resolve) => setTimeout(resolve, 275)));

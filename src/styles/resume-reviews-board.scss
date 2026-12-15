@@ -1,30 +1,19 @@
-$rrb-surface: #ffffff;
-$rrb-canvas: #f8f9fb;
-$rrb-border: #e2e5e9;
-$rrb-text: #182230;
-$rrb-muted: #64748b;
-$rrb-accent: #233d91;
-$rrb-accent-hover: #1b3073;
+@import "./helpers/crm";
 
-.csc-auth--flat {
-  background: #fcfcfd;
-  padding: 24px 16px 48px;
-}
+$rrb-surface: $crm-surface;
+$rrb-canvas: $crm-canvas;
+$rrb-border: $crm-line;
+$rrb-text: $acc-ink;
+$rrb-muted: $acc-muted;
+$rrb-accent: $acc-navy;
+$rrb-accent-hover: $acc-navy-dark;
 
-.csc-auth-flatwrap {
-  width: 100%;
-  max-width: 960px;
-  margin: 0 auto;
+.csc-auth:has(.csc-rrb) {
+  @include crm-open-page;
 }
 
 .csc-rrb {
   color: $rrb-text;
-  font-family:
-    "Inter",
-    -apple-system,
-    BlinkMacSystemFont,
-    "Segoe UI",
-    sans-serif;
   display: grid;
   gap: 16px;
 }
@@ -41,15 +30,6 @@ $rrb-accent-hover: #1b3073;
   display: grid;
   gap: 4px;
   max-width: 680px;
-
-  h1 {
-    margin: 0;
-    font-size: 28px;
-    line-height: 1.2;
-    font-weight: 600;
-    color: $rrb-text;
-    letter-spacing: -0.02em;
-  }
 }
 
 .csc-rrb-subtitle {
@@ -518,13 +498,6 @@ $rrb-accent-hover: #1b3073;
     text-decoration: underline;
     text-underline-offset: 2px;
   }
-}
-
-.csc-rrb-pages {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
 }
 
 .csc-rrb-my-body {

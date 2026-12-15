@@ -1,23 +1,13 @@
 // My Account cards and profile editor. Fields and buttons inherit auth.scss.
 
-@import "./helpers/account-tokens";
+@import "./helpers/crm";
 
 // Keep the setup questions compact and give the scrolling editor more room.
 .csc-auth:has(.csc-account) .csc-auth-cardwrap {
   max-width: 44rem;
 }
-.csc-auth:has(.csc-account--editor) .csc-auth-cardwrap {
-  max-width: 48rem;
-
-  &::before {
-    display: none;
-  }
-}
-.csc-auth:has(.csc-account--editor) .csc-auth-card {
-  padding: 0;
-  background: transparent;
-  box-shadow: none;
-  border-radius: 0;
+.csc-auth:has(.csc-account--editor) {
+  @include crm-open-page(48rem);
 }
 
 .csc-account {
@@ -25,17 +15,10 @@
   flex-direction: column;
   gap: 1.25rem;
 
-  .csc-account-heading {
-    display: grid;
-    gap: 0.625rem;
-    margin-bottom: 0.5rem;
-  }
   .csc-account-card {
+    @include crm-panel;
     min-width: 0;
-    padding: 1.75rem;
-    border: 1px solid $acc-hairline;
-    border-radius: 20px;
-    background: #fff;
+    padding: clamp(1.125rem, 3vw, 1.75rem);
     box-sizing: border-box;
   }
   fieldset.csc-account-card {
@@ -80,11 +63,9 @@
     }
   }
   &.csc-account--editor > .csc-points-profile {
+    @include crm-panel;
     margin: 0;
-    padding: 1.75rem;
-    border: 1px solid $acc-hairline;
-    border-radius: 20px;
-    background: #fff;
+    padding: clamp(1.125rem, 3vw, 1.75rem);
   }
 
   // Profile-completion prompt. Cream when there's still something to add,
@@ -97,6 +78,11 @@
     border-radius: $acc-radius-control;
     background: $acc-cream-soft;
 
+    &.is-complete {
+      padding: 0;
+      background: transparent;
+      color: #196238;
+    }
     strong {
       font-size: 0.9375rem;
       font-weight: 700;
@@ -109,6 +95,7 @@
   }
 
   .csc-account-email {
+    min-width: 0;
     font-size: 0.875rem;
     color: $acc-muted;
   }
@@ -227,12 +214,7 @@
       line-height: 1.5;
     }
     textarea {
-      @include acc-field;
-      height: auto;
-      min-height: 7rem;
-      margin-top: 0.5rem;
-      padding: 0.75rem 1rem;
-      resize: vertical;
+      @include crm-textarea;
     }
   }
   .csc-account-alumni,
