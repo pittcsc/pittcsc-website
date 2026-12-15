@@ -47,7 +47,6 @@ export default function AuthFrame({
               width={44}
               height={44}
             />
-            <span className="csc-auth-wordmark">Pitt CSC</span>
           </Link>
           {links.length > 0 && (
             <>
