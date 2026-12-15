@@ -15,18 +15,20 @@ import (
 )
 
 type profilesStub struct {
-	roles      []string
-	incomplete bool
-	userID     string
-	input      profile.Input
-	err        error
-	writes     int
-	claims     int
-	unclaims   int
-	shares     int
-	shared     bool
-	answers    int
-	answer     bool
+	roles        []string
+	incomplete   bool
+	userID       string
+	input        profile.Input
+	err          error
+	writes       int
+	claims       int
+	unclaims     int
+	shares       int
+	shared       bool
+	answers      int
+	resumeShares int
+	resumeShared bool
+	answer       bool
 }
 
 func (s *profilesStub) GetOrCreate(ctx context.Context, id string) (profile.Record, error) {
@@ -53,6 +55,12 @@ func (s *profilesStub) SetDetailsShared(_ context.Context, id string, shared boo
 	s.shares++
 	s.shared = shared
 	return profile.Record{DetailsShared: shared, Majors: []string{}}, s.err
+}
+func (s *profilesStub) SetResumeShared(_ context.Context, id string, shared bool) (profile.Record, error) {
+	s.userID = id
+	s.resumeShares++
+	s.resumeShared = shared
+	return profile.Record{DetailsShared: true, ResumeShared: shared, Majors: []string{}}, s.err
 }
 func (s *profilesStub) AnswerResumeSharePrompt(_ context.Context, id string, share bool) (profile.Record, error) {
 	s.userID = id
@@ -165,6 +173,31 @@ func TestSharingRequiresVerifiedCompleteOwnerAndExactBoolean(t *testing.T) {
 		w := profileRequest(t, store, "PUT", "/profile/sharing", body, "valid")
 		if w.Code != 200 || store.shared != shared || store.userID != "verified-owner" || !strings.Contains(w.Body.String(), `"detailsShared":`+strconv.FormatBool(shared)) {
 			t.Fatalf("sharing state not applied to verified owner: %d", w.Code)
+		}
+	}
+}
+
+func TestResumeSharingRequiresVerifiedCompleteOwnerAndExactBoolean(t *testing.T) {
+	store := &profilesStub{}
+	if w := profileRequest(t, store, "PUT", "/profile/resume-sharing", `{"shared":false}`, ""); w.Code != 401 || store.resumeShares != 0 {
+		t.Fatal("anonymous request changed resume sharing")
+	}
+	store.incomplete = true
+	if w := profileRequest(t, store, "PUT", "/profile/resume-sharing", `{"shared":true}`, "valid"); w.Code != 403 || store.resumeShares != 0 {
+		t.Fatal("incomplete member changed resume sharing")
+	}
+	store.incomplete = false
+	for _, body := range []string{`{}`, `{"shared":null}`, `{"shared":1}`, `{"shared":false,"userId":"other"}`, `{"shared":false} {}`} {
+		if w := profileRequest(t, store, "PUT", "/profile/resume-sharing", body, "valid"); w.Code != 400 || store.resumeShares != 0 {
+			t.Fatalf("invalid resume sharing request accepted: %q", body)
+		}
+	}
+	for _, shared := range []bool{false, false, true, true} {
+		w := profileRequest(t, store, "PUT", "/profile/resume-sharing", `{"shared":`+strconv.FormatBool(shared)+`}`, "valid")
+		// Profile sharing must come back unchanged: this action is resume-only.
+		if w.Code != 200 || store.resumeShared != shared || store.userID != "verified-owner" || store.shares != 0 ||
+			!strings.Contains(w.Body.String(), `"resumeShared":`+strconv.FormatBool(shared)) || !strings.Contains(w.Body.String(), `"detailsShared":true`) {
+			t.Fatalf("resume sharing state not applied to verified owner: %d", w.Code)
 		}
 	}
 }

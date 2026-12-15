@@ -734,7 +734,49 @@ async function main() {
   const currentReview = await currentSave.json();
   const activeSettings = await shareReview(currentReview.id);
   check(activeSettings.ok, "Could not share the current review");
-  const activeLink = `/resume-reviews/shared/${(await activeSettings.json()).shareToken}`;
+  let activeLink = `/resume-reviews/shared/${(await activeSettings.json()).shareToken}`;
+  const shareResume = (shared) =>
+    api(owner, "/profile/resume-sharing", "PUT", JSON.stringify({ shared }));
+  for (let i = 0; i < 2; i++) {
+    check((await shareResume(false)).ok, "Resume withdrawal retry failed");
+  }
+  const withdrawn = await (await api(other, `/members/${owner.id}`)).json();
+  check(
+    (await api(other, reviewPath)).status === 403 &&
+      !(await api(other, `${reviewPath}/pdf/${newAsset}`)).ok &&
+      withdrawn.hasResume === false,
+    "Withdrawing the resume did not revoke member access",
+  );
+  check(
+    (await api(null, activeLink)).status === 404 &&
+      (await api(null, `${activeLink}/pdf`)).status === 404,
+    "Withdrawing the resume did not revoke the URL",
+  );
+  check(
+    (await (await api(owner, "/profile")).json()).detailsShared === true &&
+      withdrawn.currentCompany === "PNC Bank",
+    "Withdrawing the resume also hid the profile details",
+  );
+  check(
+    (await api(owner, reviewPath)).ok &&
+      (await api(owner, `${reviewPath}/pdf/${newAsset}`)).ok,
+    "Owner lost access to a withdrawn resume",
+  );
+  check(
+    (await shareReview(currentReview.id)).status === 403,
+    "Created a link for a withdrawn resume",
+  );
+  check(
+    (await shareResume(true)).ok &&
+      (await api(other, reviewPath)).ok &&
+      (await (await api(other, `/members/${owner.id}`)).json()).hasResume ===
+        true &&
+      (await api(null, activeLink)).status === 404,
+    "Sharing the resume again did not restore member access only",
+  );
+  const relinked = await shareReview(currentReview.id);
+  check(relinked.ok, "Could not share the review again");
+  activeLink = `/resume-reviews/shared/${(await relinked.json()).shareToken}`;
   check(
     (await share(false)).ok && (await api(other, reviewPath)).status === 403,
     "Turning sharing off did not revoke member access",

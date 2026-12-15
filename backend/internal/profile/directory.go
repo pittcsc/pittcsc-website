@@ -136,7 +136,7 @@ func (s Store) Directory(ctx context.Context, search DirectorySearch) (Directory
 		and (not $3 or exists(select 1 from csc.user_roles r
 			where r.auth_user_id = p.auth_user_id and r.role = 'alumni')
 			and p.graduation_year <= extract(year from statement_timestamp() at time zone 'America/New_York')::integer)
-		and (not $4 or (p.details_shared and p.resume_asset_id is not null))
+		and (not $4 or (` + ResumeOpenSQL + ` and p.resume_asset_id is not null))
 		and (not $5 or ($6 <> '' and exists(select 1 from csc.visible_resume_reviews rr2
 			where rr2.candidate_user_id = p.auth_user_id and rr2.created_by = nullif($6, '')::uuid)))`
 	if err := s.DB.QueryRow(ctx, `select count(*) from csc.profiles p join auth.users u
@@ -158,7 +158,7 @@ func (s Store) Directory(ctx context.Context, search DirectorySearch) (Directory
 	}
 	rows, err := s.DB.Query(ctx, `select p.auth_user_id::text, `+DisplayNameSQL+`,
 		p.graduation_year, p.majors, p.details_shared and p.avatar_asset_id is not null,
-		p.details_shared and p.resume_asset_id is not null,
+		`+ResumeOpenSQL+` and p.resume_asset_id is not null,
 		exists(select 1 from csc.user_roles r where r.auth_user_id = p.auth_user_id and r.role = 'alumni')
 		and p.graduation_year <= extract(year from statement_timestamp() at time zone 'America/New_York')::integer,
 		case when p.details_shared then p.current_company end,
@@ -215,7 +215,7 @@ func (s Store) PublicMember(ctx context.Context, memberID string, staff bool) (P
 	var result PublicMember
 	err := s.DB.QueryRow(ctx, `select p.auth_user_id::text, `+DisplayNameSQL+`,
 		p.graduation_year, p.majors, p.details_shared and p.avatar_asset_id is not null,
-		($2 or p.details_shared) and p.resume_asset_id is not null,
+		($2 or `+ResumeOpenSQL+`) and p.resume_asset_id is not null,
 		exists(select 1 from csc.user_roles r where r.auth_user_id = p.auth_user_id and r.role = 'alumni')
 		and p.graduation_year <= extract(year from statement_timestamp() at time zone 'America/New_York')::integer,
 		case when p.details_shared then p.current_company end,

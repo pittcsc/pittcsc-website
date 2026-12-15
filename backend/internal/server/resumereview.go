@@ -98,7 +98,7 @@ func writeResumeReviewError(w http.ResponseWriter, err error) {
 	case errors.Is(err, resumereview.ErrEmptyReview):
 		writeJSONError(w, http.StatusBadRequest, "Add feedback to save a draft. Use Delete review to remove all saved feedback.")
 	case errors.Is(err, resumereview.ErrProfileNotShared):
-		writeJSONError(w, http.StatusForbidden, "Enable profile sharing before creating a review link.")
+		writeJSONError(w, http.StatusForbidden, "Share your profile and your resume before creating a review link.")
 	case errors.Is(err, resumereview.ErrInvalid):
 		writeJSONError(w, http.StatusBadRequest, "Check your resume review payload and try again.")
 	case errors.Is(err, resumereview.ErrAudioTooLarge):

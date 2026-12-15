@@ -11,6 +11,8 @@ import {
 } from "@fortawesome/free-solid-svg-icons";
 import { getAuthClient } from "../../lib/auth/client";
 import { createAccountClient } from "../../lib/account/client.mjs";
+import { resumeSharingState } from "../../lib/account/resume-sharing.mjs";
+import ResumeSharingControl from "../account/ResumeSharingControl";
 import { normalizeReviewState } from "../../lib/resume-review/review-state.mjs";
 import {
   resumeReviewViewportMessage,
@@ -117,6 +119,7 @@ function ResumeReviewsWorkspace({ identity }) {
   const [myResumeMeta, setMyResumeMeta] = useState(null);
   const [myResumeLoading, setMyResumeLoading] = useState(false);
   const [myResumeError, setMyResumeError] = useState("");
+  const [myProfile, setMyProfile] = useState(null);
 
   const activeFilterCount = Number(Boolean(company)) + Number(alumni);
 
@@ -197,13 +200,17 @@ function ResumeReviewsWorkspace({ identity }) {
     const controller = new AbortController();
     setMyResumeLoading(true);
     setMyResumeError("");
-    request(`/members/${identity.id}/resume-review`, {
-      userID: identity.id,
-      signal: controller.signal,
-    })
-      .then((data) => {
+    Promise.all([
+      request(`/members/${identity.id}/resume-review`, {
+        userID: identity.id,
+        signal: controller.signal,
+      }),
+      request("/profile", { userID: identity.id, signal: controller.signal }),
+    ])
+      .then(([data, profile]) => {
         if (!active) return;
         setMyResumeMeta(data);
+        setMyProfile(profile);
         setMyResumeLoading(false);
       })
       .catch((err) => {
@@ -437,10 +444,30 @@ function ResumeReviewsWorkspace({ identity }) {
                       ? `Uploaded ${formatRelativeTime(myStats.updatedAt)}`
                       : ""}
                   </p>
+                  <p className="csc-rrb-meta" role="status">
+                    {
+                      {
+                        open: "Open for review by members.",
+                        off: "Not shared. Members cannot see your resume.",
+                        "profile-hidden":
+                          "Not shared. Turn on profile sharing in My Account to open it for review.",
+                      }[resumeSharingState(myProfile)]
+                    }
+                  </p>
                 </div>
-                <Link className="csc-rrb-control-btn" to="/dashboard/account">
-                  Upload revision
-                </Link>
+                <div className="csc-rrb-my-actions">
+                  <ResumeSharingControl
+                    profile={myProfile}
+                    userID={identity.id}
+                    request={request}
+                    onProfile={setMyProfile}
+                    buttonClassName="csc-rrb-control-btn"
+                    className="csc-rrb-sharing"
+                  />
+                  <Link className="csc-rrb-control-btn" to="/dashboard/account">
+                    Upload revision
+                  </Link>
+                </div>
               </div>
 
               <div className="csc-rrb-stats-row">
