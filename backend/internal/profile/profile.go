@@ -48,9 +48,12 @@ type Record struct {
 	ContactEmail            *string  `json:"contactEmail"`
 	PointsLeaderboardShared bool     `json:"pointsLeaderboardShared"`
 	DetailsShared           bool     `json:"detailsShared"`
-	Complete                bool     `json:"complete"`
-	HasAvatar               bool     `json:"hasAvatar"`
-	HasResume               bool     `json:"hasResume"`
+	// False after the member took the resume off review. Other members see the
+	// resume only while this and DetailsShared are both true.
+	ResumeShared bool `json:"resumeShared"`
+	Complete     bool `json:"complete"`
+	HasAvatar    bool `json:"hasAvatar"`
+	HasResume    bool `json:"hasResume"`
 	// True while the member has an unanswered invitation to share a resume for review.
 	ResumeSharePrompt bool      `json:"resumeSharePrompt"`
 	UpdatedAt         time.Time `json:"updatedAt"`
@@ -265,7 +268,7 @@ func (s Store) Get(ctx context.Context, authUserID string) (Record, error) {
 		  account_status, avatar_asset_id is not null, resume_asset_id is not null, updated_at,
 		  coalesce(graduation_year <= extract(year from statement_timestamp() at time zone 'America/New_York')::integer, false),
 		  array(select role from csc.user_roles where auth_user_id = $1::uuid order by role),
-		  resume_share_prompt = 'pending'
+		  resume_share_prompt = 'pending', resume_shared
 		from csc.profiles where auth_user_id = $1::uuid
 	`, authUserID).Scan(&record.FirstName, &record.LastName, &record.PreferredName,
 		&record.GraduationYear, &record.Majors,
@@ -273,7 +276,7 @@ func (s Store) Get(ctx context.Context, authUserID string) (Record, error) {
 		&record.CurrentCompany, &record.JobTitle, &record.Location, &record.Bio, &record.PersonalWebsite,
 		&record.OffersCoffee, &record.OffersMentorship, &record.OffersReferrals, &record.OffersResumeReview,
 		&record.ContactEmail, &record.DetailsShared, &record.PointsLeaderboardShared,
-		&status, &record.HasAvatar, &record.HasResume, &record.UpdatedAt, &alumniYearEligible, &record.Roles, &promptPending)
+		&status, &record.HasAvatar, &record.HasResume, &record.UpdatedAt, &alumniYearEligible, &record.Roles, &promptPending, &record.ResumeShared)
 	if err != nil {
 		return Record{}, err
 	}
@@ -282,7 +285,7 @@ func (s Store) Get(ctx context.Context, authUserID string) (Record, error) {
 	}
 	record.Complete = complete(record)
 	// A member whose resume is already shared has nothing left to be asked.
-	record.ResumeSharePrompt = promptPending && record.Complete && !(record.DetailsShared && record.HasResume)
+	record.ResumeSharePrompt = promptPending && record.Complete && !(record.DetailsShared && record.ResumeShared && record.HasResume)
 	record.AlumniClaimed = slices.Contains(record.Roles, "alumni")
 	record.IsAlumni = alumniYearEligible && record.AlumniClaimed
 	return record, nil

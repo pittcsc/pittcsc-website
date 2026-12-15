@@ -37,7 +37,7 @@ func lockCandidateForFeedback(ctx context.Context, tx pgx.Tx, candidateID, actor
 		return nil, err
 	}
 	var allowed bool
-	err = tx.QueryRow(ctx, `select p.details_shared or p.auth_user_id = $2::uuid or exists (
+	err = tx.QueryRow(ctx, `select `+profile.ResumeOpenSQL+` or p.auth_user_id = $2::uuid or exists (
 		  select 1 from csc.user_roles where auth_user_id = $2::uuid and role = 'staff')
 		from csc.profiles p join auth.users u on u.id = p.auth_user_id
 		where p.auth_user_id = $1::uuid and u.deleted_at is null and not u.is_anonymous
@@ -643,8 +643,8 @@ func (s Store) UpdateShareReview(ctx context.Context, candidateID, reviewID, per
 		token = nil
 	} else {
 		var shared bool
-		err := tx.QueryRow(ctx, `select details_shared from csc.profiles
-			where auth_user_id = $1::uuid`, candidateID).Scan(&shared)
+		err := tx.QueryRow(ctx, `select `+profile.ResumeOpenSQL+` from csc.profiles p
+			where p.auth_user_id = $1::uuid`, candidateID).Scan(&shared)
 		if err != nil {
 			return ShareSettings{}, err
 		}
@@ -700,7 +700,7 @@ func (s Store) GetByShareToken(ctx context.Context, token string) (Review, error
 		where r.share_token = $1
 		  and r.share_permission in ('view', 'comment')
 		  and r.resume_asset_id = p.resume_asset_id
-		  and p.details_shared
+		  and `+profile.ResumeOpenSQL+`
 		  and p.account_status = 'active'
 		  and u.deleted_at is null
 		  and not u.is_anonymous
@@ -791,7 +791,7 @@ func (s Store) AddSharedComment(ctx context.Context, token, editorID, editorName
 		where r.share_token = $1
 		  and r.share_permission in ('view', 'comment')
 		  and r.resume_asset_id = p.resume_asset_id
-		  and p.details_shared
+		  and `+profile.ResumeOpenSQL+`
 		  and p.account_status = 'active'
 		  and u.deleted_at is null
 		  and not u.is_anonymous
@@ -986,7 +986,7 @@ func (s Store) SharedResumePDF(ctx context.Context, token string) (string, []byt
 		  and r.share_permission in ('view', 'comment')
 		  and r.resume_asset_id is not null
 		  and p.resume_asset_id = r.resume_asset_id
-		  and p.details_shared
+		  and `+profile.ResumeOpenSQL+`
 		  and p.account_status = 'active' and u.deleted_at is null and not u.is_anonymous
 		  and (u.banned_until is null or u.banned_until <= now())`, token).
 		Scan(&mediaType, &bytes)
@@ -1097,7 +1097,7 @@ func (s Store) GetAudioAuthorized(ctx context.Context, audioID, shareToken, view
 				    or a.id::text = any(q.excluded_ids || r.omitted_quote_ids))))
 			  and r.share_permission in ('view', 'comment')
 			  and r.resume_asset_id = p.resume_asset_id
-			  and p.details_shared
+			  and `+profile.ResumeOpenSQL+`
 			  and p.account_status = 'active'
 			  and u.deleted_at is null
 			  and not u.is_anonymous
@@ -1129,7 +1129,7 @@ func (s Store) GetAudioAuthorized(ctx context.Context, audioID, shareToken, view
 		  and (
 			r.candidate_user_id = $2::uuid
 			or $3
-			or p.details_shared
+			or `+profile.ResumeOpenSQL+`
 		  )
 	)`, audioID, viewerID, isStaff).Scan(&allowed)
 	if err != nil {
@@ -1164,7 +1164,7 @@ func (s Store) ResumePDF(ctx context.Context, candidateID, assetID, viewerID str
 		join auth.users u on u.id = p.auth_user_id
 		join csc.profile_assets a on a.auth_user_id = p.auth_user_id and a.kind = 'resume'
 		where p.auth_user_id = $1::uuid and a.id = $2::uuid
-		  and (p.auth_user_id = $3::uuid or $4 or p.details_shared)
+		  and (p.auth_user_id = $3::uuid or $4 or `+profile.ResumeOpenSQL+`)
 		  and p.account_status = 'active' and u.deleted_at is null and not u.is_anonymous
 		  and (u.banned_until is null or u.banned_until <= now())
 		  and (p.resume_asset_id = a.id or exists (
@@ -1185,7 +1185,7 @@ func (s Store) canAccessCandidate(ctx context.Context, candidateID, viewerID str
 	err := s.DB.QueryRow(ctx, `select (
 		p.auth_user_id = $2::uuid
 		or $3
-		or p.details_shared
+		or `+profile.ResumeOpenSQL+`
 	)
 	from csc.profiles p
 	join auth.users u on u.id = p.auth_user_id
@@ -1242,7 +1242,7 @@ func (s Store) ListUnavailableOwnReviews(ctx context.Context, actorID string) ([
 	rows, err := s.DB.Query(ctx, `with unavailable as (
 		select p.auth_user_id
 		from csc.profiles p
-		where p.auth_user_id <> $1::uuid and (not p.details_shared or p.resume_asset_id is null)
+		where p.auth_user_id <> $1::uuid and (not `+profile.ResumeOpenSQL+` or p.resume_asset_id is null)
 	)
 	select r.id::text, r.candidate_user_id::text, false, r.updated_at
 	from csc.visible_resume_reviews r join unavailable p on p.auth_user_id = r.candidate_user_id

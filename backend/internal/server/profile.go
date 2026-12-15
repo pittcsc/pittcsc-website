@@ -19,6 +19,7 @@ type profileStore interface {
 	ClaimAlumni(context.Context, string) (profile.Record, error)
 	UnclaimAlumni(context.Context, string) (profile.Record, error)
 	SetDetailsShared(context.Context, string, bool) (profile.Record, error)
+	SetResumeShared(context.Context, string, bool) (profile.Record, error)
 	AnswerResumeSharePrompt(context.Context, string, bool) (profile.Record, error)
 }
 
@@ -190,6 +191,33 @@ func registerProfileRoutes(mux *http.ServeMux, authentication authenticator, pro
 		}
 		writeProfile(w, record, identity)
 	}))
+	mux.HandleFunc("PUT /profile/resume-sharing", withCompleteProfile(authentication, profiles, 5*time.Second, func(w http.ResponseWriter, r *http.Request, identity auth.Identity, _ profile.Record) {
+		mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+		if err != nil || mediaType != "application/json" {
+			writeJSONError(w, http.StatusUnsupportedMediaType, "Send resume sharing as JSON.")
+			return
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, 1024)
+		decoder := json.NewDecoder(r.Body)
+		decoder.DisallowUnknownFields()
+		var input *struct {
+			Shared *bool `json:"shared"`
+		}
+		if err := decoder.Decode(&input); err != nil || input == nil || input.Shared == nil {
+			writeJSONError(w, http.StatusBadRequest, "Send a shared boolean.")
+			return
+		}
+		if err := decoder.Decode(new(any)); err != io.EOF {
+			writeJSONError(w, http.StatusBadRequest, "Send one resume sharing object.")
+			return
+		}
+		record, err := profiles.SetResumeShared(r.Context(), identity.ID, *input.Shared)
+		if err != nil {
+			writeProfileError(w, err)
+			return
+		}
+		writeProfile(w, record, identity)
+	}))
 	mux.HandleFunc("PUT /profile/resume-share-prompt", withCompleteProfile(authentication, profiles, 5*time.Second, func(w http.ResponseWriter, r *http.Request, identity auth.Identity, _ profile.Record) {
 		mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 		if err != nil || mediaType != "application/json" {
@@ -220,5 +248,6 @@ func registerProfileRoutes(mux *http.ServeMux, authentication authenticator, pro
 	mux.HandleFunc("OPTIONS /profile/resume-share-prompt", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusNoContent) })
 	mux.HandleFunc("OPTIONS /profile", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusNoContent) })
 	mux.HandleFunc("OPTIONS /profile/alumni", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusNoContent) })
+	mux.HandleFunc("OPTIONS /profile/resume-sharing", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusNoContent) })
 	mux.HandleFunc("OPTIONS /profile/sharing", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusNoContent) })
 }

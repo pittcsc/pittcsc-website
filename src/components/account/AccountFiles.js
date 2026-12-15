@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import { initials } from "../../lib/account/form.mjs";
+import { resumeSharingState } from "../../lib/account/resume-sharing.mjs";
 import ResumeAutofill from "./ResumeAutofill";
+import ResumeSharingControl from "./ResumeSharingControl";
 
 // `only` can render either file section on its own. Omitted, both are shown.
 export default function AccountFiles({
@@ -8,6 +10,7 @@ export default function AccountFiles({
   userID,
   request,
   onChanged,
+  onProfile,
   only,
   autofill,
 }) {
@@ -130,7 +133,11 @@ export default function AccountFiles({
                 >
                   {profile.hasResume ? "✓ Saved" : "No resume yet"}
                 </span>
-                <span className="csc-account-badge">Only you</span>
+                <span className="csc-account-badge">
+                  {resumeSharingState(profile) === "open"
+                    ? "Open for review"
+                    : "Only you"}
+                </span>
               </div>
             </div>
           </div>
@@ -142,6 +149,13 @@ export default function AccountFiles({
             request={request}
             onChanged={onChanged}
             autofill={autofill}
+          />
+          <ResumeSharingControl
+            profile={profile}
+            userID={userID}
+            request={request}
+            onProfile={onProfile}
+            buttonClassName="csc-auth-secondary"
           />
         </div>
       )}

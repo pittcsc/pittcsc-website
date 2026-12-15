@@ -532,6 +532,7 @@ export default function MyAccount({ identity, onSaved, onLogout, returnTo }) {
         userID={identity.id}
         request={request}
         only={only}
+        onProfile={setProfile}
         autofill={
           guided
             ? undefined
