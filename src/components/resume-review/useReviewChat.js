@@ -21,9 +21,13 @@ export default function useReviewChat({
 
   // The newest load wins, so an old answer cannot replace a newer list.
   const loadSeq = useRef(0);
+  // Loads that have no answer yet. A refresh waits for them, so a slow API
+  // does not get a new request each 5 seconds on top of the open ones.
+  const inFlight = useRef(0);
   const load = useCallback(
     async (silent, signal) => {
       const seq = ++loadSeq.current;
+      inFlight.current += 1;
       const stale = () => signal.aborted || seq !== loadSeq.current;
       if (!silent) setLoading(true);
       try {
@@ -41,6 +45,7 @@ export default function useReviewChat({
           setLoadError(err?.message || "Could not load the discussion.");
         }
       } finally {
+        inFlight.current -= 1;
         if (!signal.aborted && !silent) setLoading(false);
       }
     },
@@ -69,7 +74,7 @@ export default function useReviewChat({
     if (!active || !live) return undefined;
     const controller = new AbortController();
     const refresh = () => {
-      if (document.visibilityState === "visible") {
+      if (document.visibilityState === "visible" && inFlight.current === 0) {
         void load(true, controller.signal);
       }
     };
