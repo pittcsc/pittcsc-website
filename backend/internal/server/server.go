@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"os"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -58,6 +59,14 @@ func newHandler(db databasePinger, frontendOrigin string, authentication authent
 	})
 	mux.HandleFunc("OPTIONS /health", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
+	})
+	// The deploy workflow compares this with the commit it asked the host to
+	// deploy. Render sets RENDER_GIT_COMMIT; elsewhere the value is empty.
+	commit := os.Getenv("RENDER_GIT_COMMIT")
+	mux.HandleFunc("GET /version", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		_ = json.NewEncoder(w).Encode(map[string]string{"commit": commit})
 	})
 	mux.HandleFunc("GET /auth/session", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")

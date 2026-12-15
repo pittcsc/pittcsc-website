@@ -1,0 +1,78 @@
+name: Deploy API
+
+# Netlify deploys the website on each merge, but the API host does not deploy
+# by itself. Without this workflow the website calls routes that the live API
+# does not have yet, and the browser reports "Failed to fetch".
+on:
+  push:
+    branches: [master]
+    paths:
+      - "backend/**"
+      - "supabase/migrations/**"
+      - ".github/workflows/deploy-api.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A second run waits, so an older deploy cannot finish after a newer one.
+concurrency:
+  group: deploy-api
+  cancel-in-progress: false
+
+env:
+  API_URL: https://pittcsc-api-test.onrender.com
+
+jobs:
+  deploy:
+    # Forks must not deploy the club's API.
+    if: github.repository == 'pittcsc/pittcsc-website'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      # New API code can need a new column or table. A person applies hosted
+      # migrations, so the deploy waits for that person to start it by hand.
+      - name: Stop if this push adds a migration
+        if: github.event_name == 'push'
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          changed=$(git diff --name-only "$BEFORE" "$GITHUB_SHA" -- supabase/migrations)
+          if [ -n "$changed" ]; then
+            echo "::error::This push changes migrations. Apply them to the hosted database, then run the Deploy API workflow manually."
+            echo "$changed"
+            exit 1
+          fi
+
+      - name: Ask the host to deploy
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$RENDER_DEPLOY_HOOK_URL" ]; then
+            echo "::error::The RENDER_DEPLOY_HOOK_URL secret is not set."
+            exit 1
+          fi
+          curl --fail --silent --show-error --output /dev/null \
+            --retry 2 --retry-delay 10 --max-time 60 \
+            --request POST "$RENDER_DEPLOY_HOOK_URL"
+
+      # The hook only starts a build. The job passes when the live API reports
+      # this commit, or a newer master commit that a later merge deployed.
+      - name: Wait for the live API to run this commit
+        run: |
+          for attempt in $(seq 1 60); do
+            live=$(curl --silent --max-time 30 "$API_URL/version" | jq -r '.commit // empty' 2>/dev/null || true)
+            head=$(git ls-remote origin refs/heads/master | cut -f1)
+            if [ -n "$live" ] && { [ "$live" = "$GITHUB_SHA" ] || [ "$live" = "$head" ]; }; then
+              echo "The live API runs $live."
+              exit 0
+            fi
+            echo "Attempt $attempt: the live API runs '${live:-an older build}'."
+            sleep 20
+          done
+          echo "::error::The live API did not start commit $GITHUB_SHA in 20 minutes. Look at the deploy log on the host."
+          exit 1
