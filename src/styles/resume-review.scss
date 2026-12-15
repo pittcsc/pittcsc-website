@@ -358,15 +358,27 @@
 /* --------------------------------------------------------- workspace --- */
 
 .csc-rr-body {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 1px var(--rr-sidebar-width, 360px);
   flex: 1;
   min-height: 0;
   overflow: hidden;
 
+  &.has-chat-open {
+    grid-template-columns: var(--rr-chat-width, 300px) minmax(0, 1fr) 1px var(
+        --rr-sidebar-width,
+        360px
+      );
+  }
+
   &.is-sidebar-collapsed {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
+
+    &.has-chat-open {
+      grid-template-columns: var(--rr-chat-width, 300px) minmax(0, 1fr);
+    }
 
     .csc-rr-sidebar,
     .csc-rr-resizer {
@@ -377,6 +389,16 @@
   &.is-sidebar-left:not(.is-sidebar-collapsed) {
     grid-template-columns: var(--rr-sidebar-width, 360px) 1px minmax(0, 1fr);
 
+    &.has-chat-open {
+      grid-template-columns: var(--rr-chat-width, 300px) var(
+          --rr-sidebar-width,
+          360px
+        ) 1px minmax(0, 1fr);
+    }
+
+    .csc-rr-chat-panel {
+      order: 0;
+    }
     .csc-rr-sidebar {
       order: 1;
     }
@@ -391,6 +413,12 @@
   @media (max-width: 980px) {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr) 320px;
+
+    &.has-chat-open,
+    &.is-sidebar-collapsed.has-chat-open,
+    &.is-sidebar-left.has-chat-open {
+      grid-template-columns: minmax(0, 1fr);
+    }
 
     .csc-rr-resizer {
       display: none;
@@ -1366,4 +1394,246 @@
   color: var(--rr-muted);
   font-size: 0.8125rem;
   line-height: 1.5;
+}
+
+/* ---------------------------------------------------------- chat panel --- */
+
+.csc-rr-chat-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--rr-surface);
+  border-right: 1px solid var(--rr-border);
+
+  &.is-mobile-view {
+    position: absolute;
+    inset: 0;
+    z-index: 30;
+    border-right: 0;
+  }
+}
+
+.csc-rr-chat-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  height: 39px;
+  padding: 0 0.75rem;
+  border-bottom: 1px solid var(--rr-border);
+  flex-shrink: 0;
+
+  h2 {
+    margin: 0;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--rr-text);
+  }
+}
+
+.csc-rr-chat-head-title {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.csc-rr-chat-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  padding: 0.5rem 0;
+}
+
+.csc-rr-chat-msg {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.6rem 0.85rem;
+  border-bottom: 1px solid var(--rr-border);
+
+  &:last-child {
+    border-bottom: 0;
+  }
+
+  .csc-rr-chat-delete {
+    opacity: 0.55;
+    transition: opacity 100ms;
+  }
+
+  &:hover .csc-rr-chat-delete,
+  &:focus-within .csc-rr-chat-delete {
+    opacity: 1;
+  }
+}
+
+.csc-rr-chat-msg-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.csc-rr-chat-msg-body {
+  margin: 0;
+  color: var(--rr-text);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.csc-rr-chat-comment-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 0.2rem 0.5rem;
+  border: 1px solid var(--rr-border);
+  border-left: 2px solid var(--rr-accent);
+  border-radius: 4px;
+  background: var(--rr-surface-elevated);
+  color: var(--rr-muted);
+  font-family: inherit;
+  font-size: 0.72rem;
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background 100ms,
+    color 100ms,
+    border-color 100ms;
+
+  span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  svg {
+    flex-shrink: 0;
+    font-size: 0.65rem;
+    color: var(--rr-accent);
+  }
+
+  &:hover {
+    background: var(--rr-surface-hover);
+    color: var(--rr-text);
+    border-color: var(--rr-border-strong);
+  }
+}
+
+.csc-rr-chat-composer {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.65rem 0.75rem;
+  border-top: 1px solid var(--rr-border);
+  background: var(--rr-surface);
+  flex-shrink: 0;
+}
+
+.csc-rr-chat-draft-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  padding: 0.2rem 0.35rem 0.2rem 0.5rem;
+  border: 1px solid var(--rr-border);
+  border-left: 2px solid var(--rr-accent);
+  border-radius: 4px;
+  background: var(--rr-surface-elevated);
+  color: var(--rr-muted);
+  font-size: 0.72rem;
+}
+
+.csc-rr-chat-draft-link-text {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+
+  span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.csc-rr-chat-picker {
+  display: flex;
+  flex-direction: column;
+  max-height: 150px;
+  overflow-y: auto;
+  border: 1px solid var(--rr-border);
+  border-radius: 5px;
+  background: var(--rr-bg);
+}
+
+.csc-rr-chat-picker-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  padding: 0.4rem 0.55rem;
+  border: 0;
+  border-bottom: 1px solid var(--rr-border);
+  background: transparent;
+  color: var(--rr-text);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:last-child {
+    border-bottom: 0;
+  }
+
+  &:hover {
+    background: var(--rr-surface-hover);
+  }
+}
+
+.csc-rr-chat-picker-meta {
+  font-size: 0.68rem;
+  color: var(--rr-muted);
+}
+
+.csc-rr-chat-picker-excerpt {
+  font-size: 0.76rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.csc-rr-chat-input {
+  min-height: 52px;
+  max-height: 140px;
+  resize: vertical;
+}
+
+.csc-rr-chat-composer-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.csc-rr-chat-counter {
+  font-size: 0.72rem;
+  color: var(--rr-muted);
+  font-variant-numeric: tabular-nums;
+
+  &.is-over {
+    color: var(--rr-danger);
+    font-weight: 600;
+  }
+}
+
+.csc-rr-chat-error {
+  color: var(--rr-danger);
+  font-size: 0.74rem;
+  line-height: 1.35;
 }

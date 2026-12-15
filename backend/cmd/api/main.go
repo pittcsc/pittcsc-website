@@ -21,6 +21,7 @@ import (
 	"github.com/pittcsc/pittcsc-website/backend/internal/events"
 	"github.com/pittcsc/pittcsc-website/backend/internal/points"
 	"github.com/pittcsc/pittcsc-website/backend/internal/profile"
+	"github.com/pittcsc/pittcsc-website/backend/internal/resumereview"
 	"github.com/pittcsc/pittcsc-website/backend/internal/roles"
 	"github.com/pittcsc/pittcsc-website/backend/internal/server"
 )
@@ -92,6 +93,22 @@ func run() error {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+
+	if smtpHost := strings.TrimSpace(os.Getenv("SMTP_HOST")); smtpHost != "" {
+		worker := resumereview.ChatEmailWorker{
+			DB: pool,
+			Mailer: resumereview.SMTPMailer{
+				Host:     smtpHost,
+				Port:     envOr("SMTP_PORT", "587"),
+				Username: os.Getenv("SMTP_USER"),
+				Password: os.Getenv("SMTP_PASS"),
+				From:     envOr("SMTP_FROM", "noreply@pittcsc.org"),
+			},
+			FrontendOrigin: frontendOrigin,
+		}
+		go worker.Run(ctx)
+	}
+
 	api := &http.Server{
 		Addr:              net.JoinHostPort(host, port),
 		Handler:           server.NewHandlerWithDevLogin(pool, frontendOrigin, verifier, profile.Store{DB: pool}, roles.Store{DB: pool}, eventStore, points.Store{DB: pool}, devLogin),
