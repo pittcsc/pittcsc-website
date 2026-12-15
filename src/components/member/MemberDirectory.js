@@ -171,6 +171,14 @@ export default function MemberDirectory({ identity, resumeMode = false }) {
             )}
           </p>
         </div>
+        {!resumeMode && (
+          <Link
+            className="csc-profile-edit"
+            to="/dashboard/members/my-interviews"
+          >
+            My Interviews
+          </Link>
+        )}
         {resumeMode && (
           <div className="flex flex-wrap items-center gap-2">
             <button

@@ -655,3 +655,29 @@
     }
   }
 }
+
+.csc-my-interviews {
+  max-width: 37rem;
+  display: grid;
+  gap: 0.65rem;
+  margin-top: 1.5rem;
+}
+
+.csc-my-interviews-contact {
+  padding: 0.65rem 0.85rem;
+  border-radius: $acc-radius-control;
+  background: $acc-navy-soft;
+}
+
+.csc-my-interviews-list {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.35rem;
+
+  > li {
+    border: 1px solid $acc-line;
+    border-radius: $acc-radius-control;
+  }
+}

@@ -76,6 +76,7 @@ export default function CompanyPicker({
   onCreate,
   multiple = false,
   disabled = false,
+  optionsDisabled = false,
   suggestedName = "",
 }) {
   const id = useId();
@@ -110,9 +111,9 @@ export default function CompanyPicker({
     };
   }, [attempt, disabled, open, query, request, userID]);
 
-  function choose(action) {
-    action();
-    if (multiple) return;
+  async function choose(action, close = !multiple) {
+    const saved = await action();
+    if (saved === false || !close || !input.current) return;
     input.current.focus();
     setValue("");
     setOpen(false);
@@ -190,6 +191,7 @@ export default function CompanyPicker({
               <input
                 type="checkbox"
                 checked={selectedIDs.includes(company.id)}
+                disabled={optionsDisabled}
                 onChange={(event) =>
                   choose(() => onSelect(company, event.target.checked))
                 }
@@ -201,7 +203,11 @@ export default function CompanyPicker({
             <p role="status">No matching companies</p>
           )}
           {result?.companies && !result.exactMatch && onCreate && (
-            <button type="button" onClick={() => choose(() => onCreate(query))}>
+            <button
+              type="button"
+              disabled={optionsDisabled}
+              onClick={() => choose(() => onCreate(query), true)}
+            >
               Add “{query}”
             </button>
           )}

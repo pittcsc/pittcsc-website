@@ -29,7 +29,8 @@
   }
 }
 
-.csc-company-options .csc-company-option {
+.csc-company-options .csc-company-option,
+.csc-my-interviews-list .csc-company-option {
   display: flex;
   align-items: center;
   gap: 0.55rem;
