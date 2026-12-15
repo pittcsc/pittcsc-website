@@ -46,6 +46,8 @@ export default function MemberDirectory({ identity, resumeMode = false }) {
   const [query, setQuery] = useState("");
   const [companyInput, setCompanyInput] = useState(null);
   const [company, setCompany] = useState(null);
+  const [interviewCompanyInput, setInterviewCompanyInput] = useState(null);
+  const [interviewCompany, setInterviewCompany] = useState(null);
   const [alumniInput, setAlumniInput] = useState(false);
   const [alumni, setAlumni] = useState(false);
   const [hasResumeInput, setHasResumeInput] = useState(resumeMode);
@@ -61,6 +63,7 @@ export default function MemberDirectory({ identity, resumeMode = false }) {
   const [retry, setRetry] = useState(0);
   const activeFilterCount =
     Number(Boolean(company)) +
+    Number(Boolean(interviewCompany)) +
     Number(alumni) +
     Number(!resumeMode && hasResume);
 
@@ -98,6 +101,7 @@ export default function MemberDirectory({ identity, resumeMode = false }) {
     const params = new URLSearchParams({ page: String(page) });
     if (query) params.set("q", query);
     if (company) params.set("companyId", company.id);
+    if (interviewCompany) params.set("interviewCompanyId", interviewCompany.id);
     if (alumni) params.set("alumni", "1");
     if (hasResume) params.set("hasResume", "1");
     request(`/members?${params}`, {
@@ -114,7 +118,17 @@ export default function MemberDirectory({ identity, resumeMode = false }) {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [identity.id, request, query, company, alumni, hasResume, page, retry]);
+  }, [
+    identity.id,
+    request,
+    query,
+    company,
+    interviewCompany,
+    alumni,
+    hasResume,
+    page,
+    retry,
+  ]);
 
   useEffect(() => {
     const next = normalize(input);
@@ -131,6 +145,7 @@ export default function MemberDirectory({ identity, resumeMode = false }) {
     setPage(1);
     setQuery(normalize(input));
     setCompany(companyInput);
+    setInterviewCompany(interviewCompanyInput);
     setAlumni(alumniInput);
     setHasResume(hasResumeInput);
     setFiltersOpen(false);
@@ -139,6 +154,8 @@ export default function MemberDirectory({ identity, resumeMode = false }) {
   function clearFilters() {
     setCompanyInput(null);
     setCompany(null);
+    setInterviewCompanyInput(null);
+    setInterviewCompany(null);
     setAlumniInput(false);
     setAlumni(false);
     setHasResumeInput(resumeMode);
@@ -167,7 +184,7 @@ export default function MemberDirectory({ identity, resumeMode = false }) {
                 before submitting.
               </>
             ) : (
-              "Find CSC members by name, current company, or alumni status."
+              "Find CSC members, including people who’ve interviewed at a company you’re interested in."
             )}
           </p>
         </div>
@@ -296,6 +313,27 @@ export default function MemberDirectory({ identity, resumeMode = false }) {
                     setCompanyInput(checked ? value : null)
                   }
                 />
+                {!resumeMode && (
+                  <>
+                    {interviewCompanyInput && (
+                      <SelectedCompany
+                        company={interviewCompanyInput}
+                        onClear={() => setInterviewCompanyInput(null)}
+                      />
+                    )}
+                    <CompanyPicker
+                      label="Interviewed at"
+                      request={request}
+                      userID={identity.id}
+                      selectedIDs={
+                        interviewCompanyInput ? [interviewCompanyInput.id] : []
+                      }
+                      onSelect={(value, checked) =>
+                        setInterviewCompanyInput(checked ? value : null)
+                      }
+                    />
+                  </>
+                )}
                 <div className="csc-directory-filter-actions">
                   <button
                     type="button"
@@ -483,6 +521,14 @@ export default function MemberDirectory({ identity, resumeMode = false }) {
                               {[member.jobTitle, member.currentCompany]
                                 .filter(Boolean)
                                 .join(" · ")}
+                            </small>
+                          )}
+                          {member.interviewedAt && (
+                            <small className="csc-directory-interview-match">
+                              <span className="csc-directory-badge">
+                                Interviewed at {member.interviewedAt}
+                              </span>
+                              <span>View profile</span>
                             </small>
                           )}
                           {(member.isAlumni || member.hasResume) && (

@@ -681,3 +681,15 @@
     border-radius: $acc-radius-control;
   }
 }
+
+.csc-directory-filter-panel .csc-company-picker + .csc-company-picker {
+  margin-top: 0.75rem;
+}
+
+.csc-directory-interview-match {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.75rem;
+  overflow-wrap: anywhere;
+}

@@ -24,6 +24,8 @@ const DirectoryPageSize = 24
 const activeMemberSQL = `p.account_status = 'active' and u.email_confirmed_at is not null
 	and u.deleted_at is null and not u.is_anonymous
 	and (u.banned_until is null or u.banned_until <= now())`
+const sharedContactEmailSQL = `p.details_shared and p.contact_email is not null
+	and lower(p.contact_email) is distinct from lower(u.email)`
 const completeMemberSQL = `p.first_name is not null and p.last_name is not null
 	and p.graduation_year is not null and cardinality(p.majors) > 0`
 
@@ -39,6 +41,7 @@ type DirectoryMember struct {
 	HasResume      bool       `json:"hasResume"`
 	IsAlumni       bool       `json:"isAlumni"`
 	CurrentCompany *string    `json:"currentCompany"`
+	InterviewedAt  *string    `json:"interviewedAt,omitempty"`
 	JobTitle       *string    `json:"jobTitle"`
 	Bio            *string    `json:"bio,omitempty"`
 	ReviewCount    int        `json:"reviewCount,omitempty"`
@@ -75,15 +78,16 @@ type DirectoryPage struct {
 }
 
 type DirectorySearch struct {
-	Name         string
-	Company      string
-	CompanyID    string
-	Alumni       bool
-	HasResume    bool
-	ReviewedByMe bool
-	Sort         string
-	ViewerID     string
-	Page         int
+	Name               string
+	Company            string
+	CompanyID          string
+	InterviewCompanyID string
+	Alumni             bool
+	HasResume          bool
+	ReviewedByMe       bool
+	Sort               string
+	ViewerID           string
+	Page               int
 }
 
 func ParseDirectorySearch(query, company, alumni, rawPage string) (DirectorySearch, error) {
@@ -139,6 +143,9 @@ func (s Store) Directory(ctx context.Context, search DirectorySearch) (Directory
 				and strpos(n.name_key, csc.company_name_key($2)) > 0)
 		)))
 		and ($7 = '' or (p.details_shared and p.current_company_id = nullif($7, '')::uuid))
+		and ($8 = '' or ((` + sharedContactEmailSQL + ` or (p.details_shared and p.linkedin_username is not null))
+			and exists(select 1 from csc.member_interviews i where i.auth_user_id = p.auth_user_id
+				and i.company_id = nullif($8, '')::uuid)))
 		and (not $3 or exists(select 1 from csc.user_roles r
 			where r.auth_user_id = p.auth_user_id and r.role = 'alumni')
 			and p.graduation_year <= extract(year from statement_timestamp() at time zone 'America/New_York')::integer)
@@ -147,7 +154,7 @@ func (s Store) Directory(ctx context.Context, search DirectorySearch) (Directory
 			where rr2.candidate_user_id = p.auth_user_id and rr2.created_by = nullif($6, '')::uuid)))`
 	if err := s.DB.QueryRow(ctx, `select count(*) from csc.profiles p join auth.users u
 		on u.id = p.auth_user_id where `+where,
-		search.Name, search.Company, search.Alumni, search.HasResume, search.ReviewedByMe, search.ViewerID, search.CompanyID).Scan(&result.Total); err != nil {
+		search.Name, search.Company, search.Alumni, search.HasResume, search.ReviewedByMe, search.ViewerID, search.CompanyID, search.InterviewCompanyID).Scan(&result.Total); err != nil {
 		return DirectoryPage{}, err
 	}
 	orderBy := `lower(` + DisplayNameSQL + `), p.auth_user_id`
@@ -168,6 +175,7 @@ func (s Store) Directory(ctx context.Context, search DirectorySearch) (Directory
 		exists(select 1 from csc.user_roles r where r.auth_user_id = p.auth_user_id and r.role = 'alumni')
 		and p.graduation_year <= extract(year from statement_timestamp() at time zone 'America/New_York')::integer,
 		case when p.details_shared then coalesce(company.name, p.current_company) end,
+		(select name from csc.companies where id = nullif($8, '')::uuid),
 		case when p.details_shared then p.job_title end,
 		case when $4 and p.details_shared then p.bio end,
 		coalesce(stats.review_count, 0),
@@ -198,7 +206,7 @@ func (s Store) Directory(ctx context.Context, search DirectorySearch) (Directory
 			)::integer as archive_count where $4
 		) arch on $4
 		where `+where+` order by `+orderBy+`
-		limit $8 offset $9`, search.Name, search.Company, search.Alumni, search.HasResume, search.ReviewedByMe, search.ViewerID, search.CompanyID, DirectoryPageSize, (search.Page-1)*DirectoryPageSize)
+		limit $9 offset $10`, search.Name, search.Company, search.Alumni, search.HasResume, search.ReviewedByMe, search.ViewerID, search.CompanyID, search.InterviewCompanyID, DirectoryPageSize, (search.Page-1)*DirectoryPageSize)
 	if err != nil {
 		return DirectoryPage{}, err
 	}
@@ -207,7 +215,7 @@ func (s Store) Directory(ctx context.Context, search DirectorySearch) (Directory
 		var member DirectoryMember
 		if err := rows.Scan(&member.ID, &member.Name, &member.GraduationYear,
 			&member.Majors, &member.HasAvatar, &member.HasResume, &member.IsAlumni,
-			&member.CurrentCompany, &member.JobTitle, &member.Bio,
+			&member.CurrentCompany, &member.InterviewedAt, &member.JobTitle, &member.Bio,
 			&member.ReviewCount, &member.CommentCount, &member.ResolvedCount,
 			&member.ArchiveCount, &member.ReviewedByMe, &member.LastActivityAt); err != nil {
 			return DirectoryPage{}, err
@@ -233,7 +241,7 @@ func (s Store) PublicMember(ctx context.Context, memberID string, staff bool) (P
 		case when p.details_shared then p.location end,
 		case when p.details_shared then p.bio end,
 		case when p.details_shared then p.personal_website end,
-		case when p.details_shared and lower(p.contact_email) is distinct from lower(u.email) then p.contact_email end,
+		case when `+sharedContactEmailSQL+` then p.contact_email end,
 		p.details_shared and p.offers_coffee,
 		p.details_shared and p.offers_mentorship,
 		p.details_shared and p.offers_referrals,

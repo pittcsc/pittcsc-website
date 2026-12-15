@@ -57,10 +57,10 @@ func TestDirectoryRequiresCompletedVerifiedAccount(t *testing.T) {
 		}
 	}
 	store := &directoryStub{}
-	if w := directoryRequest(store, "/members?q=+Ada++Lovelace+&company=pNc&alumni=1&page=2&companyId="+fixtureMemberID, "valid"); w.Code != 200 || store.search.Name != "Ada Lovelace" || store.search.Company != "pNc" || store.search.CompanyID != fixtureMemberID || !store.search.Alumni || store.search.Page != 2 {
+	if w := directoryRequest(store, "/members?q=+Ada++Lovelace+&company=pNc&alumni=1&page=2&companyId="+fixtureMemberID+"&interviewCompanyId="+fixtureMemberID, "valid"); w.Code != 200 || store.search.Name != "Ada Lovelace" || store.search.Company != "pNc" || store.search.CompanyID != fixtureMemberID || store.search.InterviewCompanyID != fixtureMemberID || !store.search.Alumni || store.search.Page != 2 {
 		t.Fatalf("directory search failed: %d, %+v", w.Code, store.search)
 	}
-	for _, path := range []string{"/members?page=wrong", "/members?companyId=bad", "/members?alumni=staff", "/members?company=" + strings.Repeat("x", 161)} {
+	for _, path := range []string{"/members?page=wrong", "/members?companyId=bad", "/members?interviewCompanyId=bad", "/members?alumni=staff", "/members?company=" + strings.Repeat("x", 161)} {
 		if w := directoryRequest(store, path, "valid"); w.Code != 400 {
 			t.Fatalf("invalid filter accepted: %s %d", path, w.Code)
 		}

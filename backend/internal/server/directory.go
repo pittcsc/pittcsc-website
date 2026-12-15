@@ -59,7 +59,9 @@ func registerDirectoryRoutes(mux *http.ServeMux, authentication authenticator, p
 			return
 		}
 		search.CompanyID = params.Get("companyId")
-		if search.CompanyID != "" && !profile.ValidCompanyID(search.CompanyID) {
+		search.InterviewCompanyID = params.Get("interviewCompanyId")
+		if (search.CompanyID != "" && !profile.ValidCompanyID(search.CompanyID)) ||
+			(search.InterviewCompanyID != "" && !profile.ValidCompanyID(search.InterviewCompanyID)) {
 			writeDirectoryError(w, profile.ErrInvalidSearch)
 			return
 		}
