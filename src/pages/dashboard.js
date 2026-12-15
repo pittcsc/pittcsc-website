@@ -92,14 +92,9 @@ export default function Dashboard({ location }) {
     location.pathname,
   );
 
-  // My Account offers the website link; status screens keep it so users are
-  // never stuck. The account editor controls when logout is available.
+  // Status screens keep the website link while the signed-in header is absent.
   return (
-    <AuthFrame
-      dashboard
-      websiteLink={!authenticated || account}
-      flat={authenticated && isResumeReviews}
-    >
+    <AuthFrame dashboard websiteLink={!authenticated}>
       {authenticated &&
       !auth.identity.complete &&
       !account &&

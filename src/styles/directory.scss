@@ -1,7 +1,10 @@
-@import "./helpers/account-tokens";
+@import "./helpers/crm";
 
-.csc-auth:has(.csc-member-directory, .csc-member-profile) .csc-auth-cardwrap {
-  max-width: 72rem;
+.csc-auth:has(.csc-member-directory) {
+  @include crm-open-page;
+}
+.csc-auth:has(.csc-member-profile) .csc-auth-cardwrap {
+  max-width: $crm-page-width;
 }
 .csc-directory-search {
   margin: 1.5rem 0;
@@ -28,8 +31,8 @@
   align-items: center;
   justify-content: center;
   gap: 0.65rem;
-  min-height: 52px;
-  border: 1.5px solid $acc-border;
+  min-height: $crm-control-height;
+  border: 1px solid $acc-line;
   background: #fff;
   color: $acc-ink;
 }
@@ -375,12 +378,11 @@
   }
 }
 .csc-directory-member {
+  @include crm-panel;
   display: flex;
   align-items: center;
   gap: 1rem;
   padding: 1rem;
-  border: 1px solid #d7dce5;
-  border-radius: 0.75rem;
   color: inherit;
   text-decoration: none;
 }
@@ -421,40 +423,28 @@
   height: 100%;
   object-fit: cover;
 }
-.csc-auth .csc-directory-pages {
-  @include acc-chevron-nav;
-
-  > span {
-    font-size: 1.25rem;
-    font-weight: 700;
-    white-space: nowrap;
-  }
-}
 /* -------------------------------------------------------------- profile --- */
 
 .csc-auth:has(.csc-member-profile) .csc-auth-card {
   overflow: hidden;
 }
 .csc-member-profile {
-  --csc-profile-bleed: 2.75rem;
   display: flex;
   flex-direction: column;
   gap: 1.75rem;
-
-  @media (max-width: 600px) {
-    --csc-profile-bleed: 1.75rem;
-  }
 }
 // Nested so these beat the generic `.csc-auth h2` / `p` rules in auth.scss.
 .csc-member-profile {
   .csc-profile-banner {
     height: 8.5rem;
-    margin: calc(-1 * var(--csc-profile-bleed))
-      calc(-1 * var(--csc-profile-bleed)) 0;
-    padding: 1rem var(--csc-profile-bleed);
+    margin: calc(-1 * #{$crm-frame-padding}) calc(-1 * #{$crm-frame-padding}) 0;
+    padding: 1rem $crm-frame-padding;
     background-color: $acc-ink;
-    background-image: radial-gradient(#ffffff2e 1px, transparent 1.5px);
-    background-size: 18px 18px;
+    background-image: repeating-linear-gradient(
+      90deg,
+      #ffffff14 0 1px,
+      transparent 1px 4rem
+    );
     box-sizing: border-box;
   }
   .csc-profile-heading {

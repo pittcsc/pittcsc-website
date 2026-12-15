@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { navigate } from "gatsby";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faCircleCheck } from "@fortawesome/free-solid-svg-icons";
 import { getAuthClient } from "../../lib/auth/client";
 import { createAccountClient } from "../../lib/account/client.mjs";
 import {
@@ -751,7 +753,7 @@ export default function MyAccount({ identity, onSaved, onLogout, returnTo }) {
     <div
       className={`csc-account${guided === false ? " csc-account--editor" : ""}`}
     >
-      <header className="csc-account-heading">
+      <header className="csc-crm-heading">
         <h1>My Account</h1>
         <p>Your profile, files, and account settings.</p>
       </header>
@@ -767,11 +769,18 @@ export default function MyAccount({ identity, onSaved, onLogout, returnTo }) {
       ) : (
         <>
           <div className="csc-account-card csc-account-summary">
-            <div className="csc-account-completion">
+            <div
+              className={`csc-account-completion${profile.complete ? " is-complete" : ""}`}
+            >
               <strong>
-                {profile.complete
-                  ? "Profile complete"
-                  : "Complete your profile"}
+                {profile.complete ? (
+                  <>
+                    <FontAwesomeIcon icon={faCircleCheck} aria-hidden="true" />{" "}
+                    Profile complete
+                  </>
+                ) : (
+                  "Complete your profile"
+                )}
               </strong>
               {!profile.complete && !guided && (
                 <p>

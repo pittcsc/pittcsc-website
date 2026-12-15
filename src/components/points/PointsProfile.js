@@ -218,10 +218,10 @@ export default function PointsProfile({
       aria-labelledby={submissionsPage ? "submissions-title" : "points-title"}
     >
       {submissionsPage ? (
-        <div className="csc-points-submissions-heading">
+        <header className="csc-crm-heading">
           <h1 id="submissions-title">Your submissions</h1>
           <p>Your submitted links, newest first.</p>
-        </div>
+        </header>
       ) : (
         <div className="csc-points-heading">
           <div>
@@ -290,7 +290,10 @@ export default function PointsProfile({
       {categories && data && (
         <>
           {showForm && (
-            <section aria-labelledby="point-form-title">
+            <section
+              className="csc-points-submit-panel"
+              aria-labelledby="point-form-title"
+            >
               <h2 id="point-form-title">Submit an activity</h2>
               <form className="csc-points-form" onSubmit={submit}>
                 <div className="csc-points-form-row">
@@ -360,7 +363,7 @@ export default function PointsProfile({
                   </label>
                   <textarea
                     id="point-summary"
-                    rows={5}
+                    rows={2}
                     value={summary}
                     onChange={(event) => setSummary(event.target.value)}
                     aria-describedby={
@@ -388,27 +391,33 @@ export default function PointsProfile({
                     )}
                   </div>
                 </div>
-                {hasURL && (
-                  <label className="csc-points-affirm">
-                    <input
-                      type="checkbox"
-                      checked={affirmed}
-                      onChange={(event) => setAffirmed(event.target.checked)}
-                      required
-                    />
-                    I completed this activity. The linked submission or
-                    contribution is mine, and the link is public where required.
-                  </label>
-                )}
-                <button
-                  type="submit"
-                  className="csc-points-submit"
-                  disabled={
-                    busy || !category || !validURL || !validSummary || !affirmed
-                  }
-                >
-                  {busy ? "Saving…" : "Submit link"}
-                </button>
+                <div className="csc-points-form-footer">
+                  {hasURL && (
+                    <label className="csc-points-affirm">
+                      <input
+                        type="checkbox"
+                        checked={affirmed}
+                        onChange={(event) => setAffirmed(event.target.checked)}
+                        required
+                      />
+                      I completed this activity. The linked submission or
+                      contribution is mine, and the link is public where
+                      required.
+                    </label>
+                  )}
+                  <button
+                    type="submit"
+                    disabled={
+                      busy ||
+                      !category ||
+                      !validURL ||
+                      !validSummary ||
+                      !affirmed
+                    }
+                  >
+                    {busy ? "Saving…" : "Submit link"}
+                  </button>
+                </div>
               </form>
             </section>
           )}

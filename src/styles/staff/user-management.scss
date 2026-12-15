@@ -1,4 +1,4 @@
-@import "../helpers/account-tokens";
+@import "../helpers/crm";
 
 .csc-auth .csc-staff-users {
   .csc-staff-search {
@@ -33,14 +33,18 @@
   }
 
   .csc-staff-members {
+    @include crm-panel;
     margin: 0.75rem 0 0;
     padding: 0;
     list-style: none;
   }
 
   .csc-staff-member {
-    padding: 1rem 0;
-    border-top: 1px solid $acc-hairline;
+    padding: 1rem;
+
+    & + .csc-staff-member {
+      border-top: 1px solid $crm-line;
+    }
   }
 
   .csc-staff-member-row {

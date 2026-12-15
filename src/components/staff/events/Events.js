@@ -147,13 +147,10 @@ export default function Events({ identity, request, revalidate, search = "" }) {
       ) : (
         <>
           <StaffBreadcrumb current="Events" />
-          <div className="csc-events-heading">
-            <div>
-              <h1 ref={headingRef} tabIndex={-1}>
-                Events
-              </h1>
-              <p>Plan and manage CSC events by semester.</p>
-            </div>
+          <div className="csc-events-heading csc-crm-heading">
+            <h1 ref={headingRef} tabIndex={-1}>
+              Events
+            </h1>
             <button onClick={() => startEvent()}>New event</button>
           </div>
           <nav className="csc-events-semester-nav" aria-label="Event semesters">
@@ -561,7 +558,7 @@ function EventEditor({
           {semesterLabel(semester)}
         </button>
       </StaffBreadcrumb>
-      <div className="csc-events-heading">
+      <div className="csc-events-heading csc-crm-heading">
         <div>
           <h1 ref={headingRef} tabIndex={-1}>
             {heading}

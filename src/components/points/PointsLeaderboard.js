@@ -74,7 +74,9 @@ export default function PointsLeaderboard({ identity }) {
 
   return (
     <div className="csc-points-leaderboards">
-      <h1>Points</h1>
+      <header className="csc-crm-heading">
+        <h1>Points</h1>
+      </header>
       <PointsProfile
         identity={identity}
         variant="points"

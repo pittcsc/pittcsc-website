@@ -4,12 +4,11 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faComment, faFilePdf } from "@fortawesome/free-regular-svg-icons";
 import {
   faArrowUpFromBracket,
-  faChevronLeft,
-  faChevronRight,
   faShareNodes,
 } from "@fortawesome/free-solid-svg-icons";
 import { getAuthClient } from "../../lib/auth/client";
 import { createAccountClient } from "../../lib/account/client.mjs";
+import Pagination from "../auth/Pagination";
 import MemberLink from "./MemberLink";
 import MemberAvatar from "./MemberAvatar";
 import ResumeReviewModal from "../resume-review/ResumeReviewModal";
@@ -149,7 +148,7 @@ export default function MemberDirectory({ identity, resumeMode = false }) {
 
   return (
     <section className="csc-member-directory">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="csc-crm-heading flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1>{resumeMode ? "Resume Reviews" : "Members"}</h1>
           <p>
@@ -493,27 +492,12 @@ export default function MemberDirectory({ identity, resumeMode = false }) {
               </ul>
             )}
             {result.total > result.pageSize && (
-              <nav className="csc-directory-pages" aria-label="Member pages">
-                <button
-                  type="button"
-                  aria-label="Previous page"
-                  disabled={page <= 1}
-                  onClick={() => setPage(page - 1)}
-                >
-                  <FontAwesomeIcon icon={faChevronLeft} aria-hidden="true" />
-                </button>
-                <span aria-live="polite">
-                  Page {page} of {Math.ceil(result.total / result.pageSize)}
-                </span>
-                <button
-                  type="button"
-                  aria-label="Next page"
-                  disabled={page * result.pageSize >= result.total}
-                  onClick={() => setPage(page + 1)}
-                >
-                  <FontAwesomeIcon icon={faChevronRight} aria-hidden="true" />
-                </button>
-              </nav>
+              <Pagination
+                label="Member pages"
+                page={page}
+                pageCount={Math.ceil(result.total / result.pageSize)}
+                onPageChange={setPage}
+              />
             )}
           </>
         )

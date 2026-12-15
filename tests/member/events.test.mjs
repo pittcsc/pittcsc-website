@@ -1,31 +1,48 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  eventDateBadge,
   eventExcerpt,
-  formatEventRange,
+  formatEventTimes,
   isInProgress,
 } from "../../src/lib/member/events.mjs";
 
-test("member event times stay in New York across daylight saving time", () => {
-  const range = formatEventRange({
-    startsAt: "2026-07-10T22:00:00Z",
-    endsAt: "2026-07-10T23:00:00Z",
+test("event card dates use Pittsburgh's calendar day, even across a UTC month boundary", () => {
+  assert.deepEqual(eventDateBadge("2027-01-01T03:30:00Z"), {
+    weekday: "Thu",
+    month: "Dec",
+    day: "31",
+    label: "Thu, Dec 31, 2026",
   });
-  assert.match(range, /Jul 10, 2026, 6:00 PM EDT/);
-  assert.match(range, /6:00 PM EDT – 7:00 PM EDT/);
-  assert.match(
-    formatEventRange({
-      startsAt: "2027-01-10T22:00:00Z",
-      endsAt: "2027-01-10T23:00:00Z",
+  assert.deepEqual(eventDateBadge("2027-01-01T06:00:00Z"), {
+    weekday: "Fri",
+    month: "Jan",
+    day: "1",
+    label: "Fri, Jan 1, 2027",
+  });
+});
+
+test("the clock row shows only the time range, including changes in Eastern offset", () => {
+  assert.equal(
+    formatEventTimes({
+      startsAt: "2026-07-10T22:00:00Z",
+      endsAt: "2026-07-10T23:00:00Z",
     }),
-    /5:00 PM EST.*6:00 PM EST/,
+    "6:00 PM EDT – 7:00 PM EDT",
   );
-  assert.match(
-    formatEventRange({
+  assert.equal(
+    formatEventTimes({
       startsAt: "2027-01-11T04:00:00Z",
       endsAt: "2027-01-11T06:00:00Z",
     }),
-    /Jan 10, 2027.*Jan 11, 2027/,
+    "11:00 PM EST – 1:00 AM EST",
+  );
+  assert.equal(
+    formatEventTimes({
+      startsAt: "2026-11-01T05:30:00Z",
+      endsAt: "2026-11-01T06:30:00Z",
+    }),
+    "1:30 AM EDT – 1:30 AM EST",
   );
 });
 

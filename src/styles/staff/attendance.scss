@@ -1,4 +1,4 @@
-@import "../helpers/account-tokens";
+@import "../helpers/crm";
 
 html:has(.csc-staff-attendance) {
   scrollbar-gutter: stable;
@@ -26,9 +26,8 @@ html:has(.csc-staff-attendance) {
   }
 
   .csc-attendance-table {
+    @include crm-panel;
     overflow-x: auto;
-    border: 1px solid $acc-hairline;
-    border-radius: 0.75rem;
   }
 
   table {
@@ -48,8 +47,8 @@ html:has(.csc-staff-attendance) {
   }
 
   thead {
-    background: $acc-mist;
-    color: $acc-navy;
+    background: $crm-subtle;
+    color: $acc-body;
   }
 
   thead th {
@@ -94,7 +93,6 @@ html:has(.csc-staff-attendance) {
     padding: 1rem;
   }
 
-  .csc-attendance-pages,
   .csc-attendance-error {
     display: flex;
     flex-wrap: wrap;

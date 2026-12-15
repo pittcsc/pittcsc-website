@@ -18,6 +18,7 @@ import {
   resumeReviewViewportMessage,
   useResumeReviewViewport,
 } from "../../lib/resume-review/viewport.mjs";
+import Pagination from "../auth/Pagination";
 import MemberLink from "../member/MemberLink";
 import MemberAvatar from "../member/MemberAvatar";
 import ResumeReviewModal from "./ResumeReviewModal";
@@ -321,7 +322,7 @@ function ResumeReviewsWorkspace({ identity }) {
 
   return (
     <section className="csc-rrb">
-      <header className="csc-rrb-header">
+      <header className="csc-rrb-header csc-crm-heading">
         <div className="csc-rrb-header-copy">
           <h1>Resume Reviews</h1>
           <p className="csc-rrb-subtitle">
@@ -760,27 +761,12 @@ function ResumeReviewsWorkspace({ identity }) {
               )}
 
               {result.total > result.pageSize && (
-                <nav className="csc-rrb-pages" aria-label="Resume pages">
-                  <button
-                    type="button"
-                    className="csc-rrb-control-btn"
-                    disabled={page <= 1}
-                    onClick={() => setPage(page - 1)}
-                  >
-                    Previous
-                  </button>
-                  <span className="csc-rrb-meta">
-                    Page {page} of {Math.ceil(result.total / result.pageSize)}
-                  </span>
-                  <button
-                    type="button"
-                    className="csc-rrb-control-btn"
-                    disabled={page * result.pageSize >= result.total}
-                    onClick={() => setPage(page + 1)}
-                  >
-                    Next
-                  </button>
-                </nav>
+                <Pagination
+                  label="Resume pages"
+                  page={page}
+                  pageCount={Math.ceil(result.total / result.pageSize)}
+                  onPageChange={setPage}
+                />
               )}
             </>
           )}

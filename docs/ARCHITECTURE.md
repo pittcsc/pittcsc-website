@@ -42,8 +42,8 @@ The public website remains accessible to everyone, including signed-in users. Si
   profile setup.
 - Only its navbar displays **Staff**, and only for active users with the staff role.
   The staff page has an API-verified access check, member search, and role editing.
-- On My Account, a **Back to Website** link returns to the public site without
-  signing out, and a logout button signs out. Other dashboard pages omit both.
+- The signed-in header's Pitt CSC logo returns to the public site without
+  signing out. My Account has the logout button.
 - Logging out clears the local session and private UI state, then returns to `/`.
 
 Initial route structure:

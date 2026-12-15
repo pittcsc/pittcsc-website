@@ -163,15 +163,8 @@ export default function PointClaims({ identity, request, search = "" }) {
           </button>
         ) : null}
       </StaffBreadcrumb>
-      <div className="csc-staff-points-heading">
-        <div>
-          <h1>Point claims</h1>
-          <p>
-            {visualize
-              ? "Awarded points by activity and by member."
-              : "Review submitted links, correct mistakes, or reverse invalid awards. Members earn points as soon as they submit."}
-          </p>
-        </div>
+      <header className="csc-staff-points-heading csc-crm-heading">
+        <h1>Point claims</h1>
         <button
           type="button"
           className="csc-staff-points-switch"
@@ -179,7 +172,7 @@ export default function PointClaims({ identity, request, search = "" }) {
         >
           {visualize ? "Back" : "Visualize"}
         </button>
-      </div>
+      </header>
       {visualize ? (
         <>
           {chartError && (

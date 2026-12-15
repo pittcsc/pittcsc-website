@@ -10,7 +10,11 @@ import { fileURLToPath } from "node:url";
 import { parse } from "dotenv";
 import { createClient } from "@supabase/supabase-js";
 import { localServiceRoleKey } from "./local-dev.mjs";
-import { eventForm, eventSaveFields } from "../src/lib/staff/events.mjs";
+import {
+  eventForm,
+  eventSaveFields,
+  localEventTime,
+} from "../src/lib/staff/events.mjs";
 import { semesterWeeks } from "../src/lib/staff/semesters.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -510,6 +514,63 @@ async function seedSemesterDrafts(apiURL, staffToken) {
   }
 }
 
+async function seedUpcomingEvents(apiURL, staffToken) {
+  const calendar = await apiRequest(apiURL, "/staff/events", staffToken);
+  check(calendar.ok, "Could not check whether demo events can be published.");
+  // Even a local API can be configured with an external calendar.
+  if ((await calendar.json()).calendarEnabled !== false) return;
+
+  const samples = [
+    {
+      title: "[Demo] Git workshop",
+      location: "Sennott Square 5317",
+      description:
+        "Practice branches, pull requests, and resolving a merge conflict in a small group.",
+      offset: 0,
+    },
+    {
+      title: "[Demo] Foundry project night",
+      location: "Sennott Square 5505",
+      description:
+        "Bring a project or pair up with someone working on their next idea.",
+      offset: 2,
+      foundryEvent: true,
+    },
+    {
+      title: "[Demo] Alumni tech talk",
+      location: "Sennott Square 5317",
+      description:
+        "Meet Pitt alumni and hear what their first year in industry was like.",
+      offset: 4,
+    },
+  ];
+  // Each week's fixtures get their own IDs so earlier check-ins stay with
+  // the event they were recorded for. Base the dates on Pitt's calendar day.
+  const today = localEventTime(new Date()).slice(0, 10);
+  const monday = new Date(`${today}T00:00:00Z`);
+  monday.setUTCDate(monday.getUTCDate() + 1 + ((7 - monday.getUTCDay()) % 7));
+  for (const { offset, ...sample } of samples) {
+    const day = new Date(monday);
+    day.setUTCDate(day.getUTCDate() + offset);
+    const date = day.toISOString().slice(0, 10);
+    const id = `00000000-0000-4000-8000-c5c1${date.replaceAll("-", "")}`;
+    const path = `/staff/events/${id}`;
+    const existing = await apiRequest(apiURL, path, staffToken);
+    if (existing.ok) continue;
+    check(existing.status === 404, "Could not check a demo event.");
+    const fields = eventSaveFields({ ...eventForm(), ...sample, date });
+    const saved = await apiRequest(apiURL, path, staffToken, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(fields),
+    });
+    check(
+      saved.ok || saved.status === 409,
+      `Could not save an upcoming demo event (${saved.status}).`,
+    );
+  }
+}
+
 export async function seedLocalAccounts(config = readLocalSeedConfig()) {
   localOrigin(config.authURL);
   localOrigin(config.apiURL);
@@ -628,6 +689,7 @@ export async function seedLocalAccounts(config = readLocalSeedConfig()) {
   }
 
   await seedSemesterDrafts(config.apiURL, staffToken);
+  await seedUpcomingEvents(config.apiURL, staffToken);
   const seededReviews = await seedResumeReviews(
     config.apiURL,
     sessions.get("csc-demo-foundry@pitt.edu"),

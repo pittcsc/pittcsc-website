@@ -40,7 +40,11 @@ test(
         </style>
         <div class="csc-auth-layout">
           <header class="csc-auth-header csc-auth-header--menu">
-            <a class="csc-auth-logo" href="/"><img alt="CSC at Pitt" width="64" height="49"></a>
+            <a class="csc-auth-logo" href="/" aria-label="Pitt CSC website">
+              <img alt="" width="64" height="49">
+              <img class="csc-auth-logo-tile" alt="" width="44" height="44">
+              <span class="csc-auth-wordmark">Pitt CSC</span>
+            </a>
             <button class="csc-auth-menu-toggle" type="button">Menu</button>
             <nav><a class="csc-auth-account" href="/dashboard/account">My Account</a></nav>
           </header>
@@ -59,7 +63,7 @@ test(
           };
           const snapshot = () => JSON.stringify([
             bounds(".csc-auth-header"),
-            bounds(".csc-auth-logo img"),
+            bounds(".csc-auth-logo"),
             bounds(".csc-auth-header nav"),
             bounds(".csc-auth-menu-toggle"),
             bounds(".csc-auth-account"),
@@ -72,15 +76,16 @@ test(
             '<section class="csc-foundry"><h1>Foundry</h1></section>';
           if (snapshot() !== dashboard) throw Error("Foundry changed the shared navbar");
           const headerBackground = style(".csc-auth-header", "backgroundColor");
-          if (headerBackground !== "rgb(13, 19, 38)" || headerBackground !== style(".csc-auth", "backgroundColor")) {
+          if (headerBackground !== "rgb(13, 19, 38)" || headerBackground !== style(".csc-auth-layout", "backgroundColor")) {
             throw Error("The Foundry navbar should match the dark page background");
           }
           if (style(".csc-auth-header", "color") !== "rgb(243, 244, 250)") {
             throw Error("The dark navbar needs light navigation text");
           }
-          const tile = getComputedStyle(document.querySelector(".csc-auth-logo"), "::after");
-          if (tile.position !== "absolute" || tile.width !== tile.height || tile.width !== "48px") {
-            throw Error("The dark navbar logo needs a square tile outside the layout flow");
+          const dimensions = bounds(".csc-auth-logo-tile");
+          if (dimensions[2] !== 36 || dimensions[2] !== dimensions[3] ||
+              style(".csc-auth-logo img:not(.csc-auth-logo-tile)", "display") !== "none") {
+            throw Error("The dark navbar should show the square logo in place of the light mark");
           }
           document.body.dataset.layout = "consistent";
         </script>`,

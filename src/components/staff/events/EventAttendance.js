@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faDownload } from "@fortawesome/free-solid-svg-icons";
 import { faCopy } from "@fortawesome/free-regular-svg-icons";
+import Pagination from "../../auth/Pagination";
 import MemberLink from "../../member/MemberLink";
 import { eventPath } from "../../../lib/staff/events.mjs";
 import {
@@ -254,25 +255,12 @@ export default function EventAttendance({ record, identity, request, denied }) {
               </ol>
             )}
             {(page > 1 || roster.hasMore) && (
-              <nav className="csc-auth-actions" aria-label="Attendance pages">
-                <button
-                  type="button"
-                  className="csc-auth-secondary"
-                  disabled={page === 1}
-                  onClick={() => setPage(page - 1)}
-                >
-                  Previous
-                </button>
-                <span>Page {page}</span>
-                <button
-                  type="button"
-                  className="csc-auth-secondary"
-                  disabled={!roster.hasMore}
-                  onClick={() => setPage(page + 1)}
-                >
-                  Next
-                </button>
-              </nav>
+              <Pagination
+                label="Attendance pages"
+                page={page}
+                hasMore={Boolean(roster.hasMore)}
+                onPageChange={setPage}
+              />
             )}
           </>
         )}

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { eventSchedule } from "../../../lib/staff/events.mjs";
+import Pagination from "../../auth/Pagination";
 
 const statuses = [
   ["", "All"],
@@ -176,31 +177,16 @@ export default function EventTemplatePicker({
         )}
       </div>
       {(page > 1 || results?.hasMore) && (
-        <nav className="csc-auth-actions" aria-label="Template pages">
-          <button
-            type="button"
-            className="csc-auth-secondary"
-            disabled={!results || page === 1}
-            onClick={() => {
-              resetResults();
-              setPage((n) => n - 1);
-            }}
-          >
-            Previous
-          </button>
-          <span>Page {page}</span>
-          <button
-            type="button"
-            className="csc-auth-secondary"
-            disabled={!results?.hasMore}
-            onClick={() => {
-              resetResults();
-              setPage((n) => n + 1);
-            }}
-          >
-            Next
-          </button>
-        </nav>
+        <Pagination
+          label="Template pages"
+          page={page}
+          hasMore={Boolean(results?.hasMore)}
+          disabled={!results}
+          onPageChange={(nextPage) => {
+            resetResults();
+            setPage(nextPage);
+          }}
+        />
       )}
     </dialog>
   );

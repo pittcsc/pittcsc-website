@@ -138,8 +138,11 @@ export default function Attendance({ location }) {
         <p role="status">Taking you to profile setup…</p>
       ) : (
         <>
-          <h1>{currentEvent?.title || "Event attendance"}</h1>
-          {currentEvent?.foundryEvent && <p>Foundry event</p>}
+          <header className="csc-crm-heading">
+            {currentEvent && <p className="csc-crm-kicker">Event check-in</p>}
+            <h1>{currentEvent?.title || "Event attendance"}</h1>
+            {currentEvent?.foundryEvent && <p>Foundry event</p>}
+          </header>
           {loading ? (
             <p role="status">Loading event…</p>
           ) : (
