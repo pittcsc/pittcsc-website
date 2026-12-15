@@ -54,3 +54,32 @@ export function canDeleteChatMessage(message, identity) {
   if (message.authorId === identity.id) return true;
   return Array.isArray(identity.roles) && identity.roles.includes("staff");
 }
+
+// Sorts chat messages into the one place where each is shown, so a member
+// never has to look in two tabs for the same conversation.
+// - threads: replies under a feedback comment that the open review shows.
+// - general: standalone messages for the Discussion tab. This includes a reply
+//   whose comment no longer exists, marked `orphan`, so it is not lost.
+// A reply to feedback in a different review is in neither: it shows under its
+// comment when the member opens that review.
+export function splitChatMessages(
+  messages,
+  { commentIds = [], reviewId = "", reviewIds = [] } = {},
+) {
+  const shown = new Set(commentIds);
+  const otherReviews = new Set(reviewIds.filter((id) => id && id !== reviewId));
+  const threads = new Map();
+  const general = [];
+  for (const message of messages || []) {
+    if (!message?.commentId) {
+      general.push(message);
+    } else if (shown.has(message.commentId)) {
+      const thread = threads.get(message.commentId) || [];
+      thread.push(message);
+      threads.set(message.commentId, thread);
+    } else if (!otherReviews.has(message.commentReviewId)) {
+      general.push({ ...message, orphan: true });
+    }
+  }
+  return { threads, general };
+}

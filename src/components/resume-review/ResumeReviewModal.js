@@ -12,7 +12,6 @@ import {
   faArrowLeft,
   faCheck,
   faCommentMedical,
-  faComments,
   faLock,
   faMoon,
   faPen,
@@ -49,10 +48,10 @@ import {
   resumeReviewViewportMessage,
   useResumeReviewViewport,
 } from "../../lib/resume-review/viewport.mjs";
-import { buildCommentExcerpt } from "../../lib/resume-review/chat.mjs";
+import { splitChatMessages } from "../../lib/resume-review/chat.mjs";
 import MarkupToolbar from "./MarkupToolbar";
 import PdfCanvasViewer from "./PdfCanvasViewer";
-import ReviewChatPanel from "./ReviewChatPanel";
+import useReviewChat from "./useReviewChat";
 import ReviewSidebar from "./ReviewSidebar";
 import ShareAndExportBar from "./ShareAndExportBar";
 import "../../styles/resume-review.scss";
@@ -207,18 +206,6 @@ function ResumeReviewDialog({
   const [dismissedSuggestions, setDismissedSuggestions] = useState([]);
   const [xrayPreview, setXrayPreview] = useState(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [isSmallScreen, setIsSmallScreen] = useState(() =>
-    typeof window !== "undefined"
-      ? window.matchMedia("(max-width: 980px)").matches
-      : false,
-  );
-  const [chatCollapsed, setChatCollapsed] = useState(() =>
-    typeof window !== "undefined"
-      ? window.matchMedia("(max-width: 980px)").matches
-      : false,
-  );
-  const [chatMessageCount, setChatMessageCount] = useState(0);
-  const [linkedChatComment, setLinkedChatComment] = useState(null);
   const [extractedPages, setExtractedPages] = useState({});
 
   const [pendingAnchor, setPendingAnchor] = useState(null);
@@ -542,15 +529,6 @@ function ResumeReviewDialog({
     dialog.showModal();
     return () => dialog.close();
   }, [fits]);
-
-  useEffect(() => {
-    if (typeof window === "undefined") return undefined;
-    const media = window.matchMedia("(max-width: 980px)");
-    const onChange = (event) => setIsSmallScreen(event.matches);
-    setIsSmallScreen(media.matches);
-    media.addEventListener("change", onChange);
-    return () => media.removeEventListener("change", onChange);
-  }, []);
 
   const fetchResumeVersion = useCallback(
     async (assetId, signal) => {
@@ -1030,6 +1008,46 @@ function ResumeReviewDialog({
       displayQuotedFeedback(reviewState, reviewMeta?.quotes, omittedQuoteIds),
     [reviewState, reviewMeta?.quotes, omittedQuoteIds],
   );
+  // A share link has no member session, so it never shows the conversation.
+  const chatEnabled = !isSharedMode && Boolean(identity?.id);
+  const chat = useReviewChat({
+    candidateUserId: reviewMeta?.candidateUserId || memberId,
+    identity,
+    request,
+    enabled: chatEnabled,
+  });
+  const openReviewId = selectedReviewId || reviewMeta?.id || "";
+  const chatSplit = useMemo(
+    () =>
+      splitChatMessages(chat.messages, {
+        commentIds: displayedReviewState.comments.map((comment) => comment.id),
+        reviewId: openReviewId,
+        reviewIds: (reviewMeta?.reviews || []).map((review) => review.id),
+      }),
+    [
+      chat.messages,
+      displayedReviewState.comments,
+      openReviewId,
+      reviewMeta?.reviews,
+    ],
+  );
+  // Mark the conversation read only when its newest message is on screen:
+  // a reply shows in Feedback, a standalone message in Discussion. Reading
+  // one tab must not cancel the reminder for a message in the other.
+  const newestChat = chat.messages[chat.messages.length - 1];
+  const newestChatTab = !newestChat
+    ? ""
+    : chatSplit.general.some((message) => message.id === newestChat.id)
+      ? "discussion"
+      : chatSplit.threads.get(newestChat.commentId)
+        ? "comments"
+        : "";
+  const newestChatSeen =
+    !sidebarCollapsed && newestChatTab !== "" && newestChatTab === activeTab;
+  const markChatRead = chat.markRead;
+  useEffect(() => {
+    if (newestChat?.id && newestChatSeen) markChatRead();
+  }, [newestChat?.id, newestChatSeen, markChatRead]);
   const displayedAudio = (reviewMeta?.audioNotes || []).filter(
     (note) =>
       !note.quoted ||
@@ -1296,21 +1314,6 @@ function ResumeReviewDialog({
           )}
 
           <div className="csc-rr-header-actions">
-            {!isSharedMode && identity?.id && (
-              <button
-                type="button"
-                className={`csc-rr-btn ${!chatCollapsed ? "is-active" : "is-subtle"}`}
-                onClick={() => setChatCollapsed((collapsed) => !collapsed)}
-                aria-pressed={!chatCollapsed}
-                title={chatCollapsed ? "Open chat panel" : "Hide chat panel"}
-              >
-                <FontAwesomeIcon icon={faComments} />
-                Chat
-                {chatCollapsed && chatMessageCount > 0 && (
-                  <span className="csc-rr-tab-count">{chatMessageCount}</span>
-                )}
-              </button>
-            )}
             <ShareAndExportBar
               pdfBytes={pdfBytes}
               reviewState={displayedReviewState}
@@ -1354,38 +1357,9 @@ function ResumeReviewDialog({
         <div
           className={`csc-rr-body ${sidebarSide === "left" ? "is-sidebar-left" : ""} ${
             sidebarCollapsed ? "is-sidebar-collapsed" : ""
-          } ${!isSharedMode && identity?.id && !chatCollapsed ? "has-chat-open" : ""}`}
+          }`}
           style={{ "--rr-sidebar-width": `${sidebarWidth}px` }}
         >
-          {!isSharedMode && identity?.id && !chatCollapsed && (
-            <ReviewChatPanel
-              candidateUserId={reviewMeta?.candidateUserId || memberId}
-              candidateName={candidateDisplayName}
-              identity={identity}
-              request={request}
-              comments={displayedReviewState.comments}
-              reviewId={selectedReviewId || reviewMeta?.id || ""}
-              linkedComment={linkedChatComment}
-              onSelectLinkedComment={setLinkedChatComment}
-              onClearLinkedComment={() => setLinkedChatComment(null)}
-              onJumpToComment={(commentId, commentReviewId) => {
-                if (
-                  commentReviewId &&
-                  commentReviewId !== (selectedReviewId || reviewMeta?.id) &&
-                  reviewMeta?.reviews?.some((r) => r.id === commentReviewId)
-                ) {
-                  void handleSelectReview(commentReviewId);
-                }
-                setSidebarCollapsed(false);
-                setActiveTab("comments");
-                setActiveCommentId(commentId);
-                if (isSmallScreen) setChatCollapsed(true);
-              }}
-              onCollapse={() => setChatCollapsed(true)}
-              onMessagesCountChange={setChatMessageCount}
-              isSmallScreen={isSmallScreen}
-            />
-          )}
           {loading ? (
             <div className="csc-rr-stage">
               <div className="csc-rr-empty" role="status">
@@ -1688,14 +1662,11 @@ function ResumeReviewDialog({
             request={request}
             userID={identity?.id}
             isSharedMode={isSharedMode}
-            onAskInChat={(comment) => {
-              setLinkedChatComment({
-                id: comment.id,
-                reviewId: selectedReviewId || reviewMeta?.id || "",
-                excerpt: buildCommentExcerpt(comment),
-              });
-              setChatCollapsed(false);
-            }}
+            chat={chatEnabled ? chat : null}
+            chatThreads={chatSplit.threads}
+            discussionMessages={chatSplit.general}
+            identity={identity}
+            candidateName={candidateDisplayName}
           />
         </div>
       </div>

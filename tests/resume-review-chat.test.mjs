@@ -6,6 +6,7 @@ import {
   canDeleteChatMessage,
   formatChatTimestamp,
   mergeChatMessages,
+  splitChatMessages,
 } from "../src/lib/resume-review/chat.mjs";
 
 test("buildCommentExcerpt trims and caps long comment text", () => {
@@ -63,4 +64,62 @@ test("formatChatTimestamp handles valid and invalid dates", () => {
     new Date("2026-12-14T18:00:00Z"),
   );
   assert.ok(formatted.length > 0);
+});
+
+test("each chat message shows in exactly one place", () => {
+  const general = { id: "m1" };
+  const reply = { id: "m2", commentId: "c1", commentReviewId: "r1" };
+  const second = { id: "m3", commentId: "c1", commentReviewId: "r1" };
+  const { threads, general: discussion } = splitChatMessages(
+    [general, reply, second],
+    { commentIds: ["c1", "c2"], reviewId: "r1", reviewIds: ["r1", "r2"] },
+  );
+  assert.deepEqual(discussion, [general]);
+  assert.deepEqual(threads.get("c1"), [reply, second]);
+  assert.equal(threads.has("c2"), false);
+});
+
+test("a reply to feedback in a different review waits for that review", () => {
+  const elsewhere = { id: "m1", commentId: "c9", commentReviewId: "r2" };
+  const { threads, general } = splitChatMessages([elsewhere], {
+    commentIds: ["c1"],
+    reviewId: "r1",
+    reviewIds: ["r1", "r2"],
+  });
+  assert.equal(threads.size, 0);
+  assert.deepEqual(general, []);
+});
+
+test("a reply is not lost when its feedback was removed", () => {
+  const deletedComment = { id: "m1", commentId: "gone", commentReviewId: "r1" };
+  const deletedReview = { id: "m2", commentId: "gone", commentReviewId: null };
+  const unknownReview = { id: "m3", commentId: "gone", commentReviewId: "r7" };
+  const { general } = splitChatMessages(
+    [deletedComment, deletedReview, unknownReview],
+    { commentIds: ["c1"], reviewId: "r1", reviewIds: ["r1", "r2"] },
+  );
+  assert.deepEqual(
+    general.map(({ id, orphan }) => [id, orphan]),
+    [
+      ["m1", true],
+      ["m2", true],
+      ["m3", true],
+    ],
+  );
+});
+
+test("a quoted comment keeps its replies in any review that shows it", () => {
+  const reply = { id: "m1", commentId: "c1", commentReviewId: "r2" };
+  const { threads } = splitChatMessages([reply], {
+    commentIds: ["c1"],
+    reviewId: "r1",
+    reviewIds: ["r1", "r2"],
+  });
+  assert.deepEqual(threads.get("c1"), [reply]);
+});
+
+test("no messages and no options give empty results", () => {
+  const { threads, general } = splitChatMessages(null);
+  assert.equal(threads.size, 0);
+  assert.deepEqual(general, []);
 });

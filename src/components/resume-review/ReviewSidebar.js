@@ -4,7 +4,6 @@ import {
   faArrowLeft,
   faArrowRight,
   faCheck,
-  faCommentDots,
   faPlus,
   faTrashCan,
   faXmark,
@@ -16,6 +15,7 @@ import {
 } from "../../lib/resume-review/review-state.mjs";
 import AtsXrayPanel from "./AtsXrayPanel";
 import MemberAvatar from "../member/MemberAvatar";
+import ReviewDiscussion, { CommentThread } from "./ReviewDiscussion";
 import VoiceNoteRecorder, { VoiceNotePlayer } from "./VoiceNoteRecorder";
 
 function authorInitials(name) {
@@ -72,7 +72,11 @@ export default function ReviewSidebar({
   isSharedMode,
   sidebarSide = "right",
   onToggleSidebarSide,
-  onAskInChat,
+  chat = null,
+  chatThreads,
+  discussionMessages = [],
+  identity,
+  candidateName,
 }) {
   const [draftBody, setDraftBody] = useState("");
   const [showResolved, setShowResolved] = useState(true);
@@ -117,10 +121,19 @@ export default function ReviewSidebar({
         {[
           {
             id: "comments",
-            label: "Comments",
+            label: "Feedback",
             count: reviewState?.comments?.length || 0,
           },
-          { id: "xray", label: "Resume Analysis" },
+          ...(chat
+            ? [
+                {
+                  id: "discussion",
+                  label: "Discussion",
+                  count: discussionMessages.length,
+                },
+              ]
+            : []),
+          { id: "xray", label: "Analysis" },
         ].map((tab) => (
           <button
             key={tab.id}
@@ -327,21 +340,6 @@ export default function ReviewSidebar({
                         </div>
                       </div>
                       <div className="flex items-center gap-0.5">
-                        {onAskInChat && !isSharedMode && (
-                          <button
-                            type="button"
-                            className="csc-rr-btn is-icon"
-                            style={{ width: 26, height: 26 }}
-                            title="Ask about this comment in chat"
-                            aria-label="Ask about this comment in chat"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              onAskInChat(comment);
-                            }}
-                          >
-                            <FontAwesomeIcon icon={faCommentDots} />
-                          </button>
-                        )}
                         {respondToComment && (
                           <button
                             type="button"
@@ -568,11 +566,37 @@ export default function ReviewSidebar({
                         />
                       </div>
                     )}
+
+                    {/* A reply needs a saved review to belong to. */}
+                    {chat && reviewId && (
+                      <CommentThread
+                        comment={comment}
+                        replies={chatThreads?.get(comment.id)}
+                        reviewId={reviewId}
+                        identity={identity}
+                        request={request}
+                        onSend={chat.send}
+                        onDelete={chat.remove}
+                      />
+                    )}
                   </article>
                 );
               })
             )}
           </>
+        )}
+
+        {activeTab === "discussion" && chat && (
+          <ReviewDiscussion
+            messages={discussionMessages}
+            loading={chat.loading}
+            loadError={chat.loadError}
+            candidateName={candidateName}
+            identity={identity}
+            request={request}
+            onSend={chat.send}
+            onDelete={chat.remove}
+          />
         )}
 
         {activeTab === "xray" && (
