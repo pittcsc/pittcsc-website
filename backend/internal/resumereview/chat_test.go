@@ -103,3 +103,16 @@ func TestFormatUnreadChatEmail(t *testing.T) {
 		t.Fatalf("expected plural count in body: %q", bodyMany)
 	}
 }
+
+func TestValidateChatMessageInputRejectsNUL(t *testing.T) {
+	nul := "a\x00b"
+	for name, input := range map[string]CreateChatMessageInput{
+		"body":    {Body: nul},
+		"comment": {Body: "ok", CommentID: &nul, CommentExcerpt: "ok"},
+		"excerpt": {Body: "ok", CommentExcerpt: nul},
+	} {
+		if _, err := ValidateChatMessageInput(input); !errors.Is(err, ErrInvalid) {
+			t.Fatalf("%s with NUL was accepted: %v", name, err)
+		}
+	}
+}

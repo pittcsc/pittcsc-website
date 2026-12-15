@@ -59,6 +59,7 @@ export default function ReviewChatPanel({
   const [pickerOpen, setPickerOpen] = useState(false);
 
   const pendingClientIdRef = useRef("");
+  const pendingBodyRef = useRef("");
   const listRef = useRef(null);
   const textareaRef = useRef(null);
   const prevCountRef = useRef(0);
@@ -102,7 +103,15 @@ export default function ReviewChatPanel({
           void markRead();
         }
       } catch (err) {
-        if (!signal?.aborted && !silent) {
+        if (signal?.aborted) return;
+        // A background refresh ignores a network error, but lost access must
+        // not leave the earlier messages on screen.
+        const denied = err?.status === 403 || err?.status === 404;
+        if (denied) {
+          setMessages([]);
+          onMessagesCountChange?.(0);
+        }
+        if (!silent || denied) {
           setLoadError(err?.message || "Could not load chat messages.");
         }
       } finally {
@@ -161,8 +170,11 @@ export default function ReviewChatPanel({
       );
       return;
     }
-    if (!pendingClientIdRef.current) {
+    // A retry reuses the id only for the same text. The server returns the
+    // first stored message for a repeated id, so edited text needs a new one.
+    if (!pendingClientIdRef.current || pendingBodyRef.current !== trimmed) {
       pendingClientIdRef.current = createClientMessageId() || "";
+      pendingBodyRef.current = trimmed;
     }
     setSending(true);
     setSendError("");
@@ -190,6 +202,7 @@ export default function ReviewChatPanel({
         },
       );
       pendingClientIdRef.current = "";
+      pendingBodyRef.current = "";
       setDraft("");
       onClearLinkedComment?.();
       setPickerOpen(false);
@@ -437,6 +450,7 @@ export default function ReviewChatPanel({
             setDraft(e.target.value);
             if (!e.target.value.trim()) {
               pendingClientIdRef.current = "";
+              pendingBodyRef.current = "";
             }
           }}
           onKeyDown={(e) => {

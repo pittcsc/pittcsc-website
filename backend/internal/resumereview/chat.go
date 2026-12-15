@@ -58,6 +58,11 @@ type CreateChatMessageInput struct {
 
 // ValidateChatMessageInput normalizes and checks a new chat message payload.
 func ValidateChatMessageInput(input CreateChatMessageInput) (CreateChatMessageInput, error) {
+	// Postgres text cannot store NUL, so it must fail validation, not the insert.
+	if strings.ContainsRune(input.Body, 0) || strings.ContainsRune(input.CommentExcerpt, 0) ||
+		(input.CommentID != nil && strings.ContainsRune(*input.CommentID, 0)) {
+		return CreateChatMessageInput{}, ErrInvalid
+	}
 	body := strings.TrimSpace(input.Body)
 	if body == "" || !utf8.ValidString(body) {
 		return CreateChatMessageInput{}, ErrInvalid
@@ -125,7 +130,7 @@ func (s Store) ListChatMessages(ctx context.Context, candidateID, viewerID strin
 			m.candidate_user_id::text,
 			m.author_user_id::text,
 			coalesce(nullif(trim(`+profile.DisplayNameSQL+`), ''), m.author_name, 'Member'),
-			(p.avatar_asset_id is not null),
+			coalesce(p.details_shared and p.avatar_asset_id is not null, false),
 			m.body,
 			m.client_message_id::text,
 			m.comment_id,
@@ -205,6 +210,12 @@ func (s Store) CreateChatMessage(ctx context.Context, candidateID, actorID, acto
 		}
 	}
 
+	// Serialize one author's sends so concurrent requests cannot each pass the
+	// count below and exceed the limit together.
+	if _, err := tx.Exec(ctx, `select pg_advisory_xact_lock(hashtextextended('resume_review_chat:' || $1, 0))`, actorID); err != nil {
+		return ChatMessage{}, false, err
+	}
+
 	var recentCount int
 	if err := tx.QueryRow(ctx, `select count(*)
 		from csc.resume_review_chat_messages
@@ -279,7 +290,7 @@ func (s Store) CreateChatMessage(ctx context.Context, candidateID, actorID, acto
 		return ChatMessage{}, false, err
 	}
 
-	_ = tx.QueryRow(ctx, `select (avatar_asset_id is not null) from csc.profiles where auth_user_id = $1::uuid`, actorID).Scan(&msg.AuthorHasAvatar)
+	_ = tx.QueryRow(ctx, `select details_shared and avatar_asset_id is not null from csc.profiles where auth_user_id = $1::uuid`, actorID).Scan(&msg.AuthorHasAvatar)
 
 	if actorID == candidateID {
 		if _, err := tx.Exec(ctx, `insert into csc.resume_review_chat_reads (candidate_user_id, reader_user_id, last_read_at)
@@ -321,7 +332,7 @@ func findChatMessageByClientIDTx(ctx context.Context, tx pgx.Tx, candidateID, ac
 			m.candidate_user_id::text,
 			m.author_user_id::text,
 			coalesce(nullif(trim(`+profile.DisplayNameSQL+`), ''), m.author_name, 'Member'),
-			(p.avatar_asset_id is not null),
+			coalesce(p.details_shared and p.avatar_asset_id is not null, false),
 			m.body,
 			m.client_message_id::text,
 			m.comment_id,

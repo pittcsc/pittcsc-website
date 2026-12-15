@@ -2,6 +2,7 @@ package resumereview
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -28,7 +29,11 @@ type SMTPMailer struct {
 	From     string
 }
 
-func (m SMTPMailer) Send(_ context.Context, to, subject, body string) error {
+// smtpTimeout bounds one delivery. Without it a stalled server would block the
+// single worker goroutine and stop every later notification.
+const smtpTimeout = 30 * time.Second
+
+func (m SMTPMailer) Send(ctx context.Context, to, subject, body string) error {
 	if strings.TrimSpace(m.Host) == "" {
 		return errors.New("smtp host is not configured")
 	}
@@ -49,12 +54,52 @@ func (m SMTPMailer) Send(_ context.Context, to, subject, body string) error {
 	msg := fmt.Sprintf("From: PittCSC <%s>\r\nTo: %s\r\nSubject: %s\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n%s\r\n",
 		from, cleanTo, cleanSubject, body)
 
-	addr := net.JoinHostPort(strings.TrimSpace(m.Host), port)
-	var auth smtp.Auth
-	if m.Username != "" {
-		auth = smtp.PlainAuth("", m.Username, m.Password, strings.TrimSpace(m.Host))
+	host := strings.TrimSpace(m.Host)
+	ctx, cancel := context.WithTimeout(ctx, smtpTimeout)
+	defer cancel()
+	conn, err := (&net.Dialer{}).DialContext(ctx, "tcp", net.JoinHostPort(host, port))
+	if err != nil {
+		return err
 	}
-	return smtp.SendMail(addr, auth, from, []string{cleanTo}, []byte(msg))
+	defer conn.Close()
+	deadline, _ := ctx.Deadline()
+	if err := conn.SetDeadline(deadline); err != nil {
+		return err
+	}
+	client, err := smtp.NewClient(conn, host)
+	if err != nil {
+		return err
+	}
+	defer client.Close()
+	if ok, _ := client.Extension("STARTTLS"); ok {
+		if err := client.StartTLS(&tls.Config{ServerName: host, MinVersion: tls.VersionTLS12}); err != nil {
+			return err
+		}
+	}
+	if m.Username != "" {
+		// PlainAuth itself refuses to send the password over an unencrypted
+		// connection to a host other than localhost.
+		if err := client.Auth(smtp.PlainAuth("", m.Username, m.Password, host)); err != nil {
+			return err
+		}
+	}
+	if err := client.Mail(from); err != nil {
+		return err
+	}
+	if err := client.Rcpt(cleanTo); err != nil {
+		return err
+	}
+	writer, err := client.Data()
+	if err != nil {
+		return err
+	}
+	if _, err := writer.Write([]byte(msg)); err != nil {
+		return err
+	}
+	if err := writer.Close(); err != nil {
+		return err
+	}
+	return client.Quit()
 }
 
 // FormatUnreadChatEmail builds the subject and plain-text body for a delayed
@@ -219,14 +264,16 @@ func (w ChatEmailWorker) deliverClaimed(ctx context.Context, item claimedChatNot
 		  and (u.banned_until is null or u.banned_until <= now())`,
 		item.candidateID, item.firstMessageAt,
 	).Scan(&recipientEmail, &unreadCount)
-	if errors.Is(err, pgx.ErrNoRows) || unreadCount == 0 || strings.TrimSpace(recipientEmail) == "" {
+	// A failed lookup says nothing about unread messages, so it must retry.
+	// Only a successful lookup with nothing to send may cancel.
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return false, w.markRetry(ctx, item, maxAttempts, "lookup failed")
+	}
+	if err != nil || unreadCount == 0 || strings.TrimSpace(recipientEmail) == "" {
 		_, cancelErr := w.DB.Exec(ctx, `update csc.resume_review_chat_email_notifications
 			set status = 'cancelled', locked_at = null
 			where id = $1::uuid`, item.id)
 		return false, cancelErr
-	}
-	if err != nil {
-		return false, w.markRetry(ctx, item, maxAttempts, "lookup failed")
 	}
 
 	subject, body := FormatUnreadChatEmail(unreadCount, w.FrontendOrigin)
