@@ -4,6 +4,7 @@ import {
   faArrowLeft,
   faArrowRight,
   faCheck,
+  faCommentDots,
   faPlus,
   faTrashCan,
   faXmark,
@@ -71,6 +72,7 @@ export default function ReviewSidebar({
   isSharedMode,
   sidebarSide = "right",
   onToggleSidebarSide,
+  onAskInChat,
 }) {
   const [draftBody, setDraftBody] = useState("");
   const [showResolved, setShowResolved] = useState(true);
@@ -325,6 +327,21 @@ export default function ReviewSidebar({
                         </div>
                       </div>
                       <div className="flex items-center gap-0.5">
+                        {onAskInChat && !isSharedMode && (
+                          <button
+                            type="button"
+                            className="csc-rr-btn is-icon"
+                            style={{ width: 26, height: 26 }}
+                            title="Ask about this comment in chat"
+                            aria-label="Ask about this comment in chat"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onAskInChat(comment);
+                            }}
+                          >
+                            <FontAwesomeIcon icon={faCommentDots} />
+                          </button>
+                        )}
                         {respondToComment && (
                           <button
                             type="button"

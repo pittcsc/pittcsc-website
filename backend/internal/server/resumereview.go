@@ -76,6 +76,13 @@ type candidateAccessStore interface {
 	CheckCandidateAccess(context.Context, string, string, bool) error
 }
 
+type chatReviewStore interface {
+	ListChatMessages(context.Context, string, string, bool) (resumereview.ChatThread, error)
+	CreateChatMessage(context.Context, string, string, string, bool, resumereview.CreateChatMessageInput) (resumereview.ChatMessage, bool, error)
+	DeleteChatMessage(context.Context, string, string, string, bool) error
+	MarkChatRead(context.Context, string, string, bool) error
+}
+
 func enforceCandidateAccess(ctx context.Context, store resumeReviewStore, candidateID, viewerID string, isStaff bool) error {
 	if checker, ok := store.(candidateAccessStore); ok {
 		return checker.CheckCandidateAccess(ctx, candidateID, viewerID, isStaff)
@@ -99,6 +106,10 @@ func writeResumeReviewError(w http.ResponseWriter, err error) {
 		writeJSONError(w, http.StatusBadRequest, "Add feedback to save a draft. Use Delete review to remove all saved feedback.")
 	case errors.Is(err, resumereview.ErrProfileNotShared):
 		writeJSONError(w, http.StatusForbidden, "Share your profile and your resume before creating a review link.")
+	case errors.Is(err, resumereview.ErrMessageTooLong):
+		writeJSONError(w, http.StatusBadRequest, "Chat messages must be 2,000 characters or fewer.")
+	case errors.Is(err, resumereview.ErrRateLimited):
+		writeJSONError(w, http.StatusTooManyRequests, "You are sending messages too quickly. Wait a moment and try again.")
 	case errors.Is(err, resumereview.ErrInvalid):
 		writeJSONError(w, http.StatusBadRequest, "Check your resume review payload and try again.")
 	case errors.Is(err, resumereview.ErrAudioTooLarge):
@@ -717,8 +728,120 @@ func registerResumeReviewRoutes(mux *http.ServeMux, authentication authenticator
 		_, _ = w.Write(blob.Bytes)
 	})
 
+	mux.HandleFunc("GET /members/{id}/resume-review/chat", member(5*time.Second, func(w http.ResponseWriter, r *http.Request, identity auth.Identity, record profile.Record) {
+		candidateID := r.PathValue("id")
+		if !memberIDPattern.MatchString(candidateID) {
+			writeResumeReviewError(w, resumereview.ErrNotFound)
+			return
+		}
+		chatStore, ok := store.(chatReviewStore)
+		if !ok {
+			writeResumeReviewError(w, auth.ErrUnavailable)
+			return
+		}
+		thread, err := chatStore.ListChatMessages(r.Context(), candidateID, identity.ID, slices.Contains(record.Roles, "staff"))
+		if err != nil {
+			writeResumeReviewError(w, err)
+			return
+		}
+		writeJSON(w, thread)
+	}))
+
+	mux.HandleFunc("POST /members/{id}/resume-review/chat", member(5*time.Second, func(w http.ResponseWriter, r *http.Request, identity auth.Identity, record profile.Record) {
+		candidateID := r.PathValue("id")
+		if !memberIDPattern.MatchString(candidateID) {
+			writeResumeReviewError(w, resumereview.ErrNotFound)
+			return
+		}
+		chatStore, ok := store.(chatReviewStore)
+		if !ok {
+			writeResumeReviewError(w, auth.ErrUnavailable)
+			return
+		}
+		mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+		if err != nil || mediaType != "application/json" {
+			writeJSONError(w, http.StatusUnsupportedMediaType, "Send chat messages as JSON.")
+			return
+		}
+		// Intentionally ignore unknown fields such as authorId so the author is
+		// always taken strictly from the authenticated session.
+		r.Body = http.MaxBytesReader(w, r.Body, 16384)
+		decoder := json.NewDecoder(r.Body)
+		var input resumereview.CreateChatMessageInput
+		if err := decoder.Decode(&input); err != nil {
+			var tooLarge *http.MaxBytesError
+			if errors.As(err, &tooLarge) {
+				writeResumeReviewError(w, resumereview.ErrMessageTooLong)
+				return
+			}
+			writeJSONError(w, http.StatusBadRequest, "Send a valid chat message JSON object.")
+			return
+		}
+		if err := decoder.Decode(new(any)); err != io.EOF {
+			writeJSONError(w, http.StatusBadRequest, "Send one chat message object.")
+			return
+		}
+		authorName := displayNameFromProfile(record)
+		if authorName == "" {
+			authorName = "Member"
+		}
+		msg, created, err := chatStore.CreateChatMessage(r.Context(), candidateID, identity.ID, authorName, slices.Contains(record.Roles, "staff"), input)
+		if err != nil {
+			writeResumeReviewError(w, err)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		if created {
+			w.WriteHeader(http.StatusCreated)
+		} else {
+			w.WriteHeader(http.StatusOK)
+		}
+		_ = json.NewEncoder(w).Encode(msg)
+	}))
+
+	mux.HandleFunc("POST /members/{id}/resume-review/chat/read", member(5*time.Second, func(w http.ResponseWriter, r *http.Request, identity auth.Identity, record profile.Record) {
+		candidateID := r.PathValue("id")
+		if !memberIDPattern.MatchString(candidateID) {
+			writeResumeReviewError(w, resumereview.ErrNotFound)
+			return
+		}
+		chatStore, ok := store.(chatReviewStore)
+		if !ok {
+			writeResumeReviewError(w, auth.ErrUnavailable)
+			return
+		}
+		if err := chatStore.MarkChatRead(r.Context(), candidateID, identity.ID, slices.Contains(record.Roles, "staff")); err != nil {
+			writeResumeReviewError(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+
+	mux.HandleFunc("DELETE /members/{id}/resume-review/chat/{messageId}", member(5*time.Second, func(w http.ResponseWriter, r *http.Request, identity auth.Identity, record profile.Record) {
+		candidateID := r.PathValue("id")
+		messageID := r.PathValue("messageId")
+		if !memberIDPattern.MatchString(candidateID) || !memberIDPattern.MatchString(messageID) {
+			writeResumeReviewError(w, resumereview.ErrNotFound)
+			return
+		}
+		chatStore, ok := store.(chatReviewStore)
+		if !ok {
+			writeResumeReviewError(w, auth.ErrUnavailable)
+			return
+		}
+		if err := chatStore.DeleteChatMessage(r.Context(), candidateID, messageID, identity.ID, slices.Contains(record.Roles, "staff")); err != nil {
+			writeResumeReviewError(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+
 	for _, path := range []string{
 		"/members/{id}/resume-review",
+		"/members/{id}/resume-review/chat",
+		"/members/{id}/resume-review/chat/read",
+		"/members/{id}/resume-review/chat/{messageId}",
 		"/members/{id}/resume-review/pdf/{assetId}",
 		"/members/{id}/resume-review/new",
 		"/members/{id}/resume-review/fork/{reviewId}",

@@ -407,6 +407,54 @@ async function seedResumeReviews(
       source.id,
     );
   }
+
+  const chatPath = `/members/${candidate.id}/resume-review/chat`;
+  const existingChat = await apiRequest(apiURL, chatPath, memberToken);
+  check(
+    existingChat.ok,
+    `Could not load demo resume chat (${existingChat.status}).`,
+  );
+  const chatThread = await existingChat.json();
+  if (!chatThread.messages?.length) {
+    const firstComment = history.annotationsJson?.comments?.[0];
+    const sampleMessages = [
+      {
+        token: memberToken,
+        body: "Is one page still the right target for a sophomore applying to backend internships?",
+        clientMessageId: "00000000-0000-4000-8000-271000000001",
+      },
+      {
+        token: foundryToken,
+        body: "Yes, keep it to one page. Your distributed log compactor project is great for backend roles.",
+        clientMessageId: "00000000-0000-4000-8000-271000000002",
+      },
+      {
+        token: memberToken,
+        body: "Thanks! For the first project bullet, should I focus on throughput or latency?",
+        clientMessageId: "00000000-0000-4000-8000-271000000003",
+        ...(firstComment?.id
+          ? {
+              commentId: firstComment.id,
+              commentReviewId: source.id,
+              commentExcerpt:
+                firstComment.body ||
+                "Add the outcome to the first project bullet.",
+            }
+          : {}),
+      },
+    ];
+    for (const { token, ...payload } of sampleMessages) {
+      const sent = await apiRequest(apiURL, chatPath, token, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      check(
+        sent.ok,
+        `Could not seed sample resume chat message (${sent.status}).`,
+      );
+    }
+  }
   return true;
 }
 

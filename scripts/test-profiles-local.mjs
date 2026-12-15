@@ -735,6 +735,59 @@ async function main() {
   const activeSettings = await shareReview(currentReview.id);
   check(activeSettings.ok, "Could not share the current review");
   let activeLink = `/resume-reviews/shared/${(await activeSettings.json()).shareToken}`;
+  const chatPath = `/members/${owner.id}/resume-review/chat`;
+  const sendChat = (user, payload) =>
+    api(user, chatPath, "POST", JSON.stringify(payload));
+  const chatRetryId = randomUUID();
+  const question = {
+    body: "Is one page correct for a second-year student?",
+    clientMessageId: chatRetryId,
+  };
+  const firstChat = await sendChat(other, { ...question, authorId: owner.id });
+  const firstMessage = await firstChat.json();
+  const retriedChat = await sendChat(other, question);
+  check(
+    firstChat.status === 201 &&
+      firstMessage.authorId === other.id &&
+      retriedChat.status === 200 &&
+      (await retriedChat.json()).id === firstMessage.id,
+    "A chat retry or a spoofed author created a wrong message",
+  );
+  const racedId = randomUUID();
+  const raced = await Promise.all(
+    [0, 1].map(() =>
+      sendChat(owner, {
+        body: "Yes, keep one page.",
+        clientMessageId: racedId,
+      }),
+    ),
+  );
+  check(
+    raced
+      .map(({ status }) => status)
+      .sort()
+      .join() === "200,201",
+    "Concurrent chat sends with one id did not create exactly one message",
+  );
+  const thread = await (await api(owner, chatPath)).json();
+  check(
+    thread.messages.length === 2 &&
+      thread.messages[0].id === firstMessage.id &&
+      thread.messages[1].authorId === owner.id,
+    "Chat did not return one message per send in order",
+  );
+  check(
+    (await sendChat(other, { body: "x".repeat(2001) })).status === 400 &&
+      (await sendChat(other, { body: "a\u0000b" })).status === 400 &&
+      (await sendChat(other, { body: "   " })).status === 400 &&
+      (await api(null, chatPath)).status === 401,
+    "An invalid or anonymous chat request was accepted",
+  );
+  check(
+    (await api(owner, `${chatPath}/${firstMessage.id}`, "DELETE")).status ===
+      403 && (await api(other, `${chatPath}/read`, "POST")).status === 204,
+    "A member deleted another author's chat message",
+  );
   const shareResume = (shared) =>
     api(owner, "/profile/resume-sharing", "PUT", JSON.stringify({ shared }));
   for (let i = 0; i < 2; i++) {
@@ -763,6 +816,12 @@ async function main() {
     "Owner lost access to a withdrawn resume",
   );
   check(
+    (await api(other, chatPath)).status === 403 &&
+      (await sendChat(other, { body: "Late question" })).status === 403 &&
+      (await api(owner, chatPath)).ok,
+    "Withdrawing the resume did not close the chat to other members",
+  );
+  check(
     (await shareReview(currentReview.id)).status === 403,
     "Created a link for a withdrawn resume",
   );
@@ -773,6 +832,11 @@ async function main() {
         true &&
       (await api(null, activeLink)).status === 404,
     "Sharing the resume again did not restore member access only",
+  );
+  check(
+    (await api(other, `${chatPath}/${firstMessage.id}`, "DELETE")).status ===
+      204 && (await (await api(other, chatPath)).json()).messages.length === 1,
+    "An author could not delete their own chat message",
   );
   const relinked = await shareReview(currentReview.id);
   check(relinked.ok, "Could not share the review again");
