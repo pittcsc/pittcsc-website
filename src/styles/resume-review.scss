@@ -390,10 +390,9 @@
     grid-template-columns: var(--rr-sidebar-width, 360px) 1px minmax(0, 1fr);
 
     &.has-chat-open {
-      grid-template-columns: var(--rr-chat-width, 300px) var(
-          --rr-sidebar-width,
-          360px
-        ) 1px minmax(0, 1fr);
+      grid-template-columns:
+        var(--rr-chat-width, 300px) var(--rr-sidebar-width, 360px)
+        1px minmax(0, 1fr);
     }
 
     .csc-rr-chat-panel {
