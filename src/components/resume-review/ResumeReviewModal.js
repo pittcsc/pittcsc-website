@@ -30,6 +30,7 @@ import {
   createEmptyReviewState,
   createStrokeHistory,
   deleteComment,
+  hasFeedback,
   deleteStroke,
   normalizeReviewState,
   displayQuotedFeedback,
@@ -968,10 +969,11 @@ function ResumeReviewDialog({
     }
   };
 
-  const handleDeleteReview = async () => {
+  const handleDeleteReview = async ({ confirmed = false } = {}) => {
     const rid = selectedReviewId || reviewMeta?.id || "";
     if (!canDeleteReview || deletingReview || !rid) return;
-    if (!window.confirm("Delete this review and its feedback?")) return;
+    if (!confirmed && !window.confirm("Delete this review and its feedback?"))
+      return;
     if (saveTimerRef.current) {
       clearTimeout(saveTimerRef.current);
       saveTimerRef.current = null;
@@ -1048,6 +1050,25 @@ function ResumeReviewDialog({
   useEffect(() => {
     if (newestChat?.id && newestChatSeen) markChatRead();
   }, [newestChat?.id, newestChatSeen, markChatRead]);
+  // The API does not save a review that has no feedback. When an edit removes
+  // the last feedback from a saved review, the member must delete the review
+  // or keep the feedback. Returns true when the edit can continue.
+  const keepsSavedReview = (nextState) => {
+    const saved = Boolean(selectedReviewId || reviewMeta?.id);
+    const hasVoiceNote = (reviewMeta?.audioNotes || []).some(
+      (note) => !note.quoted,
+    );
+    if (!saved || !canDeleteReview || hasVoiceNote || hasFeedback(nextState))
+      return true;
+    if (
+      window.confirm(
+        "This is the last feedback in this review. Delete the review?",
+      )
+    ) {
+      void handleDeleteReview({ confirmed: true });
+    }
+    return false;
+  };
   const displayedAudio = (reviewMeta?.audioNotes || []).filter(
     (note) =>
       !note.quoted ||
@@ -1410,7 +1431,7 @@ function ResumeReviewDialog({
                   )
                 ) {
                   handleOmitQuote(id);
-                } else {
+                } else if (keepsSavedReview(deleteStroke(reviewState, id))) {
                   handleDeleteStroke(id);
                 }
               }}
@@ -1579,12 +1600,13 @@ function ResumeReviewDialog({
                 "Updated comment",
               )
             }
-            onDeleteComment={(id) =>
+            onDeleteComment={(id) => {
+              if (!keepsSavedReview(deleteComment(reviewState, id))) return;
               applyReviewUpdate(
                 (prev) => deleteComment(prev, id),
                 "Deleted comment",
-              )
-            }
+              );
+            }}
             onToggleResolved={(id) => {
               if (!effectiveCanEdit && canRespondToFeedback) {
                 const target = (reviewState.comments || []).find(
