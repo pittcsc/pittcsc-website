@@ -184,6 +184,24 @@ export function updateComment(state, commentId, patch) {
   };
 }
 
+// True when the state holds feedback the API accepts in a saved review.
+// Keep in step with HasFeedback in backend/internal/resumereview/types.go:
+// the API refuses to save a review for which this is false.
+export function hasFeedback(state) {
+  return Boolean(
+    (state?.comments || []).some(
+      (comment) =>
+        comment.id &&
+        (comment.body?.trim() || comment.rewrite?.suggested?.trim()),
+    ) ||
+    (state?.strokes || []).some(
+      (stroke) =>
+        stroke.id &&
+        (stroke.points?.length > 1 || (stroke.start && stroke.end)),
+    ),
+  );
+}
+
 export function deleteComment(state, commentId) {
   const base = normalizeReviewState(state);
   const nextRewrites = { ...base.acceptedRewrites };

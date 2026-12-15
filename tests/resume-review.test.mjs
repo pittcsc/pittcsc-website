@@ -24,6 +24,7 @@ import {
   clearScanPins,
   addScanFlag,
   clearScanFlags,
+  hasFeedback,
 } from "../src/lib/resume-review/review-state.mjs";
 
 import {
@@ -1061,4 +1062,38 @@ test("ats-xray: a missing contact link points at the header contact line", () =>
   const bare = find(analyze(null));
   assert.deepEqual(bare.lines, []);
   assert.equal(bare.location, "Whole resume");
+});
+
+test("hasFeedback matches the rule the API uses to refuse an empty review", () => {
+  assert.equal(hasFeedback(null), false);
+  assert.equal(hasFeedback({ comments: [], strokes: [] }), false);
+  assert.equal(hasFeedback({ comments: [{ id: "c1", body: "  " }] }), false);
+  assert.equal(hasFeedback({ comments: [{ body: "No id" }] }), false);
+  assert.equal(hasFeedback({ comments: [{ id: "c1", body: "Fix" }] }), true);
+  assert.equal(
+    hasFeedback({ comments: [{ id: "c1", rewrite: { suggested: "New" } }] }),
+    true,
+  );
+  assert.equal(
+    hasFeedback({ strokes: [{ id: "s1", points: [[0, 0]] }] }),
+    false,
+  );
+  assert.equal(
+    hasFeedback({
+      strokes: [
+        {
+          id: "s1",
+          points: [
+            [0, 0],
+            [1, 1],
+          ],
+        },
+      ],
+    }),
+    true,
+  );
+  assert.equal(
+    hasFeedback({ strokes: [{ id: "s1", start: { x: 0 }, end: { x: 1 } }] }),
+    true,
+  );
 });

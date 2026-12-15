@@ -30,6 +30,7 @@ import {
   createEmptyReviewState,
   createStrokeHistory,
   deleteComment,
+  hasFeedback,
   deleteStroke,
   normalizeReviewState,
   displayQuotedFeedback,
@@ -218,6 +219,13 @@ function ResumeReviewDialog({
   latestStateRef.current = reviewState;
   const reviewMetaIdRef = useRef(reviewMeta?.id || "");
   reviewMetaIdRef.current = reviewMeta?.id || "";
+  // The API saves a review with no written feedback only if it has a voice
+  // note of its own.
+  const hasVoiceNote = (reviewMeta?.audioNotes || []).some(
+    (note) => !note.quoted,
+  );
+  const hasVoiceNoteRef = useRef(hasVoiceNote);
+  hasVoiceNoteRef.current = hasVoiceNote;
   const latestVersionRef = useRef(reviewMeta?.version);
   latestVersionRef.current = reviewMeta?.version;
   const strokeHistoryRef = useRef(strokeHistory);
@@ -308,6 +316,14 @@ function ResumeReviewDialog({
       ) {
         dirtyRef.current = false;
         setSaveStatus("idle");
+        return true;
+      }
+      // The API refuses to save a review that has no feedback. Do not send
+      // that request: keep the last saved version and tell the member why.
+      // The change stays pending, so the next edit that adds feedback saves.
+      if (rid && !hasVoiceNoteRef.current && !hasFeedback(state)) {
+        setSaveError("");
+        setSaveStatus("empty");
         return true;
       }
       const payload = {
@@ -968,10 +984,11 @@ function ResumeReviewDialog({
     }
   };
 
-  const handleDeleteReview = async () => {
+  const handleDeleteReview = async ({ confirmed = false } = {}) => {
     const rid = selectedReviewId || reviewMeta?.id || "";
     if (!canDeleteReview || deletingReview || !rid) return;
-    if (!window.confirm("Delete this review and its feedback?")) return;
+    if (!confirmed && !window.confirm("Delete this review and its feedback?"))
+      return;
     if (saveTimerRef.current) {
       clearTimeout(saveTimerRef.current);
       saveTimerRef.current = null;
@@ -1015,6 +1032,11 @@ function ResumeReviewDialog({
     identity,
     request,
     enabled: chatEnabled,
+    // Refresh only while the member can see messages. Analysis and a hidden
+    // sidebar show none, so they must not cost a request each 5 seconds.
+    live:
+      !sidebarCollapsed &&
+      (activeTab === "comments" || activeTab === "discussion"),
   });
   const openReviewId = selectedReviewId || reviewMeta?.id || "";
   const chatSplit = useMemo(
@@ -1048,6 +1070,22 @@ function ResumeReviewDialog({
   useEffect(() => {
     if (newestChat?.id && newestChatSeen) markChatRead();
   }, [newestChat?.id, newestChatSeen, markChatRead]);
+  // The API does not save a review that has no feedback. When an edit removes
+  // the last feedback from a saved review, the member must delete the review
+  // or keep the feedback. Returns true when the edit can continue.
+  const keepsSavedReview = (nextState) => {
+    const saved = Boolean(selectedReviewId || reviewMeta?.id);
+    if (!saved || !canDeleteReview || hasVoiceNote || hasFeedback(nextState))
+      return true;
+    if (
+      window.confirm(
+        "This is the last feedback in this review. Delete the review?",
+      )
+    ) {
+      void handleDeleteReview({ confirmed: true });
+    }
+    return false;
+  };
   const displayedAudio = (reviewMeta?.audioNotes || []).filter(
     (note) =>
       !note.quoted ||
@@ -1210,6 +1248,12 @@ function ResumeReviewDialog({
                 {canAddSharedComment ? "Comment only" : "View only"}
               </span>
             )}
+            {saveStatus === "empty" && (
+              <span className="csc-rr-meta-status" role="status">
+                A review needs feedback to save. Add feedback, or delete the
+                review.
+              </span>
+            )}
             {saveError && (
               <span className="csc-rr-meta-status is-error" role="alert">
                 {saveError}
@@ -1249,7 +1293,9 @@ function ResumeReviewDialog({
             {(canEdit || canAddSharedComment || canRespondToFeedback) && (
               <span
                 className={`csc-rr-meta-status ${
-                  saveStatus === "saving" || saveStatus === "dirty"
+                  saveStatus === "saving" ||
+                  saveStatus === "dirty" ||
+                  saveStatus === "empty"
                     ? "is-saving"
                     : saveStatus === "saved"
                       ? "is-saved"
@@ -1262,7 +1308,7 @@ function ResumeReviewDialog({
                 <span className="csc-rr-status-dot" aria-hidden="true" />
                 {saveStatus === "saving"
                   ? "Saving…"
-                  : saveStatus === "dirty"
+                  : saveStatus === "dirty" || saveStatus === "empty"
                     ? "Unsaved"
                     : saveStatus === "saved"
                       ? `Saved${reviewMeta?.version ? ` v${reviewMeta.version}` : ""}`
@@ -1308,7 +1354,10 @@ function ResumeReviewDialog({
                   return next;
                 })
               }
-              onClearStrokes={handleClearStrokes}
+              onClearStrokes={() => {
+                if (keepsSavedReview(clearStrokes(reviewState)))
+                  handleClearStrokes();
+              }}
               hasStrokes={reviewState.strokes.length > 0}
             />
           )}
@@ -1410,7 +1459,7 @@ function ResumeReviewDialog({
                   )
                 ) {
                   handleOmitQuote(id);
-                } else {
+                } else if (keepsSavedReview(deleteStroke(reviewState, id))) {
                   handleDeleteStroke(id);
                 }
               }}
@@ -1579,12 +1628,13 @@ function ResumeReviewDialog({
                 "Updated comment",
               )
             }
-            onDeleteComment={(id) =>
+            onDeleteComment={(id) => {
+              if (!keepsSavedReview(deleteComment(reviewState, id))) return;
               applyReviewUpdate(
                 (prev) => deleteComment(prev, id),
                 "Deleted comment",
-              )
-            }
+              );
+            }}
             onToggleResolved={(id) => {
               if (!effectiveCanEdit && canRespondToFeedback) {
                 const target = (reviewState.comments || []).find(

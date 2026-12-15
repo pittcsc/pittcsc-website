@@ -1172,6 +1172,9 @@
 .csc-rr-comment-author .csc-member-avatar {
   width: 26px;
   height: 26px;
+  // The base avatar sets a 64px flex-basis, which overrides the width in a
+  // flex row and stretches the photo into an oval.
+  flex: 0 0 26px;
   font-size: 0.65rem;
 }
 
