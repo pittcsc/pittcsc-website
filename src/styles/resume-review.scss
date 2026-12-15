@@ -358,27 +358,15 @@
 /* --------------------------------------------------------- workspace --- */
 
 .csc-rr-body {
-  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 1px var(--rr-sidebar-width, 360px);
   flex: 1;
   min-height: 0;
   overflow: hidden;
 
-  &.has-chat-open {
-    grid-template-columns: var(--rr-chat-width, 300px) minmax(0, 1fr) 1px var(
-        --rr-sidebar-width,
-        360px
-      );
-  }
-
   &.is-sidebar-collapsed {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
-
-    &.has-chat-open {
-      grid-template-columns: var(--rr-chat-width, 300px) minmax(0, 1fr);
-    }
 
     .csc-rr-sidebar,
     .csc-rr-resizer {
@@ -389,15 +377,6 @@
   &.is-sidebar-left:not(.is-sidebar-collapsed) {
     grid-template-columns: var(--rr-sidebar-width, 360px) 1px minmax(0, 1fr);
 
-    &.has-chat-open {
-      grid-template-columns:
-        var(--rr-chat-width, 300px) var(--rr-sidebar-width, 360px)
-        1px minmax(0, 1fr);
-    }
-
-    .csc-rr-chat-panel {
-      order: 0;
-    }
     .csc-rr-sidebar {
       order: 1;
     }
@@ -412,12 +391,6 @@
   @media (max-width: 980px) {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr) 320px;
-
-    &.has-chat-open,
-    &.is-sidebar-collapsed.has-chat-open,
-    &.is-sidebar-left.has-chat-open {
-      grid-template-columns: minmax(0, 1fr);
-    }
 
     .csc-rr-resizer {
       display: none;
@@ -1395,47 +1368,43 @@
   line-height: 1.5;
 }
 
-/* ---------------------------------------------------------- chat panel --- */
+/* ---------------------------------------------- discussion and threads --- */
 
-.csc-rr-chat-panel {
+// Fills the sidebar so the message list scrolls and the composer stays at
+// the bottom.
+.csc-rr-discussion {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+// Replies under one feedback comment.
+.csc-rr-thread {
   display: flex;
   flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-  background: var(--rr-surface);
-  border-right: 1px solid var(--rr-border);
+  gap: 0.35rem;
+  margin-top: 0.15rem;
+  padding-left: 0.6rem;
+  border-left: 2px solid var(--rr-border);
+  cursor: default;
 
-  &.is-mobile-view {
-    position: absolute;
-    inset: 0;
-    z-index: 30;
-    border-right: 0;
+  .csc-rr-chat-msg {
+    padding: 0.35rem 0;
+  }
+
+  .csc-rr-chat-composer {
+    padding: 0.35rem 0 0;
+    border-top: 0;
+    background: transparent;
   }
 }
 
-.csc-rr-chat-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  height: 39px;
-  padding: 0 0.75rem;
-  border-bottom: 1px solid var(--rr-border);
-  flex-shrink: 0;
-
-  h2 {
-    margin: 0;
-    font-size: 0.8rem;
-    font-weight: 600;
-    color: var(--rr-text);
-  }
-}
-
-.csc-rr-chat-head-title {
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-  min-width: 0;
+.csc-rr-thread-reply {
+  align-self: flex-start;
+  height: 24px;
+  padding: 0 0.4rem;
+  font-size: 0.74rem;
 }
 
 .csc-rr-chat-list {
@@ -1501,11 +1470,6 @@
   font-size: 0.72rem;
   line-height: 1.3;
   text-align: left;
-  cursor: pointer;
-  transition:
-    background 100ms,
-    color 100ms,
-    border-color 100ms;
 
   span {
     overflow: hidden;
@@ -1518,12 +1482,6 @@
     font-size: 0.65rem;
     color: var(--rr-accent);
   }
-
-  &:hover {
-    background: var(--rr-surface-hover);
-    color: var(--rr-text);
-    border-color: var(--rr-border-strong);
-  }
 }
 
 .csc-rr-chat-composer {
@@ -1534,77 +1492,6 @@
   border-top: 1px solid var(--rr-border);
   background: var(--rr-surface);
   flex-shrink: 0;
-}
-
-.csc-rr-chat-draft-link {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.4rem;
-  padding: 0.2rem 0.35rem 0.2rem 0.5rem;
-  border: 1px solid var(--rr-border);
-  border-left: 2px solid var(--rr-accent);
-  border-radius: 4px;
-  background: var(--rr-surface-elevated);
-  color: var(--rr-muted);
-  font-size: 0.72rem;
-}
-
-.csc-rr-chat-draft-link-text {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-  min-width: 0;
-
-  span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-}
-
-.csc-rr-chat-picker {
-  display: flex;
-  flex-direction: column;
-  max-height: 150px;
-  overflow-y: auto;
-  border: 1px solid var(--rr-border);
-  border-radius: 5px;
-  background: var(--rr-bg);
-}
-
-.csc-rr-chat-picker-item {
-  display: flex;
-  flex-direction: column;
-  gap: 0.1rem;
-  padding: 0.4rem 0.55rem;
-  border: 0;
-  border-bottom: 1px solid var(--rr-border);
-  background: transparent;
-  color: var(--rr-text);
-  font-family: inherit;
-  text-align: left;
-  cursor: pointer;
-
-  &:last-child {
-    border-bottom: 0;
-  }
-
-  &:hover {
-    background: var(--rr-surface-hover);
-  }
-}
-
-.csc-rr-chat-picker-meta {
-  font-size: 0.68rem;
-  color: var(--rr-muted);
-}
-
-.csc-rr-chat-picker-excerpt {
-  font-size: 0.76rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .csc-rr-chat-input {
