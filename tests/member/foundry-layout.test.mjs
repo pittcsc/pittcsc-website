@@ -43,10 +43,12 @@ test(
             <a class="csc-auth-logo" href="/" aria-label="Pitt CSC website">
               <img alt="" width="64" height="49">
               <img class="csc-auth-logo-tile" alt="" width="44" height="44">
-              <span class="csc-auth-wordmark">Pitt CSC</span>
             </a>
             <button class="csc-auth-menu-toggle" type="button">Menu</button>
-            <nav><a class="csc-auth-account" href="/dashboard/account">My Account</a></nav>
+            <nav>
+              <a class="csc-auth-nav-link" href="/dashboard">Upcoming Events</a>
+              <a class="csc-auth-account" href="/dashboard/account">My Account</a>
+            </nav>
           </header>
           <main class="csc-auth">
             <div class="csc-auth-cardwrap">
@@ -66,11 +68,20 @@ test(
             bounds(".csc-auth-logo"),
             bounds(".csc-auth-header nav"),
             bounds(".csc-auth-menu-toggle"),
+            bounds(".csc-auth-nav-link"),
             bounds(".csc-auth-account"),
           ]);
           const dashboard = snapshot();
           if (style(".csc-auth-header", "backgroundColor") !== "rgb(255, 255, 255)") {
             throw Error("Upcoming Events should keep the light navbar");
+          }
+          if (style(".csc-auth-header nav", "display") !== "none") {
+            const [logoX, , logoWidth] = bounds(".csc-auth-logo");
+            const [linkX, , linkWidth] = bounds(".csc-auth-nav-link");
+            const [accountX] = bounds(".csc-auth-account");
+            if (linkX - (logoX + logoWidth) >= accountX - (linkX + linkWidth)) {
+              throw Error("Dashboard links should group beside the logo, away from My Account");
+            }
           }
           document.querySelector(".csc-auth-card").innerHTML =
             '<section class="csc-foundry"><h1>Foundry</h1></section>';
