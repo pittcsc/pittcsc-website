@@ -8,6 +8,7 @@ export default function useReviewChat({
   identity,
   request,
   enabled,
+  live = true,
 }) {
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -18,24 +19,20 @@ export default function useReviewChat({
   const active = Boolean(enabled && candidateUserId && userID);
   const path = `/members/${candidateUserId}/resume-review/chat`;
 
-  useEffect(() => {
-    setMessages([]);
-    setLoadError("");
-    if (!active) {
-      setLoading(false);
-      return undefined;
-    }
-    const controller = new AbortController();
-    const { signal } = controller;
-    const load = async (silent) => {
+  // The newest load wins, so an old answer cannot replace a newer list.
+  const loadSeq = useRef(0);
+  const load = useCallback(
+    async (silent, signal) => {
+      const seq = ++loadSeq.current;
+      const stale = () => signal.aborted || seq !== loadSeq.current;
       if (!silent) setLoading(true);
       try {
         const data = await request(path, { userID, signal });
-        if (signal.aborted) return;
+        if (stale()) return;
         setMessages(Array.isArray(data?.messages) ? data.messages : []);
         setLoadError("");
       } catch (err) {
-        if (signal.aborted) return;
+        if (stale()) return;
         // A background refresh ignores a network error, but lost access must
         // not leave the earlier messages on screen.
         const denied = err?.status === 403 || err?.status === 404;
@@ -46,16 +43,45 @@ export default function useReviewChat({
       } finally {
         if (!signal.aborted && !silent) setLoading(false);
       }
+    },
+    [path, userID, request],
+  );
+
+  // One load when the review opens, so the tab counts are correct even if
+  // the member never looks at the messages.
+  const paused = useRef(false);
+  useEffect(() => {
+    setMessages([]);
+    setLoadError("");
+    // This load is current, so the refresh effect below must not repeat it.
+    paused.current = false;
+    if (!active) {
+      setLoading(false);
+      return undefined;
+    }
+    const controller = new AbortController();
+    void load(false, controller.signal);
+    return () => controller.abort();
+  }, [active, load]);
+
+  // Refresh only while the messages are on screen.
+  useEffect(() => {
+    if (!active || !live) return undefined;
+    const controller = new AbortController();
+    const refresh = () => {
+      if (document.visibilityState === "visible") {
+        void load(true, controller.signal);
+      }
     };
-    void load(false);
-    const interval = setInterval(() => {
-      if (document.visibilityState === "visible") void load(true);
-    }, CHAT_POLL_INTERVAL_MS);
+    // After a pause the list can be old, so refresh at once.
+    if (paused.current) refresh();
+    const interval = setInterval(refresh, CHAT_POLL_INTERVAL_MS);
     return () => {
       controller.abort();
       clearInterval(interval);
+      paused.current = true;
     };
-  }, [active, path, userID, request]);
+  }, [active, live, load]);
 
   // `comment` is { id, reviewId, excerpt } for a reply, or omitted.
   const send = useCallback(
