@@ -1,0 +1,97 @@
+.csc-company-picker {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+
+  > input {
+    width: 100%;
+  }
+}
+
+.csc-company-options {
+  display: grid;
+  padding: 0.35rem;
+  gap: 0.15rem;
+  border-radius: 0.65rem;
+  border: 1px solid var(--csc-border, #dbe1e8);
+  max-height: 18rem;
+  overflow: auto;
+
+  > p {
+    margin: 0.35rem 0.5rem;
+  }
+
+  > button {
+    margin: 0.25rem;
+    justify-self: start;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+}
+
+.csc-company-options .csc-company-option {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.4rem;
+  border-radius: 0.45rem;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-within {
+    background: #d6e2f23d;
+  }
+
+  > input[type="checkbox"] {
+    appearance: auto;
+    width: 1rem;
+    height: 1rem;
+    flex: none;
+    margin: 0;
+  }
+}
+
+.csc-company-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.csc-company-logo {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.25rem;
+  height: 1.65rem;
+  border: 1px solid #dbe1e8;
+  border-radius: 0.3rem;
+  background: white;
+  color: #1c365f;
+  font-weight: 700;
+  font-size: 0.65rem;
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    padding: 0.12rem;
+  }
+
+  svg {
+    font-size: 1rem;
+  }
+}
+
+.csc-company-selected {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-block: 0.3rem;
+
+  > button {
+    flex: none;
+  }
+}

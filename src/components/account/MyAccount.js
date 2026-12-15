@@ -11,6 +11,7 @@ import {
   pastedHandle,
   MAJOR_OPTIONS,
 } from "../../lib/account/form.mjs";
+import CompanyPicker, { SelectedCompany } from "../company/CompanyPicker";
 import AccountFiles from "./AccountFiles";
 import { applyResumeSuggestions } from "../../lib/account/resume/suggestions.mjs";
 import PointsProfile from "../points/PointsProfile";
@@ -207,21 +208,55 @@ const HELP_OFFERS = [
   ["offersResumeReview", "Resume reviews"],
 ];
 
-function CareerFields({ form, change }) {
+function CareerFields({
+  form,
+  change,
+  profile,
+  selectCompany,
+  request,
+  userID,
+}) {
+  const needsConfirmation =
+    form.currentCompany &&
+    !form.currentCompanyId &&
+    !form.createCompany &&
+    form.currentCompany !== profile.currentCompany;
   return (
     <fieldset className="csc-account-card csc-account-career">
       <legend>Career</legend>
       <p>Optional details to help members get to know your work.</p>
       <div className="csc-account-name-grid">
         <div>
-          <label htmlFor="current-company">Current company</label>
-          <input
-            id="current-company"
-            autoComplete="organization"
-            maxLength={160}
-            value={form.currentCompany}
-            onChange={(event) => change("currentCompany", event.target.value)}
+          {form.currentCompany && !needsConfirmation && (
+            <SelectedCompany
+              company={{
+                name: form.currentCompany,
+                logo: form.currentCompanyLogo,
+              }}
+              onClear={() => selectCompany(null)}
+            />
+          )}
+          <CompanyPicker
+            key={needsConfirmation ? form.currentCompany : ""}
+            label="Current company"
+            request={request}
+            userID={userID}
+            suggestedName={needsConfirmation ? form.currentCompany : ""}
+            selectedIDs={form.currentCompanyId ? [form.currentCompanyId] : []}
+            onSelect={(company, checked) =>
+              selectCompany(checked ? company : null)
+            }
+            onCreate={(name) => selectCompany({ name }, true)}
           />
+          {needsConfirmation && (
+            <p>Confirm the company suggested by your resume.</p>
+          )}
+          {form.createCompany && (
+            <p>
+              This name will be added to the shared company catalog when you
+              save.
+            </p>
+          )}
         </div>
         <div>
           <label htmlFor="job-title">Job title</label>
@@ -407,7 +442,21 @@ export default function MyAccount({ identity, onSaved, onLogout, returnTo }) {
   // a half-finished profile saves without inventing anything.
   async function persist() {
     const signal = lifetime.current.signal;
-    const input = profileInput(form, profile.email);
+    if (
+      form.currentCompany &&
+      !form.currentCompanyId &&
+      !form.createCompany &&
+      form.currentCompany !== profile.currentCompany
+    ) {
+      throw new Error(
+        "Choose the current company from the suggestions or add it before saving.",
+      );
+    }
+    const input = {
+      ...profileInput(form, profile.email),
+      currentCompanyId: form.currentCompanyId,
+      createCompany: form.createCompany,
+    };
     setSaving(true);
     try {
       const value = await request("/profile", {
@@ -527,6 +576,17 @@ export default function MyAccount({ identity, onSaved, onLogout, returnTo }) {
     setNotice("");
   };
 
+  function selectCompany(company, createCompany = false) {
+    setForm((current) => ({
+      ...current,
+      currentCompany: company?.name || "",
+      currentCompanyId: company?.id || null,
+      currentCompanyLogo: company?.logo || null,
+      createCompany,
+    }));
+    setNotice("");
+  }
+
   const renderFiles = (only) =>
     profile && (
       <AccountFiles
@@ -545,9 +605,15 @@ export default function MyAccount({ identity, onSaved, onLogout, returnTo }) {
                 disabled: saving || sharing || claimingAlumni,
                 onBusyChange: setAutofilling,
                 onApply: (suggestions) => {
-                  setForm((current) =>
-                    applyResumeSuggestions(current, suggestions),
-                  );
+                  setForm((current) => {
+                    const next = applyResumeSuggestions(current, suggestions);
+                    if (next.currentCompany !== current.currentCompany) {
+                      next.currentCompanyId = null;
+                      next.currentCompanyLogo = null;
+                      next.createCompany = false;
+                    }
+                    return next;
+                  });
                   setNotice("");
                   setError("");
                 },
@@ -635,7 +701,14 @@ export default function MyAccount({ identity, onSaved, onLogout, returnTo }) {
                 <MajorFields form={form} change={change} />
               </fieldset>
             </fieldset>
-            <CareerFields form={form} change={change} />
+            <CareerFields
+              form={form}
+              change={change}
+              profile={profile}
+              request={request}
+              userID={identity.id}
+              selectCompany={selectCompany}
+            />
             <fieldset className="csc-account-card csc-account-handles">
               <legend>Profile links</legend>
               <HandleFields form={form} change={change} />

@@ -9,6 +9,7 @@ import {
 import { getAuthClient } from "../../lib/auth/client";
 import { createAccountClient } from "../../lib/account/client.mjs";
 import Pagination from "../auth/Pagination";
+import CompanyPicker, { SelectedCompany } from "../company/CompanyPicker";
 import MemberLink from "./MemberLink";
 import MemberAvatar from "./MemberAvatar";
 import ResumeReviewModal from "../resume-review/ResumeReviewModal";
@@ -43,8 +44,8 @@ export default function MemberDirectory({ identity, resumeMode = false }) {
   );
   const [input, setInput] = useState("");
   const [query, setQuery] = useState("");
-  const [companyInput, setCompanyInput] = useState("");
-  const [company, setCompany] = useState("");
+  const [companyInput, setCompanyInput] = useState(null);
+  const [company, setCompany] = useState(null);
   const [alumniInput, setAlumniInput] = useState(false);
   const [alumni, setAlumni] = useState(false);
   const [hasResumeInput, setHasResumeInput] = useState(resumeMode);
@@ -96,7 +97,7 @@ export default function MemberDirectory({ identity, resumeMode = false }) {
     setError("");
     const params = new URLSearchParams({ page: String(page) });
     if (query) params.set("q", query);
-    if (company) params.set("company", company);
+    if (company) params.set("companyId", company.id);
     if (alumni) params.set("alumni", "1");
     if (hasResume) params.set("hasResume", "1");
     request(`/members?${params}`, {
@@ -129,15 +130,15 @@ export default function MemberDirectory({ identity, resumeMode = false }) {
     event.preventDefault();
     setPage(1);
     setQuery(normalize(input));
-    setCompany(normalize(companyInput));
+    setCompany(companyInput);
     setAlumni(alumniInput);
     setHasResume(hasResumeInput);
     setFiltersOpen(false);
   }
 
   function clearFilters() {
-    setCompanyInput("");
-    setCompany("");
+    setCompanyInput(null);
+    setCompany(null);
     setAlumniInput(false);
     setAlumni(false);
     setHasResumeInput(resumeMode);
@@ -272,14 +273,20 @@ export default function MemberDirectory({ identity, resumeMode = false }) {
                     Has resume
                   </label>
                 )}
-                <label htmlFor="company-search">Current company</label>
-                <input
-                  id="company-search"
-                  type="search"
-                  value={companyInput}
-                  maxLength={160}
-                  placeholder="e.g. Google"
-                  onChange={(event) => setCompanyInput(event.target.value)}
+                {companyInput && (
+                  <SelectedCompany
+                    company={companyInput}
+                    onClear={() => setCompanyInput(null)}
+                  />
+                )}
+                <CompanyPicker
+                  label="Current company"
+                  request={request}
+                  userID={identity.id}
+                  selectedIDs={companyInput ? [companyInput.id] : []}
+                  onSelect={(value, checked) =>
+                    setCompanyInput(checked ? value : null)
+                  }
                 />
                 <div className="csc-directory-filter-actions">
                   <button

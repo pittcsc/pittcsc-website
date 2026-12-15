@@ -77,6 +77,7 @@ type DirectoryPage struct {
 type DirectorySearch struct {
 	Name         string
 	Company      string
+	CompanyID    string
 	Alumni       bool
 	HasResume    bool
 	ReviewedByMe bool
@@ -132,7 +133,12 @@ func (s Store) Directory(ctx context.Context, search DirectorySearch) (Directory
 				or strpos(lower(coalesce(p.bio, '')), lower($1)) > 0
 			))
 		)))
-		and ($2 = '' or (p.details_shared and strpos(lower(coalesce(p.current_company, '')), lower($2)) > 0))
+		and ($2 = '' or (p.details_shared and (
+			strpos(lower(coalesce(p.current_company, '')), lower($2)) > 0
+			or exists(select 1 from csc.company_names n where n.company_id = p.current_company_id
+				and strpos(n.name_key, csc.company_name_key($2)) > 0)
+		)))
+		and ($7 = '' or (p.details_shared and p.current_company_id = nullif($7, '')::uuid))
 		and (not $3 or exists(select 1 from csc.user_roles r
 			where r.auth_user_id = p.auth_user_id and r.role = 'alumni')
 			and p.graduation_year <= extract(year from statement_timestamp() at time zone 'America/New_York')::integer)
@@ -141,7 +147,7 @@ func (s Store) Directory(ctx context.Context, search DirectorySearch) (Directory
 			where rr2.candidate_user_id = p.auth_user_id and rr2.created_by = nullif($6, '')::uuid)))`
 	if err := s.DB.QueryRow(ctx, `select count(*) from csc.profiles p join auth.users u
 		on u.id = p.auth_user_id where `+where,
-		search.Name, search.Company, search.Alumni, search.HasResume, search.ReviewedByMe, search.ViewerID).Scan(&result.Total); err != nil {
+		search.Name, search.Company, search.Alumni, search.HasResume, search.ReviewedByMe, search.ViewerID, search.CompanyID).Scan(&result.Total); err != nil {
 		return DirectoryPage{}, err
 	}
 	orderBy := `lower(` + DisplayNameSQL + `), p.auth_user_id`
@@ -161,7 +167,7 @@ func (s Store) Directory(ctx context.Context, search DirectorySearch) (Directory
 		`+ResumeOpenSQL+` and p.resume_asset_id is not null,
 		exists(select 1 from csc.user_roles r where r.auth_user_id = p.auth_user_id and r.role = 'alumni')
 		and p.graduation_year <= extract(year from statement_timestamp() at time zone 'America/New_York')::integer,
-		case when p.details_shared then p.current_company end,
+		case when p.details_shared then coalesce(company.name, p.current_company) end,
 		case when p.details_shared then p.job_title end,
 		case when $4 and p.details_shared then p.bio end,
 		coalesce(stats.review_count, 0),
@@ -171,6 +177,7 @@ func (s Store) Directory(ctx context.Context, search DirectorySearch) (Directory
 		($4 and $6 <> '' and exists(select 1 from csc.visible_resume_reviews rr2 where rr2.candidate_user_id = p.auth_user_id and rr2.created_by = nullif($6, '')::uuid)),
 		stats.last_activity_at
 		from csc.profiles p join auth.users u on u.id = p.auth_user_id
+		left join csc.companies company on company.id = p.current_company_id
 		left join lateral (
 			select
 				count(*)::integer as review_count,
@@ -191,7 +198,7 @@ func (s Store) Directory(ctx context.Context, search DirectorySearch) (Directory
 			)::integer as archive_count where $4
 		) arch on $4
 		where `+where+` order by `+orderBy+`
-		limit $7 offset $8`, search.Name, search.Company, search.Alumni, search.HasResume, search.ReviewedByMe, search.ViewerID, DirectoryPageSize, (search.Page-1)*DirectoryPageSize)
+		limit $8 offset $9`, search.Name, search.Company, search.Alumni, search.HasResume, search.ReviewedByMe, search.ViewerID, search.CompanyID, DirectoryPageSize, (search.Page-1)*DirectoryPageSize)
 	if err != nil {
 		return DirectoryPage{}, err
 	}
@@ -218,7 +225,7 @@ func (s Store) PublicMember(ctx context.Context, memberID string, staff bool) (P
 		($2 or `+ResumeOpenSQL+`) and p.resume_asset_id is not null,
 		exists(select 1 from csc.user_roles r where r.auth_user_id = p.auth_user_id and r.role = 'alumni')
 		and p.graduation_year <= extract(year from statement_timestamp() at time zone 'America/New_York')::integer,
-		case when p.details_shared then p.current_company end,
+		case when p.details_shared then coalesce(company.name, p.current_company) end,
 		case when p.details_shared then p.job_title end,
 		case when p.details_shared then p.github_username end,
 		case when p.details_shared then p.leetcode_username end,
@@ -234,6 +241,7 @@ func (s Store) PublicMember(ctx context.Context, memberID string, staff bool) (P
 		p.points_leaderboard_shared and (`+completeMemberSQL+`),
 		(`+completeMemberSQL+`)
 		from csc.profiles p join auth.users u on u.id = p.auth_user_id
+		left join csc.companies company on company.id = p.current_company_id
 		where p.auth_user_id = $1::uuid and `+activeMemberSQL+`
 		and ($2 or (`+completeMemberSQL+`))`, memberID, staff).
 		Scan(&result.ID, &result.Name, &result.GraduationYear, &result.Majors,
