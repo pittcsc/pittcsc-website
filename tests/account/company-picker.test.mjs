@@ -23,7 +23,7 @@ new Function("require", "module", "exports", code)(
 );
 const CompanyPicker = module.exports.default;
 
-test("label blur keeps suggestions available and only a successful choice clears the query", async (t) => {
+test("the company row is the checkbox and a failed choice preserves the query", async (t) => {
   const document = globalThis.document;
   globalThis.document = {
     addEventListener() {},
@@ -49,7 +49,7 @@ test("label blur keeps suggestions available and only a successful choice clears
     );
   });
   const search = () => view.root.findByProps({ type: "search" });
-  const choice = () => view.root.findByProps({ type: "checkbox" });
+  const choice = () => view.root.findByProps({ role: "checkbox" });
   await act(async () => {
     search().props.onChange({ target: input });
     await delay(225);
@@ -60,18 +60,20 @@ test("label blur keeps suggestions available and only a successful choice clears
       currentTarget: { contains: () => false },
     });
   });
+  assert.equal(choice().type, "button");
+  assert.equal(choice().props["aria-checked"], false);
   await act(async () => {
-    await choice().props.onChange({ target: { checked: true } });
+    await choice().props.onClick();
   });
   assert.equal(search().props.value, "IMC");
   await act(async () => {
-    await choice().props.onChange({ target: { checked: true } });
+    await choice().props.onClick();
   });
   assert.equal(search().props.value, "");
   assert.deepEqual(selections, [
     [company, true],
     [company, true],
   ]);
-  assert.equal(view.root.findAllByProps({ type: "checkbox" }).length, 0);
+  assert.equal(view.root.findAllByProps({ role: "checkbox" }).length, 0);
   await act(async () => view.unmount());
 });

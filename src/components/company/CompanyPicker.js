@@ -6,7 +6,7 @@ import {
   faMeta,
   faMicrosoft,
 } from "@fortawesome/free-brands-svg-icons";
-import { faXmark } from "@fortawesome/free-solid-svg-icons";
+import { faCheck, faXmark } from "@fortawesome/free-solid-svg-icons";
 import google from "../../images/sponsors/google.png";
 import pnc from "../../images/sponsors/PNC_logo.png";
 import bny from "../../images/sponsors/BNY_logo_2024.svg";
@@ -147,7 +147,7 @@ export default function CompanyPicker({
     ) {
       event.preventDefault();
       setOpen(true);
-      panel.current?.querySelector("input, button")?.focus();
+      panel.current?.querySelector("button:not(:disabled)")?.focus();
     }
   }
 
@@ -156,8 +156,6 @@ export default function CompanyPicker({
       ref={picker}
       className="csc-company-picker"
       onBlur={(event) => {
-        // Clicking label text can blur the search field before the browser
-        // activates its checkbox. Outside pointer presses are handled above.
         if (
           event.relatedTarget &&
           !event.currentTarget.contains(event.relatedTarget)
@@ -209,19 +207,25 @@ export default function CompanyPicker({
               </button>
             </>
           )}
-          {result?.companies?.map((company) => (
-            <label key={company.id} className="csc-company-option">
-              <input
-                type="checkbox"
-                checked={selectedIDs.includes(company.id)}
+          {result?.companies?.map((company) => {
+            const checked = selectedIDs.includes(company.id);
+            return (
+              <button
+                key={company.id}
+                className="csc-company-option"
+                type="button"
+                role="checkbox"
+                aria-checked={checked}
                 disabled={optionsDisabled}
-                onChange={(event) =>
-                  choose(() => onSelect(company, event.target.checked))
-                }
-              />
-              <CompanyName company={company} />
-            </label>
-          ))}
+                onClick={() => choose(() => onSelect(company, !checked))}
+              >
+                <span className="csc-company-option-check" aria-hidden="true">
+                  {checked && <FontAwesomeIcon icon={faCheck} />}
+                </span>
+                <CompanyName company={company} />
+              </button>
+            );
+          })}
           {result?.companies?.length === 0 && (
             <p role="status">No matching companies</p>
           )}

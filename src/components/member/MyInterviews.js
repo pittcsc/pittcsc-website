@@ -20,6 +20,7 @@ export default function MyInterviews({ identity }) {
   const [loadError, setLoadError] = useState("");
   const [writeError, setWriteError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [interviewsOpen, setInterviewsOpen] = useState(true);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
@@ -123,26 +124,32 @@ export default function MyInterviews({ identity }) {
           )}
           {saving && <p role="status">Saving…</p>}
           {writeError && <p role="alert">{writeError}</p>}
-          <h2>Companies you’ve interviewed with</h2>
-          {result.companies.length === 0 ? (
-            <p>No interviews added yet.</p>
-          ) : (
-            <ul className="csc-my-interviews-list">
-              {result.companies.map((company) => (
-                <li key={company.id}>
-                  <label className="csc-company-option">
-                    <input
-                      type="checkbox"
-                      checked
-                      disabled={saving}
-                      onChange={() => void save(company, false)}
-                    />
-                    <CompanyName company={company} />
-                  </label>
-                </li>
-              ))}
-            </ul>
-          )}
+          <details
+            className="csc-my-interviews-saved"
+            open={interviewsOpen}
+            onToggle={(event) => setInterviewsOpen(event.currentTarget.open)}
+          >
+            <summary>Companies you’ve interviewed with</summary>
+            {result.companies.length === 0 ? (
+              <p>No interviews added yet.</p>
+            ) : (
+              <ul className="csc-my-interviews-list">
+                {result.companies.map((company) => (
+                  <li key={company.id}>
+                    <label className="csc-company-option">
+                      <input
+                        type="checkbox"
+                        checked
+                        disabled={saving}
+                        onChange={() => void save(company, false)}
+                      />
+                      <CompanyName company={company} />
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </details>
         </div>
       )}
     </section>
