@@ -19,7 +19,6 @@ export default function MyInterviews({ identity }) {
   const [result, setResult] = useState(null);
   const [loadError, setLoadError] = useState("");
   const [writeError, setWriteError] = useState("");
-  const [notice, setNotice] = useState("");
   const [saving, setSaving] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
@@ -45,7 +44,6 @@ export default function MyInterviews({ identity }) {
     const signal = lifetime.current.signal;
     setSaving(true);
     setWriteError("");
-    setNotice("");
     try {
       const saved = await request(
         create ? "/profile/interviews" : `/profile/interviews/${company.id}`,
@@ -70,7 +68,6 @@ export default function MyInterviews({ identity }) {
             ].sort((a, b) => a.name.localeCompare(b.name))
           : current.companies.filter(({ id }) => id !== company.id),
       }));
-      setNotice(checked ? `Saved ${saved.name}.` : `Removed ${company.name}.`);
       return true;
     } catch (failure) {
       if (!signal.aborted) setWriteError(failure.message);
@@ -88,11 +85,6 @@ export default function MyInterviews({ identity }) {
       </Link>
       <header className="csc-crm-heading">
         <h1>My Interviews</h1>
-        <p>
-          Check each company where you’ve completed an interview. Signed-in
-          members can find you by company when you share a contact email or
-          LinkedIn profile.
-        </p>
       </header>
       {loadError ? (
         <>
@@ -119,9 +111,8 @@ export default function MyInterviews({ identity }) {
             onSelect={save}
             onCreate={(name) => save({ name }, true, true)}
             optionsDisabled={saving}
-            multiple
+            createDescription="Adding a new company also adds its name to the shared catalog."
           />
-          <p>Adding a new company also adds its name to the shared catalog.</p>
           {!result.contactReady && (
             <p className="csc-my-interviews-contact">
               <Link to="/dashboard/account">
@@ -130,7 +121,7 @@ export default function MyInterviews({ identity }) {
               to appear in interview search.
             </p>
           )}
-          <div aria-live="polite">{saving ? "Saving…" : notice}</div>
+          {saving && <p role="status">Saving…</p>}
           {writeError && <p role="alert">{writeError}</p>}
           <h2>Companies you’ve interviewed with</h2>
           {result.companies.length === 0 ? (

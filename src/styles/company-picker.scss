@@ -104,3 +104,18 @@
     flex: none;
   }
 }
+
+.csc-auth .csc-company-create {
+  padding: 0.25rem;
+
+  > button {
+    width: auto;
+    max-width: 100%;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+
+  > p {
+    margin: 0.35rem 0 0;
+  }
+}

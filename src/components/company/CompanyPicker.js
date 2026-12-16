@@ -6,6 +6,7 @@ import {
   faMeta,
   faMicrosoft,
 } from "@fortawesome/free-brands-svg-icons";
+import { faXmark } from "@fortawesome/free-solid-svg-icons";
 import google from "../../images/sponsors/google.png";
 import pnc from "../../images/sponsors/PNC_logo.png";
 import bny from "../../images/sponsors/BNY_logo_2024.svg";
@@ -65,7 +66,7 @@ export function SelectedCompany({ company, onClear }) {
         aria-label={`Clear ${company.name}`}
         onClick={onClear}
       >
-        ×
+        <FontAwesomeIcon icon={faXmark} aria-hidden="true" />
       </button>
     </div>
   );
@@ -78,12 +79,13 @@ export default function CompanyPicker({
   selectedIDs = [],
   onSelect,
   onCreate,
-  multiple = false,
+  createDescription,
   disabled = false,
   optionsDisabled = false,
   suggestedName = "",
 }) {
   const id = useId();
+  const picker = useRef(null);
   const input = useRef(null);
   const panel = useRef(null);
   const [value, setValue] = useState(suggestedName);
@@ -115,9 +117,18 @@ export default function CompanyPicker({
     };
   }, [attempt, disabled, open, query, request, userID]);
 
-  async function choose(action, close = !multiple) {
+  useEffect(() => {
+    if (!open) return undefined;
+    function closeOutside(event) {
+      if (!picker.current?.contains(event.target)) setOpen(false);
+    }
+    document.addEventListener("pointerdown", closeOutside);
+    return () => document.removeEventListener("pointerdown", closeOutside);
+  }, [open]);
+
+  async function choose(action) {
     const saved = await action();
-    if (saved === false || !close || !input.current) return;
+    if (saved === false || input.current?.value !== value) return;
     input.current.focus();
     setValue("");
     setOpen(false);
@@ -142,9 +153,17 @@ export default function CompanyPicker({
 
   return (
     <div
+      ref={picker}
       className="csc-company-picker"
       onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+        // Clicking label text can blur the search field before the browser
+        // activates its checkbox. Outside pointer presses are handled above.
+        if (
+          event.relatedTarget &&
+          !event.currentTarget.contains(event.relatedTarget)
+        ) {
+          setOpen(false);
+        }
       }}
       onKeyDown={keyDown}
     >
@@ -207,13 +226,21 @@ export default function CompanyPicker({
             <p role="status">No matching companies</p>
           )}
           {result?.companies && !result.exactMatch && onCreate && (
-            <button
-              type="button"
-              disabled={optionsDisabled}
-              onClick={() => choose(() => onCreate(query), true)}
-            >
-              Add “{query}”
-            </button>
+            <div className="csc-company-create">
+              <button
+                type="button"
+                aria-describedby={
+                  createDescription ? `${id}-create-description` : undefined
+                }
+                disabled={optionsDisabled}
+                onClick={() => choose(() => onCreate(query))}
+              >
+                Add “{query}”
+              </button>
+              {createDescription && (
+                <p id={`${id}-create-description`}>{createDescription}</p>
+              )}
+            </div>
           )}
         </div>
       )}
