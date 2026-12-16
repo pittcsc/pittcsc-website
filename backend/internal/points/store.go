@@ -57,7 +57,7 @@ func (s Store) Create(ctx context.Context, userID string, input Input) (Claim, e
 	defer tx.Rollback(ctx)
 	claim, err := scanClaim(tx.QueryRow(ctx, `
 		insert into csc.point_claims (auth_user_id, category_code, url, normalized_url, points_awarded, summary)
-		select $1::uuid, code, $3, $3, points, $4 from csc.point_categories
+		select $1::uuid, code, $3, $3, points, nullif($4, '') from csc.point_categories
 		where code = $2 and active
 		returning `+claimColumns, userID, input.Category, normalized, summary))
 	if errors.Is(err, pgx.ErrNoRows) {

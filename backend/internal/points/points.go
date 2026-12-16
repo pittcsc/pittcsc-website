@@ -145,7 +145,7 @@ func ParsePage(raw string) (int, error) {
 
 func NormalizeSummary(value string) (string, error) {
 	summary := strings.TrimSpace(value)
-	if summary == "" || utf8.RuneCountInString(summary) > MaxSummaryLength || !utf8.ValidString(summary) || strings.ContainsRune(summary, 0) {
+	if utf8.RuneCountInString(summary) > MaxSummaryLength || !utf8.ValidString(summary) || strings.ContainsRune(summary, 0) {
 		return "", ErrInvalidSummary
 	}
 	return summary, nil

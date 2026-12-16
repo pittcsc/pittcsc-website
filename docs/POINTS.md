@@ -1,11 +1,12 @@
 # CRM points
 
-Active accounts can submit a category, an HTTPS link, a short summary, and an
-affirmation on **Points** (`/dashboard/points`). The summary asks for one concrete
+Active accounts can submit a category, an HTTPS link, an optional short summary,
+and an affirmation on **Points** (`/dashboard/points`). The summary asks for one concrete
 detail: the approach used on LeetCode, one takeaway from a research paper, or
-what changed and why in a public GitHub PR or standalone commit. The note must
-not be blank and can be up to 500 characters after trimming surrounding
-whitespace. The form shows a counter for the last 50 characters and beyond.
+what changed and why in a public GitHub PR or standalone commit. The note can
+be left blank and can be up to 500 characters after trimming surrounding
+whitespace. Omitted, empty, and whitespace-only notes are stored as absent.
+The form shows a counter for the last 50 characters and beyond.
 
 Each accepted link awards 10 points immediately. A PR and its included commits
 count as one contribution. There is no earning cap.
@@ -87,7 +88,7 @@ access. The public Gatsby build contains no point or claim data.
 | ------------------------------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | `GET /points/categories`                          | Active, completed account | Current activity choices and values                                                                                 |
 | `GET /points/me?page=1`                           | Owner                     | Scores and 20 newest claims per page                                                                                |
-| `POST /points/claims`                             | Active, completed account | Submit `{category,url,summary,affirmed:true}`                                                                       |
+| `POST /points/claims`                             | Active, completed account | Submit `{category,url,summary,affirmed:true}`; `summary` is optional                                                |
 | `DELETE /points/claims/{id}`                      | Owner                     | Withdraw an awarded claim                                                                                           |
 | `GET /points/leaderboard?period=all\|7d`          | Active, completed account | Top 10 and own rank                                                                                                 |
 | `GET /points/leaderboard/{id}/submissions?page=1` | Active, completed account | 20 newest submissions per page for an eligible member with leaderboard sharing enabled. Staff reasons stay private. |

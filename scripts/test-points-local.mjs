@@ -197,7 +197,7 @@ async function main() {
       "Unconfirmed activity earned points",
     );
     const link = `https://example.org/csc-points-test/${suffix}`;
-    for (const invalidSummary of [" \t\u00a0", "🌱".repeat(501)]) {
+    for (const invalidSummary of ["text\0", "🌱".repeat(501)]) {
       check(
         (
           await api(member, "/points/claims", "POST", {
@@ -207,7 +207,7 @@ async function main() {
             summary: invalidSummary,
           })
         ).status === 400,
-        "Blank or over-limit summary was accepted",
+        "Invalid or over-limit summary was accepted",
       );
     }
     const submitted = await api(member, "/points/claims", "POST", {
@@ -497,6 +497,38 @@ async function main() {
       ).status === 409,
       "Normalized LeetCode submission earned points twice",
     );
+    stage = "optional summaries";
+    for (const [index, note] of [
+      {},
+      { summary: "" },
+      { summary: " \t\u0085\u00a0" },
+    ].entries()) {
+      const response = await api(member, "/points/claims", "POST", {
+        category: "paper",
+        url: `${link}/optional-${index}`,
+        affirmed: true,
+        ...note,
+      });
+      check(response.status === 201, "Optional summary was rejected");
+      const optionalClaim = await response.json();
+      check(
+        optionalClaim.points === 10 && optionalClaim.summary === null,
+        "Blank summary was not stored as absent",
+      );
+      const retry = await api(member, "/points/claims", "POST", {
+        category: "paper",
+        url: `${link}/optional-${index}`,
+        affirmed: true,
+      });
+      check(retry.status === 409, "Summary-free duplicate earned points twice");
+      const history = await (await api(member, "/points/me")).json();
+      check(
+        history.claims.some(
+          (item) => item.id === optionalClaim.id && item.summary === null,
+        ),
+        "Summary-free claim did not round trip through history",
+      );
+    }
     console.log("Local points API checks passed");
   } finally {
     for (const id of userIDs) {
