@@ -298,31 +298,26 @@ export default function MemberDirectory({ identity, resumeMode = false }) {
                     Has resume
                   </label>
                 )}
-                {companyInput && (
-                  <SelectedCompany
-                    company={companyInput}
-                    compactClear
-                    onClear={() => setCompanyInput(null)}
+                <div className="csc-directory-company-filter">
+                  <CompanyPicker
+                    label="Current company"
+                    request={request}
+                    userID={identity.id}
+                    selectedIDs={companyInput ? [companyInput.id] : []}
+                    onSelect={(value, checked) =>
+                      setCompanyInput(checked ? value : null)
+                    }
                   />
-                )}
-                <CompanyPicker
-                  label="Current company"
-                  request={request}
-                  userID={identity.id}
-                  selectedIDs={companyInput ? [companyInput.id] : []}
-                  onSelect={(value, checked) =>
-                    setCompanyInput(checked ? value : null)
-                  }
-                />
+                  {companyInput && (
+                    <SelectedCompany
+                      company={companyInput}
+                      compactClear
+                      onClear={() => setCompanyInput(null)}
+                    />
+                  )}
+                </div>
                 {!resumeMode && (
-                  <>
-                    {interviewCompanyInput && (
-                      <SelectedCompany
-                        company={interviewCompanyInput}
-                        compactClear
-                        onClear={() => setInterviewCompanyInput(null)}
-                      />
-                    )}
+                  <div className="csc-directory-company-filter">
                     <CompanyPicker
                       label="Interviewed at"
                       request={request}
@@ -334,7 +329,14 @@ export default function MemberDirectory({ identity, resumeMode = false }) {
                         setInterviewCompanyInput(checked ? value : null)
                       }
                     />
-                  </>
+                    {interviewCompanyInput && (
+                      <SelectedCompany
+                        company={interviewCompanyInput}
+                        compactClear
+                        onClear={() => setInterviewCompanyInput(null)}
+                      />
+                    )}
+                  </div>
                 )}
                 <div className="csc-directory-filter-actions">
                   <button
