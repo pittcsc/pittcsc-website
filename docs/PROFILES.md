@@ -156,6 +156,11 @@ chooses a catalog company. If resume autofill supplies a different employer,
 confirm the company in the profile editor before saving. The Resume Reviews
 board continues to support its text filter.
 
+The starter catalog includes the [PrestigeBench company roster](https://prestigebench.com/)
+and Pittsburgh employers including PNC, BNY, Gecko Robotics, Federated Hermes,
+and Aurora Innovation. Logos are served from this site. See the
+[asset sources](company-logo-sources.tsv) for the original artwork.
+
 ## Resume reviews
 
 The Resume Reviews board, review buttons on member profiles, and shared review

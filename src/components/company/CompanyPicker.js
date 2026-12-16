@@ -28,7 +28,11 @@ const icons = new Map(
 );
 
 export function CompanyName({ company }) {
-  const logo = logos.get(company.logo);
+  const [brokenLogo, setBrokenLogo] = useState(null);
+  const file = /^catalog\/([a-z0-9-]+\.(?:svg|png|webp|jpg|ico))$/.exec(
+    company.logo || "",
+  )?.[1];
+  const logo = file ? `/company-logos/${file}` : logos.get(company.logo);
   const icon = icons.get(company.logo);
   const initials = company.name
     .split(/\s+/)
@@ -39,8 +43,8 @@ export function CompanyName({ company }) {
   return (
     <span className="csc-company-name">
       <span className="csc-company-logo" aria-hidden="true">
-        {logo ? (
-          <img src={logo} alt="" />
+        {logo && logo !== brokenLogo ? (
+          <img src={logo} alt="" onError={() => setBrokenLogo(logo)} />
         ) : icon ? (
           <FontAwesomeIcon icon={icon} />
         ) : (
