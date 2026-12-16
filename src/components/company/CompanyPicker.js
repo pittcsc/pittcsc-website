@@ -57,16 +57,25 @@ export function CompanyName({ company }) {
   );
 }
 
-export function SelectedCompany({ company, onClear }) {
+export function SelectedCompany({ company, onClear, compactClear = false }) {
   return (
     <div className="csc-company-selected">
       <CompanyName company={company} />
       <button
         type="button"
         aria-label={`Clear ${company.name}`}
+        className={
+          compactClear
+            ? "csc-auth-secondary csc-company-clear-compact"
+            : undefined
+        }
         onClick={onClear}
       >
-        <FontAwesomeIcon icon={faXmark} aria-hidden="true" />
+        {compactClear ? (
+          <span aria-hidden="true">×</span>
+        ) : (
+          <FontAwesomeIcon icon={faXmark} aria-hidden="true" />
+        )}
       </button>
     </div>
   );
