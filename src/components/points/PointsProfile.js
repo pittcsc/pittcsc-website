@@ -359,7 +359,8 @@ export default function PointsProfile({
                 <div className="csc-points-summary">
                   <label htmlFor="point-summary">
                     {summaryPrompts.get(category) ||
-                      "What did you do or learn?"}
+                      "What did you do or learn?"}{" "}
+                    (optional)
                   </label>
                   <textarea
                     id="point-summary"
@@ -372,7 +373,6 @@ export default function PointsProfile({
                         : "point-summary-help"
                     }
                     aria-invalid={summaryTooLong}
-                    required
                   />
                   <div className="csc-points-summary-details">
                     <p style={{ fontStyle: "italic" }} id="point-summary-help">

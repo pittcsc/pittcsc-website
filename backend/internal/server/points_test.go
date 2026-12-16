@@ -99,8 +99,7 @@ func TestPointClaimsRequireIdentityAndAcceptOnlyAllowedFields(t *testing.T) {
 		`{"category":"paper","url":"https://example.org/paper","affirmed":true,"userID":"someone-else"}`,
 		`{"category":"paper","url":"https://example.org/paper","affirmed":true,"points":1000}`,
 		`null`, `{} {}`,
-		`{"category":"paper","url":"https://example.org/paper","affirmed":true}`,
-		strings.Replace(valid, summary, ` \t\u00a0`, 1),
+		strings.Replace(valid, summary, `text\u0000`, 1),
 		strings.Replace(valid, summary, strings.Repeat("🌱", 501), 1),
 	} {
 		if w := pointRequest(nil, s, "POST", "/points/claims", body, "valid"); w.Code != 400 || s.writes != 0 {
@@ -120,6 +119,23 @@ func TestPointClaimsRequireIdentityAndAcceptOnlyAllowedFields(t *testing.T) {
 	}
 	if w := pointRequest(nil, s, "DELETE", "/points/claims/not-a-uuid", "", "valid"); w.Code != 400 {
 		t.Fatal("invalid claim ID accepted")
+	}
+}
+
+func TestPointClaimsAcceptOptionalSummary(t *testing.T) {
+	for _, category := range []struct{ code, url string }{
+		{"leetcode", "https://leetcode.com/problems/two-sum/submissions/12345/"},
+		{"paper", "https://example.org/paper"},
+		{"project", "https://github.com/pittcsc/site/pull/1"},
+	} {
+		for _, note := range []string{"", `,"summary":""`, `,"summary":" \t\u0085\u00a0"`} {
+			s := &pointsStub{}
+			body := `{"category":"` + category.code + `","url":"` + category.url + `","affirmed":true` + note + `}`
+			w := pointRequest(nil, s, "POST", "/points/claims", body, "valid")
+			if w.Code != 201 || s.writes != 1 || s.userID != "verified-owner" {
+				t.Fatalf("optional summary rejected for %s: %d", category.code, w.Code)
+			}
+		}
 	}
 }
 

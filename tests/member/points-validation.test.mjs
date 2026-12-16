@@ -6,15 +6,20 @@ import {
   validatePointSummary,
 } from "../../src/lib/points/validation.mjs";
 
-test("point summaries must be nonblank but may be short", () => {
+test("point summaries are optional and may be short", () => {
   assert.deepEqual(validatePointSummary(" \tOne useful takeaway.\u0085"), {
     trimmed: "One useful takeaway.",
     length: 20,
     valid: true,
   });
-  for (const value of ["", " \t\n\u0085\u00a0", "text\0"]) {
-    assert.equal(validatePointSummary(value).valid, false);
+  for (const value of ["", " \t\n\u0085\u00a0"]) {
+    assert.deepEqual(validatePointSummary(value), {
+      trimmed: "",
+      length: 0,
+      valid: true,
+    });
   }
+  assert.equal(validatePointSummary("text\0").valid, false);
 });
 
 test("point summary limit counts Unicode code points after trimming", () => {

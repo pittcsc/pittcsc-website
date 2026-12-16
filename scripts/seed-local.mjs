@@ -688,6 +688,31 @@ export async function seedLocalAccounts(config = readLocalSeedConfig()) {
     if (persona.staff) staffToken = token;
   }
 
+  for (const [slug, summary] of [
+    ["without-summary", ""],
+    ["with-summary", "Used a hash map to find the complement in one pass."],
+  ]) {
+    const response = await apiRequest(
+      config.apiURL,
+      "/points/claims",
+      tokens.get("csc-demo-member@pitt.edu"),
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          category: "paper",
+          url: `https://example.org/csc-demo/points/${slug}`,
+          summary,
+          affirmed: true,
+        }),
+      },
+    );
+    check(
+      response.status === 201 || response.status === 409,
+      `Could not seed a demo point claim (${response.status}).`,
+    );
+  }
+
   await seedSemesterDrafts(config.apiURL, staffToken);
   await seedUpcomingEvents(config.apiURL, staffToken);
   const seededReviews = await seedResumeReviews(

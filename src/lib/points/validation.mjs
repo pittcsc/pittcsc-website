@@ -6,10 +6,7 @@ export function validatePointSummary(raw) {
   return {
     trimmed,
     length,
-    valid:
-      length > 0 &&
-      length <= MAX_POINT_SUMMARY_LENGTH &&
-      !trimmed.includes("\0"),
+    valid: length <= MAX_POINT_SUMMARY_LENGTH && !trimmed.includes("\0"),
   };
 }
 
