@@ -82,7 +82,7 @@
   text-decoration: none;
   align-self: flex-start;
 
-  // Same mark the site header uses, on a white tile so it reads on navy.
+  // The outlined mark reads directly on navy, without a white tile.
   .csc-login-mark {
     display: flex;
     align-items: center;
@@ -90,13 +90,10 @@
     flex-shrink: 0;
     width: 60px;
     height: 52px;
-    border-radius: 12px;
-    background: #fff;
-    box-shadow: 0 6px 16px #0a143c40;
   }
-  img {
+  .csc-login-mark svg {
     display: block;
-    width: 46px;
+    width: 60px;
     height: auto;
   }
 }

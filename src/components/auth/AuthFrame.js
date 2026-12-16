@@ -6,8 +6,7 @@ import { useAuth } from "./AuthProvider";
 import CommandPalette from "./CommandPalette";
 import { dashboardLinks } from "../../lib/auth/navigation.mjs";
 import logo from "../../images/hero_image.png";
-// White-tile version for dark pages, where the navy panther would disappear.
-import tileLogo from "../../images/icon.svg";
+import DarkLogo from "../DarkLogo";
 import "../../styles/auth.scss";
 
 export default function AuthFrame({
@@ -40,13 +39,7 @@ export default function AuthFrame({
         >
           <Link className="csc-auth-logo" to="/" aria-label="Pitt CSC website">
             <img src={logo} alt="" width={64} height={49} />
-            <img
-              className="csc-auth-logo-tile"
-              src={tileLogo}
-              alt=""
-              width={44}
-              height={44}
-            />
+            <DarkLogo className="csc-auth-logo-dark" />
           </Link>
           {links.length > 0 && (
             <>

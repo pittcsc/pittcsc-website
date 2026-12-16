@@ -11,7 +11,7 @@ import {
   resolveDevPersona,
   safeReturnTo,
 } from "../lib/auth/policy.mjs";
-import logo from "../images/hero_image.png";
+import DarkLogo from "../components/DarkLogo";
 import "../styles/login.scss";
 
 const CODE_LENGTH = 6;
@@ -72,7 +72,7 @@ function BrandPanel() {
     <aside className="csc-login-brand">
       <Link className="csc-login-wordmark" to="/">
         <span className="csc-login-mark">
-          <img src={logo} alt="" width={64} height={49} />
+          <DarkLogo />
         </span>
         PittCSC
       </Link>

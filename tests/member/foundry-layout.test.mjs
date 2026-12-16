@@ -42,7 +42,7 @@ test(
           <header class="csc-auth-header csc-auth-header--menu">
             <a class="csc-auth-logo" href="/" aria-label="Pitt CSC website">
               <img alt="" width="64" height="49">
-              <img class="csc-auth-logo-tile" alt="" width="44" height="44">
+              <svg class="csc-auth-logo-dark" aria-hidden="true" width="64" height="51"></svg>
             </a>
             <button class="csc-auth-menu-toggle" type="button">Menu</button>
             <nav>
@@ -83,6 +83,10 @@ test(
               throw Error("Dashboard links should group beside the logo, away from My Account");
             }
           }
+          if (style(".csc-auth-logo-dark", "display") !== "none" ||
+              style(".csc-auth-logo img", "display") !== "block") {
+            throw Error("Light pages should keep the original logo");
+          }
           document.querySelector(".csc-auth-card").innerHTML =
             '<section class="csc-foundry"><h1>Foundry</h1></section>';
           if (snapshot() !== dashboard) throw Error("Foundry changed the shared navbar");
@@ -93,10 +97,16 @@ test(
           if (style(".csc-auth-header", "color") !== "rgb(243, 244, 250)") {
             throw Error("The dark navbar needs light navigation text");
           }
-          const dimensions = bounds(".csc-auth-logo-tile");
+          const dimensions = bounds(".csc-auth-logo-dark");
           if (dimensions[2] !== 36 || dimensions[2] !== dimensions[3] ||
-              style(".csc-auth-logo img:not(.csc-auth-logo-tile)", "display") !== "none") {
-            throw Error("The dark navbar should show the square logo in place of the light mark");
+              style(".csc-auth-logo img", "display") !== "none" ||
+              style(".csc-auth-logo-dark", "display") !== "block") {
+            throw Error("The dark navbar should show the outlined logo in place of the light mark");
+          }
+          document.querySelector(".csc-foundry").className = "dashboard";
+          if (snapshot() !== dashboard || style(".csc-auth-logo-dark", "display") !== "none" ||
+              style(".csc-auth-logo img", "display") !== "block") {
+            throw Error("Returning to a light page should restore the original logo without shifting controls");
           }
           document.body.dataset.layout = "consistent";
         </script>`,
