@@ -404,6 +404,20 @@
   font-size: 0.8rem;
   font-weight: 600;
 }
+.csc-directory-member-details {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.csc-directory-interview-match {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: min(45%, 18rem);
+  margin-inline-start: auto;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
 .csc-member-avatar {
   width: 64px;
   height: 64px;
@@ -684,14 +698,6 @@
 
 .csc-directory-company-filter + .csc-directory-company-filter {
   margin-top: 0.75rem;
-}
-
-.csc-directory-interview-match {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.35rem 0.75rem;
-  overflow-wrap: anywhere;
 }
 
 .csc-my-interviews-saved {

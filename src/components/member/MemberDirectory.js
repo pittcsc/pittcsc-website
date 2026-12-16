@@ -512,7 +512,7 @@ export default function MemberDirectory({ identity, resumeMode = false }) {
                           request={request}
                           userID={identity.id}
                         />
-                        <span>
+                        <span className="csc-directory-member-details">
                           <strong>{member.name}</strong>
                           <small>
                             {member.majors.join(", ")}
@@ -527,14 +527,7 @@ export default function MemberDirectory({ identity, resumeMode = false }) {
                                 .join(" · ")}
                             </small>
                           )}
-                          {member.interviewedAt && (
-                            <small className="csc-directory-interview-match">
-                              <span className="csc-directory-badge">
-                                Interviewed at {member.interviewedAt}
-                              </span>
-                              <span>View profile</span>
-                            </small>
-                          )}
+                          {member.interviewedAt && <small>View profile</small>}
                           {(member.isAlumni || member.hasResume) && (
                             <small className="flex flex-wrap gap-1.5">
                               {member.isAlumni && (
@@ -550,6 +543,11 @@ export default function MemberDirectory({ identity, resumeMode = false }) {
                             </small>
                           )}
                         </span>
+                        {member.interviewedAt && (
+                          <span className="csc-directory-badge csc-directory-interview-match">
+                            Interviewed at {member.interviewedAt}
+                          </span>
+                        )}
                       </MemberLink>
                     </li>
                   );
