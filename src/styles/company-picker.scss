@@ -2,10 +2,27 @@
   display: grid;
   gap: 0.35rem;
   min-width: 0;
+}
+
+.csc-company-search-row {
+  display: flex;
+  align-items: center;
 
   > input {
+    flex: 1;
+    min-width: 0;
     width: 100%;
   }
+}
+
+.csc-company-search-success:not(:empty) {
+  flex: 0 1 auto;
+  max-width: 45%;
+  margin-inline-start: 0.75rem;
+  color: #166534;
+  font-size: 0.875rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 .csc-company-options {

@@ -19,6 +19,7 @@ export default function MyInterviews({ identity }) {
   const [result, setResult] = useState(null);
   const [loadError, setLoadError] = useState("");
   const [writeError, setWriteError] = useState("");
+  const [addedCompany, setAddedCompany] = useState("");
   const [saving, setSaving] = useState(false);
   const [interviewsOpen, setInterviewsOpen] = useState(true);
   const [attempt, setAttempt] = useState(0);
@@ -45,6 +46,7 @@ export default function MyInterviews({ identity }) {
     const signal = lifetime.current.signal;
     setSaving(true);
     setWriteError("");
+    setAddedCompany("");
     try {
       const saved = await request(
         create ? "/profile/interviews" : `/profile/interviews/${company.id}`,
@@ -69,6 +71,7 @@ export default function MyInterviews({ identity }) {
             ].sort((a, b) => a.name.localeCompare(b.name))
           : current.companies.filter(({ id }) => id !== company.id),
       }));
+      if (checked) setAddedCompany(saved.name);
       return true;
     } catch (failure) {
       if (!signal.aborted) setWriteError(failure.message);
@@ -112,6 +115,9 @@ export default function MyInterviews({ identity }) {
             onSelect={save}
             onCreate={(name) => save({ name }, true, true)}
             optionsDisabled={saving}
+            successMessage={
+              addedCompany ? `Successfully added ${addedCompany}.` : ""
+            }
             createDescription="Adding a new company also adds its name to the shared catalog."
           />
           {!result.contactReady && (

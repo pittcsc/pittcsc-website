@@ -80,6 +80,7 @@ export default function CompanyPicker({
   onSelect,
   onCreate,
   createDescription,
+  successMessage,
   disabled = false,
   optionsDisabled = false,
   suggestedName = "",
@@ -166,23 +167,30 @@ export default function CompanyPicker({
       onKeyDown={keyDown}
     >
       <label htmlFor={id}>{label}</label>
-      <input
-        ref={input}
-        id={id}
-        type="search"
-        autoComplete="off"
-        maxLength={160}
-        placeholder="Start typing a company"
-        aria-controls={open && query ? `${id}-results` : undefined}
-        value={value}
-        disabled={disabled}
-        onFocus={() => setOpen(true)}
-        onChange={(event) => {
-          setValue(event.target.value);
-          setResponse(null);
-          setOpen(true);
-        }}
-      />
+      <div className="csc-company-search-row">
+        <input
+          ref={input}
+          id={id}
+          type="search"
+          autoComplete="off"
+          maxLength={160}
+          placeholder="Start typing a company"
+          aria-controls={open && query ? `${id}-results` : undefined}
+          value={value}
+          disabled={disabled}
+          onFocus={() => setOpen(true)}
+          onChange={(event) => {
+            setValue(event.target.value);
+            setResponse(null);
+            setOpen(true);
+          }}
+        />
+        {successMessage !== undefined && (
+          <span className="csc-company-search-success" role="status">
+            {successMessage}
+          </span>
+        )}
+      </div>
       {open && query && (
         <div
           ref={panel}
