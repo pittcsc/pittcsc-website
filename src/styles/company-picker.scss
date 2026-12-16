@@ -1,3 +1,5 @@
+@use "./helpers/account-tokens" as account;
+
 .csc-company-picker {
   display: grid;
   gap: 0.35rem;
@@ -172,6 +174,13 @@
   width: 2rem;
   min-height: 2rem;
   padding: 0;
+  border: 0;
+  background: transparent;
+  color: account.$acc-navy;
   font-size: 1.125rem;
   line-height: 1;
+
+  &:hover:not(:disabled) {
+    background: transparent;
+  }
 }

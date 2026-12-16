@@ -64,11 +64,7 @@ export function SelectedCompany({ company, onClear, compactClear = false }) {
       <button
         type="button"
         aria-label={`Clear ${company.name}`}
-        className={
-          compactClear
-            ? "csc-auth-secondary csc-company-clear-compact"
-            : undefined
-        }
+        className={compactClear ? "csc-company-clear-compact" : undefined}
         onClick={onClear}
       >
         {compactClear ? (
