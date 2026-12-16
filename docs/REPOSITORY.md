@@ -27,6 +27,10 @@ makes sourced `content/` JSON available through GraphQL, but inspect page consum
 before editing: the sources in the table are the active ones. Use GraphQL where
 content is already sourced that way; do not migrate sources as incidental work.
 
+`DarkLogo` displays `logo-white-outline.png` on the sign-in panel and dark Foundry
+header, framing out the supplied image's transparent margins. Light headers keep
+`hero_image.png`.
+
 Keep browser-only imports and storage guarded or dynamically loaded so Gatsby
 server rendering and hydration work. Preserve `/meet`, `/qr`, Gatsby functions,
 and the `/zoom`, `/blog`, and initiative redirects. Future dashboard fallbacks
