@@ -89,12 +89,16 @@ export default function CompanyPicker({
   disabled = false,
   optionsDisabled = false,
   suggestedName = "",
+  searchText,
+  onSearchTextChange,
 }) {
   const id = useId();
   const picker = useRef(null);
   const input = useRef(null);
   const panel = useRef(null);
-  const [value, setValue] = useState(suggestedName);
+  const [internalValue, setInternalValue] = useState(suggestedName);
+  const value = searchText ?? internalValue;
+  const setValue = onSearchTextChange ?? setInternalValue;
   const [open, setOpen] = useState(false);
   const [response, setResponse] = useState(null);
   const [attempt, setAttempt] = useState(0);
@@ -148,7 +152,8 @@ export default function CompanyPicker({
     }
     if (
       event.target === input.current &&
-      ["ArrowDown", "Enter"].includes(event.key) &&
+      (event.key === "ArrowDown" ||
+        (event.key === "Enter" && !onSearchTextChange)) &&
       query
     ) {
       event.preventDefault();

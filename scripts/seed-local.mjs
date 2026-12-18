@@ -169,7 +169,7 @@ export const SEED_PERSONAS = [
       lastName: "Patel",
       graduationYear: 2024,
       majors: ["Computer Science"],
-      currentCompany: "Datadog",
+      currentCompany: "Datadog (Platform Engineering)",
       contactEmail: "csc-demo-alumni@example.org",
       jobTitle: "Software Engineer",
       location: "New York, NY",

@@ -251,8 +251,9 @@ loopback address, so they cannot reach a hosted project.
 In **Resume Reviews**, the Foundry demo profile has sample feedback, including
 a review built on another member's feedback and a review of an earlier PDF.
 In **Members**, filter **Interviewed at** by SIG to find the Foundry and alumni
-demo profiles. **My Interviews** lets you add or remove companies for the
-current demo account.
+demo profiles. Filter **Current company** by Datadog to find the alumni demo
+profile’s shared, unlinked employer label. **My Interviews** lets you add or
+remove companies for the current demo account.
 With calendar delivery disabled, seeding adds three published events for the
 following week, including a Foundry event. Repeated seeding in the same week
 reuses the same events.

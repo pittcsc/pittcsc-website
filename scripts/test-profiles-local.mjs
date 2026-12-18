@@ -402,7 +402,7 @@ async function main() {
     ).status === 400 && !(await companySearch(rolledBackName)).exactMatch,
     "A failed profile update created a company",
   );
-  const legacy = `Legacy Employer ${suffix}`;
+  const legacy = `PNC Legacy Employer ${suffix}`;
   const legacyProfile = await put(owner, {
     ...career,
     currentCompany: legacy,
@@ -413,6 +413,21 @@ async function main() {
       !(await companySearch(legacy)).exactMatch,
     "A legacy company label entered the shared catalog without confirmation",
   );
+  const employerResults = (filters) =>
+    api(other, searchFixture(new URLSearchParams(filters))).then(privateJSON);
+  const pncFilter = { company: pnc.name, companyId: pnc.id };
+  check(
+    (await employerResults({ company: "Legacy Employer" })).total === 1 &&
+      (await employerResults(pncFilter)).total === 1 &&
+      (await employerResults({ ...pncFilter, alumni: "1" })).total === 0,
+    "Legacy employer search failed or bypassed the alumni filter",
+  );
+  check(
+    (await share(false)).ok &&
+      (await employerResults(pncFilter)).total === 0 &&
+      (await share(true)).ok,
+    "Combined company filter matched private employer text",
+  );
   const seededEmployer = await put(owner, {
     ...career,
     currentCompanyId: pnc.id,
@@ -421,6 +436,13 @@ async function main() {
     seededEmployer.currentCompany === "PNC" &&
       seededEmployer.currentCompanyId === pnc.id,
     "Catalog employer could not be saved",
+  );
+  const linkedResults = await employerResults(pncFilter);
+  check(
+    linkedResults.total === 1 &&
+      linkedResults.members.length === 1 &&
+      (await employerResults({ ...pncFilter, companyId: sig.id })).total === 0,
+    "Catalog selection duplicated a match or returned a different linked company",
   );
   check((await put(owner, career)).ok, "Could not restore the profile fixture");
 
@@ -703,6 +725,17 @@ async function main() {
   check(
     (await api(other, "/profile/resume")).status === 404,
     "Another member received the resume",
+  );
+  const resumeEmployerMatches = (q) =>
+    api(other, `/members?${new URLSearchParams({ q, hasResume: "1" })}`).then(
+      privateJSON,
+    );
+  const aliasMatches = await resumeEmployerMatches("PNC Financial Services");
+  check(
+    aliasMatches.members.some(
+      (member) => member.id === owner.id && member.currentCompany === pnc.name,
+    ),
+    "Resume Reviews search missed a catalog employer alias",
   );
   const replacementPDF = fixturePDF("Replacement CSC resume fixture");
   check(

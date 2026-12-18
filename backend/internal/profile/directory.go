@@ -124,6 +124,13 @@ func ParseDirectorySearchFilters(query, company, alumni, hasResume, rawPage stri
 	return search, nil
 }
 
+// companyTextMatchSQL is used only within the profile-sharing check.
+func companyTextMatchSQL(parameter string) string {
+	return `strpos(csc.company_name_key(p.current_company), csc.company_name_key(` + parameter + `)) > 0
+		or exists(select 1 from csc.company_names n where n.company_id = p.current_company_id
+			and strpos(n.name_key, csc.company_name_key(` + parameter + `)) > 0)`
+}
+
 func (s Store) Directory(ctx context.Context, search DirectorySearch) (DirectoryPage, error) {
 	result := DirectoryPage{Members: []DirectoryMember{}, Page: search.Page, PageSize: DirectoryPageSize}
 	where := activeMemberSQL + ` and ` + completeMemberSQL + ` and
@@ -132,17 +139,19 @@ func (s Store) Directory(ctx context.Context, search DirectorySearch) (Directory
 		or ($4 and (
 			strpos(lower(array_to_string(p.majors, ' ')), lower($1)) > 0
 			or (p.details_shared and (
-				strpos(lower(coalesce(p.current_company, '')), lower($1)) > 0
+				` + companyTextMatchSQL("$1") + `
 				or strpos(lower(coalesce(p.job_title, '')), lower($1)) > 0
 				or strpos(lower(coalesce(p.bio, '')), lower($1)) > 0
 			))
 		)))
-		and ($2 = '' or (p.details_shared and (
-			strpos(lower(coalesce(p.current_company, '')), lower($2)) > 0
-			or exists(select 1 from csc.company_names n where n.company_id = p.current_company_id
-				and strpos(n.name_key, csc.company_name_key($2)) > 0)
+		and (($2 = '' and $7 = '') or (p.details_shared and (
+			p.current_company_id = nullif($7, '')::uuid
+			or (($7 = '' or p.current_company_id is null) and (
+				($2 <> '' and (` + companyTextMatchSQL("$2") + `))
+				or exists(select 1 from csc.company_names n where n.company_id = nullif($7, '')::uuid
+					and n.name_key = csc.company_name_key(p.current_company))
+			))
 		)))
-		and ($7 = '' or (p.details_shared and p.current_company_id = nullif($7, '')::uuid))
 		and ($8 = '' or ((` + sharedContactEmailSQL + ` or (p.details_shared and p.linkedin_username is not null))
 			and exists(select 1 from csc.member_interviews i where i.auth_user_id = p.auth_user_id
 				and i.company_id = nullif($8, '')::uuid)))

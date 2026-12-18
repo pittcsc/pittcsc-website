@@ -45,6 +45,7 @@ export default function MemberDirectory({ identity, resumeMode = false }) {
   const [input, setInput] = useState("");
   const [query, setQuery] = useState("");
   const [companyInput, setCompanyInput] = useState(null);
+  const [companyTextInput, setCompanyTextInput] = useState("");
   const [company, setCompany] = useState(null);
   const [interviewCompanyInput, setInterviewCompanyInput] = useState(null);
   const [interviewCompany, setInterviewCompany] = useState(null);
@@ -100,7 +101,8 @@ export default function MemberDirectory({ identity, resumeMode = false }) {
     setError("");
     const params = new URLSearchParams({ page: String(page) });
     if (query) params.set("q", query);
-    if (company) params.set("companyId", company.id);
+    if (company) params.set("company", company.name);
+    if (company?.id) params.set("companyId", company.id);
     if (interviewCompany) params.set("interviewCompanyId", interviewCompany.id);
     if (alumni) params.set("alumni", "1");
     if (hasResume) params.set("hasResume", "1");
@@ -144,7 +146,8 @@ export default function MemberDirectory({ identity, resumeMode = false }) {
     event.preventDefault();
     setPage(1);
     setQuery(normalize(input));
-    setCompany(companyInput);
+    const companyText = normalize(companyTextInput);
+    setCompany(companyInput || (companyText ? { name: companyText } : null));
     setInterviewCompany(interviewCompanyInput);
     setAlumni(alumniInput);
     setHasResume(hasResumeInput);
@@ -153,6 +156,7 @@ export default function MemberDirectory({ identity, resumeMode = false }) {
 
   function clearFilters() {
     setCompanyInput(null);
+    setCompanyTextInput("");
     setCompany(null);
     setInterviewCompanyInput(null);
     setInterviewCompany(null);
@@ -304,10 +308,16 @@ export default function MemberDirectory({ identity, resumeMode = false }) {
                     request={request}
                     userID={identity.id}
                     selectedIDs={companyInput ? [companyInput.id] : []}
+                    searchText={companyTextInput}
+                    onSearchTextChange={(value) => {
+                      setCompanyTextInput(value);
+                      if (value) setCompanyInput(null);
+                    }}
                     onSelect={(value, checked) =>
                       setCompanyInput(checked ? value : null)
                     }
                   />
+                  <p>Pick a company or apply the employer text you typed.</p>
                   {companyInput && (
                     <SelectedCompany
                       company={companyInput}
