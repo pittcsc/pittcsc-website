@@ -142,7 +142,13 @@ async function main() {
     );
 
   stage = "unauthenticated requests";
-  for (const path of ["/profile", "/profile/avatar", "/profile/resume"]) {
+  for (const path of [
+    "/profile",
+    "/profile/avatar",
+    "/profile/resume",
+    "/companies?q=SIG",
+    "/profile/interviews",
+  ]) {
     const response = await api(null, path);
     check(
       response.status === 401,
@@ -174,6 +180,10 @@ async function main() {
       initial.majors.length === 0 &&
       initial.email === owner.email,
     "Initial profile was not empty",
+  );
+  check(
+    (await api(owner, "/profile/interviews")).status === 403,
+    "Incomplete account could read interview data",
   );
   stage = "partial and complete saves";
   const partial = await put(owner, { firstName: "Fixture" });
@@ -351,6 +361,198 @@ async function main() {
   for (let i = 0; i < 2; i++) {
     check((await share(true)).status === 200, "Sharing retry failed");
   }
+  stage = "shared company catalog";
+  async function privateJSON(response) {
+    check(
+      response.ok && response.headers.get("cache-control") === "no-store",
+      "Private read or write failed",
+    );
+    return response.json();
+  }
+  const companySearch = (query) =>
+    api(other, `/companies?${new URLSearchParams({ q: query })}`).then(
+      privateJSON,
+    );
+  const sigSearch = await companySearch("SIG");
+  const sig = sigSearch.companies[0];
+  const fullSearch = await companySearch("Susquehanna International Group");
+  const typoSearch = await companySearch("gooogle");
+  const pnc = (await companySearch("PNC Bank")).companies[0];
+  check(
+    sigSearch.exactMatch &&
+      sig.name === "Susquehanna International Group" &&
+      sig.logo &&
+      fullSearch.exactMatch &&
+      fullSearch.companies[0].id === sig.id &&
+      !typoSearch.exactMatch &&
+      typoSearch.companies.some(({ name }) => name === "Google") &&
+      pnc.name === "PNC",
+    "Known aliases, logos, or typo suggestions were missing",
+  );
+  const novel = `Example Company ${suffix}`;
+  const rolledBackName = `Rolled Back ${suffix}`;
+  check(
+    (
+      await put(owner, {
+        ...career,
+        currentCompany: rolledBackName,
+        createCompany: true,
+        contactEmail: owner.email,
+      })
+    ).status === 400 && !(await companySearch(rolledBackName)).exactMatch,
+    "A failed profile update created a company",
+  );
+  const legacy = `PNC Legacy Employer ${suffix}`;
+  const legacyProfile = await put(owner, {
+    ...career,
+    currentCompany: legacy,
+  }).then(privateJSON);
+  check(
+    legacyProfile.currentCompany === legacy &&
+      !legacyProfile.currentCompanyId &&
+      !(await companySearch(legacy)).exactMatch,
+    "A legacy company label entered the shared catalog without confirmation",
+  );
+  const employerResults = (filters) =>
+    api(other, searchFixture(new URLSearchParams(filters))).then(privateJSON);
+  const pncFilter = { company: pnc.name, companyId: pnc.id };
+  check(
+    (await employerResults({ company: "Legacy Employer" })).total === 1 &&
+      (await employerResults(pncFilter)).total === 1 &&
+      (await employerResults({ ...pncFilter, alumni: "1" })).total === 0,
+    "Legacy employer search failed or bypassed the alumni filter",
+  );
+  check(
+    (await share(false)).ok &&
+      (await employerResults(pncFilter)).total === 0 &&
+      (await share(true)).ok,
+    "Combined company filter matched private employer text",
+  );
+  const seededEmployer = await put(owner, {
+    ...career,
+    currentCompanyId: pnc.id,
+  }).then(privateJSON);
+  check(
+    seededEmployer.currentCompany === "PNC" &&
+      seededEmployer.currentCompanyId === pnc.id,
+    "Catalog employer could not be saved",
+  );
+  const linkedResults = await employerResults(pncFilter);
+  check(
+    linkedResults.total === 1 &&
+      linkedResults.members.length === 1 &&
+      (await employerResults({ ...pncFilter, companyId: sig.id })).total === 0,
+    "Catalog selection duplicated a match or returned a different linked company",
+  );
+  check((await put(owner, career)).ok, "Could not restore the profile fixture");
+
+  stage = "interview opt-in, contact eligibility and retries";
+  const interview = `/profile/interviews/${sig.id}`;
+  const addCompany = (user, companyName) =>
+    api(user, "/profile/interviews", "POST", JSON.stringify({ companyName }));
+  const myInterviews = (user) =>
+    api(user, "/profile/interviews").then(privateJSON);
+  const interviewResults = (filters = "") =>
+    api(other, searchFixture(`interviewCompanyId=${sig.id}${filters}`)).then(
+      privateJSON,
+    );
+  check(
+    (await interviewResults()).total === 0,
+    "Unreported interview appeared in results",
+  );
+  check(
+    (await api(owner, "/profile/interviews/not-a-company", "PUT")).status ===
+      400 &&
+      (
+        await api(
+          owner,
+          "/profile/interviews/00000000-0000-4000-8000-000000000000",
+          "PUT",
+        )
+      ).status === 404 &&
+      (await addCompany(owner, "…")).status === 400,
+    "Invalid interview inputs were accepted",
+  );
+  const concurrentCompanies = await Promise.all(
+    Array.from({ length: 10 }, (_, i) =>
+      addCompany(
+        i % 2 ? owner : other,
+        i % 2 ? novel : `  ${novel.toUpperCase()}  `,
+      ).then(privateJSON),
+    ),
+  );
+  check(
+    new Set(concurrentCompanies.map(({ id }) => id)).size === 1 &&
+      (await myInterviews(owner)).companies.length === 1 &&
+      (await myInterviews(other)).companies.length === 1,
+    "Concurrent normalized company creation or interview writes produced duplicates",
+  );
+  const savedInterviews = await Promise.all(
+    Array.from({ length: 8 }, (_, i) =>
+      (i % 2 ? api(owner, interview, "PUT") : addCompany(owner, "SIG")).then(
+        privateJSON,
+      ),
+    ),
+  );
+  check(
+    savedInterviews.every(({ id }) => id === sig.id) &&
+      (await myInterviews(owner)).companies.filter(({ id }) => id === sig.id)
+        .length === 1 &&
+      !(await myInterviews(other)).companies.some(({ id }) => id === sig.id),
+    "Interview repetition or alias writes duplicated records or exposed another member's list",
+  );
+  const matched = await interviewResults(`&companyId=${pnc.id}`);
+  const unmatched = await interviewResults(`&companyId=${sig.id}`);
+  check(
+    matched.total === 1 &&
+      matched.members[0].interviewedAt === sig.name &&
+      !("contactEmail" in matched.members[0]) &&
+      unmatched.total === 0 &&
+      !(
+        "interviewedAt" in
+        (await api(other, `/members/${owner.id}`).then(privateJSON))
+      ) &&
+      !(
+        "interviewedAt" in
+        (await api(other, searchFixture("")).then(privateJSON)).members[0]
+      ),
+    "Company filters failed to combine or interview/contact details appeared outside the filtered directory",
+  );
+  check(
+    (await put(owner, { ...career, contactEmail: null })).ok &&
+      !(await myInterviews(owner)).contactReady &&
+      (await interviewResults()).total === 0,
+    "Members without a shared contact method were discoverable",
+  );
+  check(
+    (
+      await put(owner, {
+        ...career,
+        contactEmail: null,
+        linkedinUsername: "local-interview-fixture",
+      })
+    ).ok &&
+      (await myInterviews(owner)).contactReady &&
+      (await interviewResults()).total === 1,
+    "A shared LinkedIn profile did not qualify",
+  );
+  check(
+    (await share(false)).ok &&
+      (await myInterviews(owner)).companies.some(({ id }) => id === sig.id) &&
+      (await interviewResults()).total === 0,
+    "Unsharing did not immediately hide an interview or removed the owner's selection",
+  );
+  check(
+    (await put(owner, career)).ok &&
+      (await share(true)).ok &&
+      (await interviewResults()).total === 1 &&
+      (await api(owner, interview, "DELETE")).status === 204 &&
+      (await api(owner, interview, "DELETE")).status === 204 &&
+      (await interviewResults()).total === 0,
+    "Repeated interview removal failed",
+  );
+
+  stage = "alumni and career search";
   const claims = await Promise.all(
     Array.from({ length: 8 }, () => api(owner, "/profile/alumni", "PUT")),
   );
@@ -386,7 +588,7 @@ async function main() {
     alumniMatches.members.some(
       (member) =>
         member.id === owner.id &&
-        member.currentCompany === "PNC Bank" &&
+        member.currentCompany === "PNC" &&
         member.jobTitle === "Software Engineer" &&
         member.isAlumni,
     ),
@@ -449,7 +651,7 @@ async function main() {
         (member) => member.id === owner.id,
       ) &&
       (await (await api(other, `/members/${owner.id}`)).json())
-        .currentCompany === "PNC Bank",
+        .currentCompany === "PNC",
     "Future year kept alumni presentation or incorrectly hid shared member details",
   );
   check(
@@ -480,7 +682,7 @@ async function main() {
       publicProfile.name === `Test Member${suffix.slice(0, 8)}` &&
       publicProfile.allTimePoints === 0 &&
       publicProfile.rank7Days === null &&
-      publicProfile.currentCompany === "PNC Bank" &&
+      publicProfile.currentCompany === "PNC" &&
       publicProfile.location === "Pittsburgh" &&
       publicProfile.contactEmail === career.contactEmail &&
       publicProfile.offersMentorship === true &&
@@ -523,6 +725,17 @@ async function main() {
   check(
     (await api(other, "/profile/resume")).status === 404,
     "Another member received the resume",
+  );
+  const resumeEmployerMatches = (q) =>
+    api(other, `/members?${new URLSearchParams({ q, hasResume: "1" })}`).then(
+      privateJSON,
+    );
+  const aliasMatches = await resumeEmployerMatches("PNC Financial Services");
+  check(
+    aliasMatches.members.some(
+      (member) => member.id === owner.id && member.currentCompany === pnc.name,
+    ),
+    "Resume Reviews search missed a catalog employer alias",
   );
   const replacementPDF = fixturePDF("Replacement CSC resume fixture");
   check(
@@ -807,7 +1020,7 @@ async function main() {
   );
   check(
     (await (await api(owner, "/profile")).json()).detailsShared === true &&
-      withdrawn.currentCompany === "PNC Bank",
+      withdrawn.currentCompany === "PNC",
     "Withdrawing the resume also hid the profile details",
   );
   check(
@@ -1165,7 +1378,7 @@ async function main() {
     "Generated Data API remains available",
   );
   console.log(
-    "PASS: provisioning, completion gate, sharing consent and revocation, alumni claim/removal and year, contact email, hidden search/photo fields, files, resume reviews and history, suspension, revocation, and Data API isolation",
+    "PASS: provisioning, completion gate, sharing consent and revocation, alumni claim/removal and year, contact email, company catalog and interview discovery, hidden search/photo fields, files, resume reviews and history, suspension, revocation, and Data API isolation",
   );
 }
 

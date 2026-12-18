@@ -37,6 +37,8 @@ type Record struct {
 	LeetCodeUsername        *string  `json:"leetcodeUsername"`
 	LinkedInUsername        *string  `json:"linkedinUsername"`
 	CurrentCompany          *string  `json:"currentCompany"`
+	CurrentCompanyID        *string  `json:"currentCompanyId"`
+	CurrentCompanyLogo      *string  `json:"currentCompanyLogo"`
 	JobTitle                *string  `json:"jobTitle"`
 	Location                *string  `json:"location"`
 	Bio                     *string  `json:"bio"`
@@ -70,6 +72,8 @@ type Input struct {
 	LeetCodeUsername        *string  `json:"leetcodeUsername"`
 	LinkedInUsername        *string  `json:"linkedinUsername"`
 	CurrentCompany          *string  `json:"currentCompany"`
+	CurrentCompanyID        *string  `json:"currentCompanyId"`
+	CreateCompany           bool     `json:"createCompany"`
 	JobTitle                *string  `json:"jobTitle"`
 	Location                *string  `json:"location"`
 	Bio                     *string  `json:"bio"`
@@ -227,6 +231,16 @@ func (input *Input) Validate() error {
 			return err
 		}
 	}
+	if input.CurrentCompanyID != nil && (!ValidCompanyID(*input.CurrentCompanyID) || input.CreateCompany) {
+		return ErrInvalidCompany
+	}
+	if input.CreateCompany {
+		name, err := validateCompanyName(input.CurrentCompany)
+		if err != nil {
+			return err
+		}
+		input.CurrentCompany = &name
+	}
 	if err := normalizeOptionalText(&input.Bio, 2000, true); err != nil {
 		return err
 	}
@@ -262,18 +276,20 @@ func (s Store) Get(ctx context.Context, authUserID string) (Record, error) {
 	err := s.DB.QueryRow(ctx, `
 		select first_name, last_name, preferred_name, graduation_year, majors,
 		  github_username, leetcode_username, linkedin_username,
-		  current_company, job_title, location, bio, personal_website,
+		  coalesce(c.name, current_company), current_company_id::text, c.logo_key,
+		  job_title, location, bio, personal_website,
 		  offers_coffee, offers_mentorship, offers_referrals, offers_resume_review,
 		  contact_email, details_shared, points_leaderboard_shared,
 		  account_status, avatar_asset_id is not null, resume_asset_id is not null, updated_at,
 		  coalesce(graduation_year <= extract(year from statement_timestamp() at time zone 'America/New_York')::integer, false),
 		  array(select role from csc.user_roles where auth_user_id = $1::uuid order by role),
 		  resume_share_prompt = 'pending', resume_shared
-		from csc.profiles where auth_user_id = $1::uuid
+		from csc.profiles p left join csc.companies c on c.id = p.current_company_id
+		where p.auth_user_id = $1::uuid
 	`, authUserID).Scan(&record.FirstName, &record.LastName, &record.PreferredName,
 		&record.GraduationYear, &record.Majors,
 		&record.GitHubUsername, &record.LeetCodeUsername, &record.LinkedInUsername,
-		&record.CurrentCompany, &record.JobTitle, &record.Location, &record.Bio, &record.PersonalWebsite,
+		&record.CurrentCompany, &record.CurrentCompanyID, &record.CurrentCompanyLogo, &record.JobTitle, &record.Location, &record.Bio, &record.PersonalWebsite,
 		&record.OffersCoffee, &record.OffersMentorship, &record.OffersReferrals, &record.OffersResumeReview,
 		&record.ContactEmail, &record.DetailsShared, &record.PointsLeaderboardShared,
 		&status, &record.HasAvatar, &record.HasResume, &record.UpdatedAt, &alumniYearEligible, &record.Roles, &promptPending, &record.ResumeShared)
@@ -295,15 +311,32 @@ func (s Store) Update(ctx context.Context, authUserID string, input Input) (Reco
 	if err := input.Validate(); err != nil {
 		return Record{}, err
 	}
+	tx, err := s.DB.Begin(ctx)
+	if err != nil {
+		return Record{}, err
+	}
+	defer tx.Rollback(ctx)
+	company, err := resolveCompany(ctx, tx, input.CurrentCompanyID, input.CurrentCompany, input.CreateCompany)
+	if err != nil {
+		return Record{}, err
+	}
+	var companyID *string
+	if company != nil {
+		companyID = &company.ID
+		if input.CurrentCompanyID != nil || input.CreateCompany {
+			input.CurrentCompany = &company.Name
+		}
+	}
 	var status string
-	err := s.DB.QueryRow(ctx, `
+	err = tx.QueryRow(ctx, `
 		update csc.profiles set first_name = $2, last_name = $3, preferred_name = $4,
 		  graduation_year = $5, majors = $6, github_username = $7,
 		  leetcode_username = $8, linkedin_username = $9,
 		  current_company = $10, job_title = $11, location = $12, bio = $13,
 		  personal_website = $14, offers_coffee = $15, offers_mentorship = $16,
 		  offers_referrals = $17, offers_resume_review = $18,
-		  contact_email = $19, points_leaderboard_shared = coalesce($20, points_leaderboard_shared), updated_at = now()
+		  contact_email = $19, points_leaderboard_shared = coalesce($20, points_leaderboard_shared),
+		  current_company_id = $21::uuid, updated_at = now()
 		where auth_user_id = $1::uuid and account_status = 'active'
 		  and ($19::text is null or lower($19) <> (select lower(email) from auth.users where id = $1::uuid))
 		returning account_status
@@ -312,14 +345,18 @@ func (s Store) Update(ctx context.Context, authUserID string, input Input) (Reco
 		input.LeetCodeUsername, input.LinkedInUsername,
 		input.CurrentCompany, input.JobTitle, input.Location, input.Bio, input.PersonalWebsite,
 		input.OffersCoffee, input.OffersMentorship, input.OffersReferrals, input.OffersResumeReview,
-		input.ContactEmail, input.PointsLeaderboardShared).Scan(&status)
+		input.ContactEmail, input.PointsLeaderboardShared, companyID).Scan(&status)
 	if errors.Is(err, pgx.ErrNoRows) {
+		_ = tx.Rollback(ctx)
 		if _, lookupErr := s.Get(ctx, authUserID); lookupErr != nil {
 			return Record{}, lookupErr
 		}
 		return Record{}, ErrContactMatchesLogin
 	}
 	if err != nil {
+		return Record{}, err
+	}
+	if err := tx.Commit(ctx); err != nil {
 		return Record{}, err
 	}
 	return s.Get(ctx, authUserID)

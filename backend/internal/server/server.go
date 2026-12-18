@@ -113,6 +113,8 @@ func newHandler(db databasePinger, frontendOrigin string, authentication authent
 	registerProfileRoutes(mux, authentication, profiles)
 	registerAssetRoutes(mux, authentication, profiles)
 	registerDirectoryRoutes(mux, authentication, profiles)
+	registerCompanyRoutes(mux, authentication, profiles)
+	registerInterviewRoutes(mux, authentication, profiles)
 	registerStaffRoutes(mux, authentication, profiles, roleChanges)
 	registerEventRoutes(mux, frontendOrigin, authentication, profiles, eventRecords)
 	registerPointRoutes(mux, authentication, profiles, pointRecord)

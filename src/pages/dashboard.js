@@ -13,6 +13,7 @@ import MemberHome from "../components/member/MemberHome";
 import PointsLeaderboard from "../components/points/PointsLeaderboard";
 import PointsProfile from "../components/points/PointsProfile";
 import MemberDirectory from "../components/member/MemberDirectory";
+import MyInterviews from "../components/member/MyInterviews";
 import MemberProfile from "../components/member/MemberProfile";
 import Foundry from "../components/member/Foundry";
 import ResumeReviewModal from "../components/resume-review/ResumeReviewModal";
@@ -124,6 +125,10 @@ export default function Dashboard({ location }) {
               onLogout={() => void logoutToWebsite(auth.signOut)}
               returnTo={returnTo}
             />
+          ) : /^\/dashboard\/members\/my-interviews\/?$/.test(
+              location.pathname,
+            ) ? (
+            <MyInterviews key={auth.identity.id} identity={auth.identity} />
           ) : memberID ? (
             <MemberProfile
               key={memberID}

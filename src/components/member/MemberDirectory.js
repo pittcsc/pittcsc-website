@@ -9,6 +9,7 @@ import {
 import { getAuthClient } from "../../lib/auth/client";
 import { createAccountClient } from "../../lib/account/client.mjs";
 import Pagination from "../auth/Pagination";
+import CompanyPicker, { SelectedCompany } from "../company/CompanyPicker";
 import MemberLink from "./MemberLink";
 import MemberAvatar from "./MemberAvatar";
 import ResumeReviewModal from "../resume-review/ResumeReviewModal";
@@ -43,8 +44,11 @@ export default function MemberDirectory({ identity, resumeMode = false }) {
   );
   const [input, setInput] = useState("");
   const [query, setQuery] = useState("");
-  const [companyInput, setCompanyInput] = useState("");
-  const [company, setCompany] = useState("");
+  const [companyInput, setCompanyInput] = useState(null);
+  const [companyTextInput, setCompanyTextInput] = useState("");
+  const [company, setCompany] = useState(null);
+  const [interviewCompanyInput, setInterviewCompanyInput] = useState(null);
+  const [interviewCompany, setInterviewCompany] = useState(null);
   const [alumniInput, setAlumniInput] = useState(false);
   const [alumni, setAlumni] = useState(false);
   const [hasResumeInput, setHasResumeInput] = useState(resumeMode);
@@ -60,6 +64,7 @@ export default function MemberDirectory({ identity, resumeMode = false }) {
   const [retry, setRetry] = useState(0);
   const activeFilterCount =
     Number(Boolean(company)) +
+    Number(Boolean(interviewCompany)) +
     Number(alumni) +
     Number(!resumeMode && hasResume);
 
@@ -96,7 +101,9 @@ export default function MemberDirectory({ identity, resumeMode = false }) {
     setError("");
     const params = new URLSearchParams({ page: String(page) });
     if (query) params.set("q", query);
-    if (company) params.set("company", company);
+    if (company) params.set("company", company.name);
+    if (company?.id) params.set("companyId", company.id);
+    if (interviewCompany) params.set("interviewCompanyId", interviewCompany.id);
     if (alumni) params.set("alumni", "1");
     if (hasResume) params.set("hasResume", "1");
     request(`/members?${params}`, {
@@ -113,7 +120,17 @@ export default function MemberDirectory({ identity, resumeMode = false }) {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [identity.id, request, query, company, alumni, hasResume, page, retry]);
+  }, [
+    identity.id,
+    request,
+    query,
+    company,
+    interviewCompany,
+    alumni,
+    hasResume,
+    page,
+    retry,
+  ]);
 
   useEffect(() => {
     const next = normalize(input);
@@ -129,15 +146,20 @@ export default function MemberDirectory({ identity, resumeMode = false }) {
     event.preventDefault();
     setPage(1);
     setQuery(normalize(input));
-    setCompany(normalize(companyInput));
+    const companyText = normalize(companyTextInput);
+    setCompany(companyInput || (companyText ? { name: companyText } : null));
+    setInterviewCompany(interviewCompanyInput);
     setAlumni(alumniInput);
     setHasResume(hasResumeInput);
     setFiltersOpen(false);
   }
 
   function clearFilters() {
-    setCompanyInput("");
-    setCompany("");
+    setCompanyInput(null);
+    setCompanyTextInput("");
+    setCompany(null);
+    setInterviewCompanyInput(null);
+    setInterviewCompany(null);
     setAlumniInput(false);
     setAlumni(false);
     setHasResumeInput(resumeMode);
@@ -166,10 +188,18 @@ export default function MemberDirectory({ identity, resumeMode = false }) {
                 before submitting.
               </>
             ) : (
-              "Find CSC members by name, current company, or alumni status."
+              "Find CSC members, including people who’ve interviewed at a company you’re interested in."
             )}
           </p>
         </div>
+        {!resumeMode && (
+          <Link
+            className="csc-profile-edit"
+            to="/dashboard/members/my-interviews"
+          >
+            My Interviews
+          </Link>
+        )}
         {resumeMode && (
           <div className="flex flex-wrap items-center gap-2">
             <button
@@ -272,15 +302,52 @@ export default function MemberDirectory({ identity, resumeMode = false }) {
                     Has resume
                   </label>
                 )}
-                <label htmlFor="company-search">Current company</label>
-                <input
-                  id="company-search"
-                  type="search"
-                  value={companyInput}
-                  maxLength={160}
-                  placeholder="e.g. Google"
-                  onChange={(event) => setCompanyInput(event.target.value)}
-                />
+                <div className="csc-directory-company-filter">
+                  <CompanyPicker
+                    label="Current company"
+                    request={request}
+                    userID={identity.id}
+                    selectedIDs={companyInput ? [companyInput.id] : []}
+                    searchText={companyTextInput}
+                    onSearchTextChange={(value) => {
+                      setCompanyTextInput(value);
+                      if (value) setCompanyInput(null);
+                    }}
+                    onSelect={(value, checked) =>
+                      setCompanyInput(checked ? value : null)
+                    }
+                  />
+                  <p>Pick a company or apply the employer text you typed.</p>
+                  {companyInput && (
+                    <SelectedCompany
+                      company={companyInput}
+                      compactClear
+                      onClear={() => setCompanyInput(null)}
+                    />
+                  )}
+                </div>
+                {!resumeMode && (
+                  <div className="csc-directory-company-filter">
+                    <CompanyPicker
+                      label="Interviewed at"
+                      request={request}
+                      userID={identity.id}
+                      selectedIDs={
+                        interviewCompanyInput ? [interviewCompanyInput.id] : []
+                      }
+                      onSelect={(value, checked) =>
+                        setInterviewCompanyInput(checked ? value : null)
+                      }
+                    />
+                    {interviewCompanyInput && (
+                      <SelectedCompany
+                        company={interviewCompanyInput}
+                        compactClear
+                        onClear={() => setInterviewCompanyInput(null)}
+                      />
+                    )}
+                  </div>
+                )}
                 <div className="csc-directory-filter-actions">
                   <button
                     type="button"
@@ -455,7 +522,7 @@ export default function MemberDirectory({ identity, resumeMode = false }) {
                           request={request}
                           userID={identity.id}
                         />
-                        <span>
+                        <span className="csc-directory-member-details">
                           <strong>{member.name}</strong>
                           <small>
                             {member.majors.join(", ")}
@@ -470,6 +537,7 @@ export default function MemberDirectory({ identity, resumeMode = false }) {
                                 .join(" · ")}
                             </small>
                           )}
+                          {member.interviewedAt && <small>View profile</small>}
                           {(member.isAlumni || member.hasResume) && (
                             <small className="flex flex-wrap gap-1.5">
                               {member.isAlumni && (
@@ -485,6 +553,11 @@ export default function MemberDirectory({ identity, resumeMode = false }) {
                             </small>
                           )}
                         </span>
+                        {member.interviewedAt && (
+                          <span className="csc-directory-badge csc-directory-interview-match">
+                            Interviewed at {member.interviewedAt}
+                          </span>
+                        )}
                       </MemberLink>
                     </li>
                   );
