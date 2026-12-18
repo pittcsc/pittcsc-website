@@ -69,10 +69,10 @@ link; its User Management tool searches members and edits roles. Its [Events
 planner](EVENTS.md#semester-planner) shows events and drafts by semester. Staff
 can create events from scratch or from existing events and manage
 published events with manual calendar recovery. See [events](EVENTS.md).
-Published events also show a stable attendance QR and a
-staff-only check-in roster, and a staff-only Spending card where receipt photos
-and their editable amounts add up to the event's total spent, with a PDF budget
-package export. Google delivery defaults to disabled for local development.
+Published events show a stable attendance QR and a staff-only check-in roster.
+The demo Git workshop includes a sample [guest check-in](EVENTS.md#qr-attendance).
+The staff-only Spending card totals editable receipt amounts and exports a PDF
+budget package. Google delivery defaults to disabled for local development.
 
 ## Daily commands
 

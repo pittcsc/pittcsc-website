@@ -1,18 +1,22 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { navigate } from "gatsby";
 import AuthFrame from "../components/auth/AuthFrame";
+import GuestAttendance from "../components/attendance/GuestAttendance";
 import SessionStatus from "../components/auth/SessionStatus";
 import { useAuth } from "../components/auth/AuthProvider";
 import { getAuthClient } from "../lib/auth/client";
-import { loginURL } from "../lib/auth/policy.mjs";
 import { createAccountClient } from "../lib/account/client.mjs";
 
 const eventPath =
-  /^\/attendance\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/?$/;
+  /^\/attendance\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})(\/guest)?\/?$/;
 
 export default function Attendance({ location }) {
   const auth = useAuth();
-  const eventID = eventPath.exec(location.pathname)?.[1];
+  const [, eventID, guestSegment] = eventPath.exec(location.pathname) || [];
+  const guestPage = Boolean(guestSegment);
+  const returnTo = guestPage
+    ? `/attendance/${eventID}`
+    : location.pathname + location.search + location.hash;
   const [event, setEvent] = useState(null);
   const [eventOwner, setEventOwner] = useState(null);
   const [loadedEventID, setLoadedEventID] = useState(null);
@@ -34,32 +38,23 @@ export default function Attendance({ location }) {
       : null;
 
   useEffect(() => {
-    if (auth.status === "signedOut" && eventID) {
-      void navigate(
-        loginURL(location.pathname + location.search + location.hash),
-        { replace: true },
-      );
-    } else if (
-      auth.status === "authenticated" &&
-      !auth.identity.complete &&
-      eventID
-    ) {
-      const returnTo = location.pathname + location.search + location.hash;
+    if (auth.status !== "authenticated" || !eventID) return;
+    if (guestPage && auth.identity.complete) {
+      void navigate(returnTo, { replace: true });
+    } else if (!auth.identity.complete) {
       void navigate(`/dashboard/account?${new URLSearchParams({ returnTo })}`, {
         replace: true,
       });
     }
-  }, [
-    auth.status,
-    auth.identity?.complete,
-    eventID,
-    location.pathname,
-    location.search,
-    location.hash,
-  ]);
+  }, [auth.status, auth.identity?.complete, eventID, guestPage, returnTo]);
 
   useEffect(() => {
-    if (auth.status !== "authenticated" || !auth.identity.complete || !eventID)
+    if (
+      auth.status !== "authenticated" ||
+      !auth.identity.complete ||
+      !eventID ||
+      guestPage
+    )
       return undefined;
     const controller = new AbortController();
     setLoading(true);
@@ -90,6 +85,7 @@ export default function Attendance({ location }) {
     auth.identity?.id,
     auth.identity?.complete,
     eventID,
+    guestPage,
     request,
     attempt,
   ]);
@@ -131,11 +127,18 @@ export default function Attendance({ location }) {
           <p>This attendance link is invalid.</p>
         </>
       ) : auth.status === "signedOut" ? (
-        <p role="status">Taking you to sign-in…</p>
+        <GuestAttendance
+          key={location.pathname}
+          eventID={eventID}
+          guestPage={guestPage}
+          returnTo={returnTo}
+        />
       ) : auth.status !== "authenticated" ? (
         <SessionStatus auth={auth} />
       ) : !auth.identity.complete ? (
         <p role="status">Taking you to profile setup…</p>
+      ) : guestPage ? (
+        <p role="status">Taking you to member check-in…</p>
       ) : (
         <>
           <header className="csc-crm-heading">

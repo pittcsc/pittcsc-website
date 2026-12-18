@@ -112,6 +112,9 @@ func decodeEventBody(w http.ResponseWriter, r *http.Request, value any) bool {
 
 func registerEventRoutes(mux *http.ServeMux, frontendOrigin string, authentication authenticator, profiles profileStore, store eventStore) {
 	attendance, _ := store.(attendanceStore)
+	if guest, ok := store.(guestAttendanceStore); ok {
+		registerGuestAttendanceRoutes(mux, guest)
+	}
 	withAttendanceURL := func(e events.Event) events.Event {
 		if e.Status != "draft" {
 			e.AttendanceURL = strings.TrimRight(frontendOrigin, "/") + "/attendance/" + e.ID

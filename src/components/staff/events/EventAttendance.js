@@ -146,7 +146,9 @@ export default function EventAttendance({ record, identity, request, denied }) {
         <p className="csc-events-note">
           {record.status === "cancelled"
             ? "Check-in is closed. Existing attendance remains below."
-            : "Members scan this QR code to sign in and check in."}
+            : record.foundryEvent
+              ? "Attendees scan this QR code to sign in and check in."
+              : "Attendees scan this QR code to sign in or check in as a guest."}
         </p>
         {url && (
           <div className="csc-event-qr">
@@ -200,7 +202,7 @@ export default function EventAttendance({ record, identity, request, denied }) {
       </section>
       <section
         className="csc-events-card csc-event-checkins"
-        aria-label="Checked-in members"
+        aria-label="Checked-in attendees"
       >
         <div className="csc-event-roster-heading">
           <h2>Checked in {roster ? `(${roster.count})` : ""}</h2>
@@ -240,13 +242,20 @@ export default function EventAttendance({ record, identity, request, denied }) {
             ) : (
               <ol className="csc-event-roster">
                 {roster.attendees.map((attendee) => (
-                  <li key={`${attendee.email}-${attendee.checkedInAt}`}>
+                  <li key={`${attendee.guest}-${attendee.id}`}>
                     <strong>
-                      <MemberLink id={attendee.id}>
-                        {attendee.name || attendee.email}
-                      </MemberLink>
+                      {attendee.guest ? (
+                        attendee.name
+                      ) : (
+                        <MemberLink id={attendee.id}>
+                          {attendee.name || attendee.email}
+                        </MemberLink>
+                      )}
                     </strong>
                     {attendee.name && <span>{attendee.email}</span>}
+                    {attendee.guest && (
+                      <span>Guest · Class of {attendee.graduationYear}</span>
+                    )}
                     <time dateTime={attendee.checkedInAt}>
                       {new Date(attendee.checkedInAt).toLocaleString()}
                     </time>
