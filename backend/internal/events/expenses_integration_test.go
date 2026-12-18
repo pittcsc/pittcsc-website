@@ -125,8 +125,12 @@ func TestExpensesIntegration(t *testing.T) {
 	if _, err := s.CheckIn(ctx, actor, e.ID); err != nil {
 		t.Fatal(err)
 	}
+	guest := GuestInput{FirstName: "Demo", LastName: "Guest", GraduationYear: 2029, Email: "budget-guest@pitt.edu"}
+	if err := s.GuestCheckIn(ctx, e.ID, guest); err != nil {
+		t.Fatal(err)
+	}
 	pkg, err := s.BudgetPackage(ctx, e.ID)
-	if err != nil || pkg.Event.ID != e.ID || len(pkg.Receipts) != MaxReceipts || len(pkg.Attendees) != 2 {
+	if err != nil || pkg.Event.ID != e.ID || len(pkg.Receipts) != MaxReceipts || len(pkg.Attendees) != 3 {
 		t.Fatal("budget package incomplete")
 	}
 	var memberEmail string
@@ -135,6 +139,9 @@ func TestExpensesIntegration(t *testing.T) {
 	}
 	if pkg.Attendees[0].Email != memberEmail || pkg.Receipts[0].AmountCents != 2000 || len(pkg.Receipts[0].Bytes) == 0 {
 		t.Fatal("budget package out of order or missing data")
+	}
+	if pkg.Attendees[2] != (BudgetAttendee{Name: "Demo Guest", Email: guest.Email}) {
+		t.Fatal("budget package omitted guest name or email")
 	}
 	if _, err := s.BudgetPackage(ctx, fixtureID()); !errors.Is(err, ErrNotFound) {
 		t.Fatal("budget package for unknown event")

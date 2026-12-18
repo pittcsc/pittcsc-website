@@ -56,8 +56,10 @@ and user metadata are not security boundaries. New users cannot self-escalate.
 
 Private data must be fetched at runtime, never embedded in Gatsby public pages.
 Schema/policy changes require versioned migrations. CRM attendance requires an
-explicit authenticated POST confirmation, never a GET, QR scan, or login side
-effect. The existing Notion RSVP counter is not authenticated CRM attendance.
+explicit POST confirmation, never a GET, QR scan, or login side effect. Member
+check-in is authenticated; Go only accepts accountless guest check-in for
+published ordinary events that still accept check-ins. The existing Notion RSVP
+counter is separate from CRM attendance.
 
 ## Verification matrix
 

@@ -120,11 +120,19 @@ frontend origin. Event edits
 and Google Calendar failures do not change the URL. The QR contains only this
 URL; it contains no user details or credentials.
 
-A signed-out visitor goes to Pitt email OTP sign-in. An incomplete account then
-finishes profile setup and returns to the same attendance page. The page shows the event title and signed-in email. The
-visitor must explicitly click **I'm Here!** to check in. Scanning, page loads,
-and login completion never record attendance. Any active, completed CSC account
-can check in to an ordinary event. A Foundry event also requires current `staff`
+A signed-out visitor at an ordinary event can choose **Sign in** or **Check in as
+a guest**. Guests explicitly submit first name, last name, graduation year, and
+an unverified `@pitt.edu` email on a separate page. A successful submission
+returns them to the public homepage with confirmation. The form keeps their
+entries if submission fails. Guest attendance does not create or link a CSC
+account, award points, or count toward Foundry status.
+
+Visitors who choose **Sign in** use Pitt email OTP. An incomplete account then
+finishes profile setup and returns to the same attendance page. The page shows
+the event title and signed-in email. The visitor must explicitly click
+**I'm Here!** to check in. Scanning, page loads, and login completion never
+record attendance. Any active, completed CSC account can check in to an ordinary
+event. A Foundry event also requires current `staff`
 role, at least 50 awarded points in the preceding 30 days, or an active 30-day
 staff grant. Honor-system awarded points count. The old permanent `foundry` role
 alone does not qualify. Go evaluates eligibility from Postgres at check-in,
@@ -135,25 +143,31 @@ Check-in stays open after event creation, even after its scheduled end, until
 staff cancel the event. A cancelled event closes check-in but retains its roster.
 A static QR can be shared, so this workflow does not prove physical presence.
 
-The Go API verifies the current session and account status. A database lock
-coordinates check-in with cancellation and suspension, and the unique
+For member check-in, the Go API verifies the current session and account status.
+A database lock coordinates check-in with cancellation and suspension, and the unique
 `(event_id, auth_user_id)` key makes retries and concurrent submissions return
 the original check-in time. Staff see the count and a paginated roster in event
-details; ordinary members can read only their own check-in state. The roster
-shows name when available, Pitt email, and check-in time. Staff can download the
-full roster as CSV with only **Name** and **Email** columns, including for
-cancelled events. An event with no check-ins exports the header only. Manual
-attendance corrections remain follow-up work.
+details; ordinary members can read only their own check-in state. Guest
+submissions are unique per event and normalized email. A matching verified
+member check-in takes precedence in the event roster, regardless of submission
+order. Staff see names, Pitt emails, and check-in times, plus a **Guest** label
+and graduation year for guest rows. The CSV and budget package attendee list
+include guests with name and email, including for cancelled events. The
+academic-year member report excludes guest check-ins. An empty roster exports
+the CSV header only. Manual attendance corrections remain follow-up work.
 
-| Request                                    | Purpose                                                          |
-| ------------------------------------------ | ---------------------------------------------------------------- |
-| `GET /attendance/{id}`                     | Authenticated event title/status and own check-in time; no write |
-| `POST /attendance/{id}`                    | Explicit authenticated check-in for the verified user            |
-| `GET /staff/events/{id}/attendance?page=1` | Staff-only count and 25-person roster page                       |
-| `GET /staff/events/{id}/attendance.csv`    | Staff-only full attendance CSV with name and email               |
+| Request                                    | Purpose                                                           |
+| ------------------------------------------ | ----------------------------------------------------------------- |
+| `GET /attendance/{id}`                     | Authenticated event title/status and own check-in time; no write  |
+| `POST /attendance/{id}`                    | Explicit authenticated check-in for the verified user             |
+| `GET /attendance/{id}/guest`               | Public check-in availability; no roster, attendee data, or writes |
+| `POST /attendance/{id}/guest`              | Explicit guest check-in for an active ordinary event; returns 204 |
+| `GET /staff/events/{id}/attendance?page=1` | Staff-only count and 25-person roster page                        |
+| `GET /staff/events/{id}/attendance.csv`    | Staff-only full attendance CSV with name and email                |
 
-The `20261009000000_attendance.sql` migration creates private `csc.attendance`
-with RLS and no browser grants. It applies locally with
+The `20261009000000_attendance.sql` and `20261218000000_guest_attendance.sql`
+migrations create the private member and guest check-in storage with RLS and no
+browser grants. Apply pending migrations locally with
 `mise exec -- npx supabase migration up --local`; never apply it to a hosted
 database without authorization for that target.
 The Foundry event migration adds `csc.events.foundry_event` and private,

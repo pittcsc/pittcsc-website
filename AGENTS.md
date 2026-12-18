@@ -90,8 +90,10 @@
 
 - Flag missing server-side authorization, self-escalation paths, private data in
   public output, schema changes without migrations, and unsafe credential handling.
-- Attendance requires an explicit authenticated confirmation. QR scans, GET
-  requests, and login completion must not record attendance automatically.
+- Attendance requires explicit confirmation. Member check-in is authenticated;
+  accountless guest check-in is allowed only at published ordinary events that
+  still accept check-ins. QR scans, GET requests, and login completion never
+  record attendance automatically.
 - External Calendar/Drive retries and attendance submissions must be idempotent;
   failures must not silently lose the underlying event or create duplicate records.
 

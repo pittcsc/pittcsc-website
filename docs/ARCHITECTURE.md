@@ -152,10 +152,13 @@ Keep stable records across academic years. Represent dates and terms as data rat
 
 `csc.attendance` relates an event to the verified Auth user, with a unique key
 for one check-in per account per event. The Go API records it only after an
-explicit authenticated POST. Staff can read the roster; members can read their
-own status. Foundry events require current points, an active staff grant, or
-the staff role at check-in. See [EVENTS.md](EVENTS.md#qr-attendance). Registrations and RSVPs
-remain separate future actions.
+explicit authenticated POST. Published ordinary events also accept an explicit
+guest POST with an unverified Pitt email. Private `csc.guest_attendance` stores
+guest check-ins uniquely by event and normalized email. The per-event roster
+counts a verified member check-in over a matching guest. Staff can read the
+roster; members can read their own status. Foundry events require current points,
+an active staff grant, or the staff role at check-in. See [EVENTS.md](EVENTS.md#qr-attendance).
+Registrations and RSVPs remain separate future actions.
 
 ## Events and future integrations
 

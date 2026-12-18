@@ -185,6 +185,10 @@ func normalizeContactEmail(value **string) error {
 	return nil
 }
 
+func ValidGraduationYear(year int) bool {
+	return year >= 1900 && year <= 2100
+}
+
 func (input *Input) Validate() error {
 	if err := normalizeName(&input.FirstName); err != nil {
 		return err
@@ -195,7 +199,7 @@ func (input *Input) Validate() error {
 	if err := normalizeName(&input.PreferredName); err != nil {
 		return err
 	}
-	if input.GraduationYear != nil && (*input.GraduationYear < 1900 || *input.GraduationYear > 2100) {
+	if input.GraduationYear != nil && !ValidGraduationYear(*input.GraduationYear) {
 		return ErrInvalid
 	}
 	if len(input.Majors) > 8 {

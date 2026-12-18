@@ -873,6 +873,173 @@ async function main() {
     "CSV must apply the selected year and minimum while ignoring the page",
   );
 
+  stage = "accountless guest attendance";
+  const guestID = randomUUID();
+  const guestEventPath = `/staff/events/${guestID}`;
+  const guestPath = `/attendance/${guestID}/guest`;
+  const guestEvent = await json(
+    await api(a, guestEventPath, "PUT", {
+      ...input,
+      title: "[Local fixture] Guest check-in",
+      start: `${currentYear}-08-02T18:00`,
+      end: `${currentYear}-08-02T19:00`,
+    }),
+  );
+  const guest = {
+    firstName: "  Guest",
+    lastName: "O’Neil Smith  ",
+    graduationYear: 2029,
+    email: `csc-guest-${suffix}@pitt.edu`,
+  };
+  const postGuest = (fields, destination = guestPath) =>
+    api(null, destination, "POST", fields);
+  const summary = await json(await api(null, guestPath));
+  check(
+    summary.title === guestEvent.title &&
+      Object.keys(summary).sort().join(",") === "foundryEvent,status,title" &&
+      (await json(await api(a, `${guestEventPath}/attendance`))).count === 0,
+    "Public lookup mutated attendance or returned private event data",
+  );
+  for (const fields of [
+    {},
+    { ...guest, firstName: " " },
+    { ...guest, graduationYear: 2101 },
+    { ...guest, email: "person@pitt.edu.example" },
+    { ...guest, email: "not an address@pitt.edu" },
+    { ...guest, authUserID: member.id },
+  ]) {
+    check(
+      (await postGuest(fields)).status === 400,
+      "Invalid guest input accepted",
+    );
+  }
+  const hiddenID = randomUUID();
+  await json(
+    await api(a, `/staff/events/${hiddenID}`, "PUT", {
+      ...input,
+      draft: true,
+      title: "[Local fixture] Private guest event",
+    }),
+  );
+  for (const unavailableID of [hiddenID, randomUUID()]) {
+    const unavailable = `/attendance/${unavailableID}/guest`;
+    check(
+      (await api(null, unavailable)).status === 404 &&
+        (await postGuest(guest, unavailable)).status === 404,
+      "Missing or draft event accepted a guest check-in",
+    );
+  }
+  const restricted = `${foundryAttendance}/guest`;
+  const restrictedSummary = await json(await api(null, restricted));
+  check(
+    restrictedSummary.foundryEvent &&
+      !restrictedSummary.title &&
+      (await postGuest(guest, restricted)).status === 403,
+    "Guest endpoint disclosed a Foundry title or bypassed Foundry eligibility",
+  );
+  const guestRetries = await Promise.all(
+    Array.from({ length: 6 }, () =>
+      postGuest({ ...guest, email: ` ${guest.email.toUpperCase()} ` }),
+    ),
+  );
+  check(
+    guestRetries.every((response) => response.status === 204),
+    "Concurrent guest retries failed",
+  );
+  check(
+    (await postGuest({ ...guest, firstName: "Replacement" })).status === 204,
+    "Duplicate guest response differs from the original",
+  );
+  const firstGuestRoster = await json(
+    await api(a, `${guestEventPath}/attendance`),
+  );
+  check(
+    firstGuestRoster.count === 1 &&
+      firstGuestRoster.attendees[0]?.guest &&
+      firstGuestRoster.attendees[0].name === "Guest O’Neil Smith" &&
+      firstGuestRoster.attendees[0].email === guest.email &&
+      firstGuestRoster.attendees[0].graduationYear === 2029,
+    "Guest roster lost, duplicated or overwrote the check-in",
+  );
+  check(
+    (await api(null, `${guestEventPath}/attendance`)).status === 401 &&
+      (await api(member, `${guestEventPath}/attendance`)).status === 403,
+    "Guest roster is not staff-only",
+  );
+  check(
+    (await postGuest({ ...guest, email: b.email })).status === 204,
+    "An existing account prevented guest check-in",
+  );
+  check(
+    (await json(await api(a, matching))).members.find((row) => row.id === b.id)
+      ?.eventsAttended === 0,
+    "Guest check-in was attributed to a member in the annual report",
+  );
+  await json(await api(b, `/attendance/${guestID}`, "POST"));
+  await json(await api(member, `/attendance/${guestID}`, "POST"));
+  check(
+    (await postGuest({ ...guest, email: member.email })).status === 204,
+    "Prior verified check-in changed the guest response",
+  );
+  const combined = await json(await api(a, `${guestEventPath}/attendance`));
+  check(
+    combined.count === 3 &&
+      combined.attendees.length === 3 &&
+      combined.attendees.filter((row) => row.guest).length === 1 &&
+      [b, member].every((account) =>
+        combined.attendees.some((row) => row.id === account.id && !row.guest),
+      ),
+    "Verified member check-in did not take precedence in both submission orders",
+  );
+  const beyondPage = await json(
+    await api(a, `${guestEventPath}/attendance?page=2`),
+  );
+  check(
+    beyondPage.count === 3 && beyondPage.attendees.length === 0,
+    "Empty roster page lost the total",
+  );
+  const combinedCSV = (
+    await (await api(a, `${guestEventPath}/attendance.csv`)).text()
+  )
+    .trimEnd()
+    .split("\n");
+  check(
+    combinedCSV.length === 4 &&
+      combinedCSV[0] === "Name,Email" &&
+      combinedCSV.includes(`Guest O’Neil Smith,${guest.email}`) &&
+      [b, member].every(
+        (account) =>
+          combinedCSV.filter((line) => line.endsWith(`,${account.email}`))
+            .length === 1,
+      ),
+    "Event CSV does not match the combined roster",
+  );
+  const reclassified = await json(
+    await api(a, guestEventPath, "PUT", {
+      ...input,
+      title: guestEvent.title,
+      start: `${currentYear}-08-02T18:00`,
+      end: `${currentYear}-08-02T19:00`,
+      foundryEvent: true,
+      version: guestEvent.version,
+    }),
+  );
+  check(
+    (await postGuest(guest)).status === 403 &&
+      (await json(await api(a, `${guestEventPath}/attendance`))).count === 3,
+    "Foundry reclassification did not close guest check-in or preserve attendance",
+  );
+  await json(
+    await api(a, `${guestEventPath}/cancel`, "POST", {
+      version: reclassified.version,
+    }),
+  );
+  check(
+    (await postGuest(guest)).status === 409 &&
+      (await json(await api(a, `${guestEventPath}/attendance`))).count === 3,
+    "Cancellation did not close guest check-in or preserve the combined roster",
+  );
+
   stage = "other staff edits and stale version conflicts";
   const edit = {
     ...input,
@@ -994,7 +1161,7 @@ async function main() {
     "Logged-out session accepted",
   );
   console.log(
-    "PASS: semester placement and filters, private planning notes, Foundry event restrictions, 30-day staff grants, points eligibility, grant and check-in retries, event and attendance authorization, staff-only spending, receipts, budget export, stable QR destinations, private roster and CSV export, staff edits, cancellation, fixtures, disabled mode, simulated Google retries, revocation, suspension, and logout",
+    "PASS: semester planning, Foundry eligibility and grants, member and guest check-in with retries and verified precedence, staff-only attendance and spending, roster and exports, cancellation, simulated Google retries, revocation, suspension, and logout",
   );
 }
 
