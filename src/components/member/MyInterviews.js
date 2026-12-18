@@ -120,14 +120,12 @@ export default function MyInterviews({ identity }) {
             }
             createDescription="Adding a new company also adds its name to the shared catalog."
           />
-          {!result.contactReady && (
-            <p className="csc-my-interviews-contact">
-              <Link to="/dashboard/account">
-                Share contact details in My Account
-              </Link>{" "}
-              to appear in interview search.
-            </p>
-          )}
+          <p className="csc-my-interviews-contact">
+            Other members can find these entries in interview search while you
+            share a separate contact email or LinkedIn profile in{" "}
+            <Link to="/dashboard/account">My Account</Link>. Unchecking a
+            company removes it from search.
+          </p>
           {saving && <p role="status">Saving…</p>}
           {writeError && <p role="alert">{writeError}</p>}
           <details

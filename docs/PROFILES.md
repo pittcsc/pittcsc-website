@@ -147,14 +147,17 @@ The owner’s checklist is still saved.
 
 The **Current company** and **Interviewed at** filters combine with the other
 directory filters. Both use the same catalog as My Account and My Interviews.
+For **Current company**, select a catalog company or type employer text and
+click **Apply**. Catalog selections also find matching shared, unlinked labels.
 Company suggestions resolve known aliases and surface likely misspellings.
 An explicit **Add** action in either editor adds a missing name to the shared
 catalog. In My Account that happens when the profile is saved. Known legacy
 employer names link to the catalog automatically. Other legacy labels retain
 their existing profile visibility and text search behavior until the owner
 chooses a catalog company. If resume autofill supplies a different employer,
-confirm the company in the profile editor before saving. The Resume Reviews
-board continues to support its text filter.
+confirm it before saving or discard the suggestion to keep the previous employer
+and the rest of the draft. Resume Reviews text search includes shared employer
+labels, catalog names, and known aliases.
 
 The starter catalog includes the [PrestigeBench company roster](https://prestigebench.com/)
 and Pittsburgh employers including PNC, BNY, Gecko Robotics, Federated Hermes,
