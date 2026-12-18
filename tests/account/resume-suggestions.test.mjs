@@ -7,6 +7,7 @@ import {
   validResumeSuggestions,
   resumeChanges,
   applyResumeSuggestions,
+  discardEmployerSuggestion,
 } from "../../src/lib/account/resume/suggestions.mjs";
 
 test("career and community fields are extracted from explicit header details and an inline summary", () => {
@@ -301,4 +302,31 @@ test("preserves existing and unsaved values unless replaced by an identified fie
   assert.deepEqual(next.majorOther, [false, true]);
   assert.equal(form.firstName, "Saved");
   assert.deepEqual(resumeChanges(next, suggestions), []);
+});
+
+test("discarding an employer suggestion restores the prior draft employer only", () => {
+  const form = formFromProfile({ currentCompany: "Saved employer" });
+  const employer = {
+    currentCompany: "Unsaved employer",
+    currentCompanyId: "draft-company-id",
+    currentCompanyLogo: "draft-logo",
+  };
+  const suggested = applyResumeSuggestions(
+    { ...form, ...employer },
+    {
+      currentCompany: "Suggested employer",
+      jobTitle: "Suggested title",
+    },
+  );
+  assert.equal(suggested.currentCompanyId, null);
+  assert.equal(suggested.currentCompanyLogo, null);
+  const updated = applyResumeSuggestions(suggested, {
+    currentCompany: "Another suggestion",
+  });
+  assert.deepEqual(discardEmployerSuggestion({ ...updated, bio: "New bio" }), {
+    ...form,
+    ...employer,
+    jobTitle: "Suggested title",
+    bio: "New bio",
+  });
 });

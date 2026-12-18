@@ -277,12 +277,31 @@ export function applyResumeSuggestions(form, suggestions) {
   const next = { ...form };
   for (const { field, value } of changes)
     next[field] = Array.isArray(value) ? [...value] : value;
+  if (next.currentCompany !== form.currentCompany) {
+    next.employerBeforeSuggestion = form.employerBeforeSuggestion ?? {
+      currentCompany: form.currentCompany,
+      currentCompanyId: form.currentCompanyId,
+      currentCompanyLogo: form.currentCompanyLogo,
+      createCompany: form.createCompany,
+    };
+    next.currentCompanyId = null;
+    next.currentCompanyLogo = null;
+    next.createCompany = false;
+  }
   if (changes.some(({ field }) => field === "majors")) {
     next.majorOther = next.majors.map(
       (major) => !MAJOR_OPTIONS.includes(major),
     );
   }
   return next;
+}
+
+export function discardEmployerSuggestion(form) {
+  return {
+    ...form,
+    ...form.employerBeforeSuggestion,
+    employerBeforeSuggestion: null,
+  };
 }
 
 // Review inputs are strings so members can correct every suggestion before it

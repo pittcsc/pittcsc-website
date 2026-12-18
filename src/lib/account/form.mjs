@@ -85,6 +85,7 @@ export function formFromProfile(profile) {
     currentCompanyId: profile.currentCompanyId || null,
     currentCompanyLogo: profile.currentCompanyLogo || null,
     createCompany: false,
+    employerBeforeSuggestion: null,
     jobTitle: profile.jobTitle || "",
     location: profile.location || "",
     bio: profile.bio || "",
