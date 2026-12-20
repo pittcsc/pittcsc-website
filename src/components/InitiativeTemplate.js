@@ -1,3 +1,4 @@
+import { warmApi } from "../lib/auth/warm.mjs";
 import React, { useEffect, useMemo, useState } from "react";
 import { Link } from "gatsby";
 import { GatsbyImage } from "gatsby-plugin-image";
@@ -75,7 +76,12 @@ function ActionLink({ item, variant = "primary", onDark = false }) {
   }
 
   return (
-    <Link to={item.href} className={className}>
+    <Link
+      to={item.href}
+      className={className}
+      onPointerEnter={item.href?.startsWith("/dashboard") ? warmApi : undefined}
+      onFocus={item.href?.startsWith("/dashboard") ? warmApi : undefined}
+    >
       {content}
     </Link>
   );

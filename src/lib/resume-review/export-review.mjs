@@ -1,4 +1,3 @@
-import { PDFDocument, rgb, StandardFonts } from "pdf-lib";
 import {
   RUBRIC_TAGS,
   RUBRIC_TAG_META,
@@ -23,7 +22,7 @@ export function toPdfPoint(pt, pageW, pageH) {
   };
 }
 
-function hexToRgb(hex) {
+function hexToRgb(hex, rgb) {
   const clean = String(hex || "#ef4444").replace("#", "");
   if (!/^[0-9a-fA-F]{6}$/.test(clean)) {
     return rgb(0.93, 0.27, 0.27);
@@ -67,6 +66,8 @@ export async function exportAnnotatedPdf(
   { candidateName = "Candidate" } = {},
 ) {
   const state = normalizeReviewState(rawReviewState);
+  // Dashboard routes share this module, but only PDF downloads need pdf-lib.
+  const { PDFDocument, rgb, StandardFonts } = await import("pdf-lib");
   const pdfDoc = await PDFDocument.load(pdfBytes);
   const pages = pdfDoc.getPages();
   const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
@@ -131,7 +132,7 @@ export async function exportAnnotatedPdf(
     const page = pages[(stroke.pageNumber || 1) - 1];
     if (!page) continue;
     const { width: pageW, height: pageH } = page.getSize();
-    const color = hexToRgb(stroke.color);
+    const color = hexToRgb(stroke.color, rgb);
     const thickness = Math.max(
       0.75,
       ((stroke.strokeWidth || 3) / 1000) * pageW,

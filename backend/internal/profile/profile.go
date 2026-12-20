@@ -248,7 +248,13 @@ func complete(record Record) bool {
 type Store struct{ DB *pgxpool.Pool }
 
 func (s Store) GetOrCreate(ctx context.Context, authUserID string) (Record, error) {
-	_, err := s.DB.Exec(ctx, `insert into csc.profiles (auth_user_id) values ($1::uuid) on conflict (auth_user_id) do nothing`, authUserID)
+	// Most protected requests are for existing members. Only attempt the
+	// insert on first use, keeping concurrent first requests idempotent.
+	record, err := s.Get(ctx, authUserID)
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return record, err
+	}
+	_, err = s.DB.Exec(ctx, `insert into csc.profiles (auth_user_id) values ($1::uuid) on conflict (auth_user_id) do nothing`, authUserID)
 	if err != nil {
 		return Record{}, err
 	}
