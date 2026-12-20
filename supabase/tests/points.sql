@@ -1,4 +1,4 @@
--- Read-only checks for the private points storage boundary.
+-- Check private points storage without changing member data.
 begin;
 do $$
 declare
@@ -26,6 +26,31 @@ begin
   if (select count(*) from csc.point_categories where active and points = 10) <> 3 then
     raise exception 'Initial point categories or values are missing';
   end if;
+end;
+$$;
+-- Copy the actual checks and defaults without requiring an Auth fixture.
+create temporary table test_claims (like csc.point_claims including defaults including constraints);
+insert into test_claims (auth_user_id, category_code, url, normalized_url, points_awarded)
+values (gen_random_uuid(), 'paper', 'https://example.org', 'https://example.org', 10);
+
+do $$
+declare
+  invalid_summary text;
+begin
+  if exists (select 1 from test_claims where summary is not null) then
+    raise exception 'An omitted summary must be NULL';
+  end if;
+  update test_claims set summary = 'a';
+  update test_claims set summary = repeat('x', 10000);
+  update test_claims set summary = null;
+  foreach invalid_summary in array array['', repeat('x', 10001)] loop
+    begin
+      update test_claims set summary = invalid_summary;
+      raise exception 'Accepted invalid summary length %', char_length(invalid_summary);
+    exception when check_violation then
+      null;
+    end;
+  end loop;
 end;
 $$;
 rollback;
