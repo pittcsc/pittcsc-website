@@ -23,7 +23,7 @@ var (
 
 const (
 	PageSize         = 20
-	MaxSummaryLength = 500
+	MaxSummaryLength = 10000
 )
 
 var (

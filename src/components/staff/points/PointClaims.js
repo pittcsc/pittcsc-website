@@ -1,3 +1,4 @@
+import SubmissionSummary from "../../points/SubmissionSummary";
 import React, { useEffect, useMemo, useState } from "react";
 import { navigate } from "gatsby";
 import { visualizeRequested } from "../../../lib/staff/point-claims.mjs";
@@ -241,7 +242,7 @@ export default function PointClaims({ identity, request, search = "" }) {
                     >
                       {claim.url}
                     </a>
-                    {claim.summary && <p>{claim.summary}</p>}
+                    <SubmissionSummary summary={claim.summary} />
                     {claim.statusReason && <p>Reason: {claim.statusReason}</p>}
                     <div className="csc-staff-points-actions">
                       {claim.status === "awarded" && (

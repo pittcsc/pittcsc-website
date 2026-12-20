@@ -100,7 +100,7 @@ func TestPointClaimsRequireIdentityAndAcceptOnlyAllowedFields(t *testing.T) {
 		`{"category":"paper","url":"https://example.org/paper","affirmed":true,"points":1000}`,
 		`null`, `{} {}`,
 		strings.Replace(valid, summary, `text\u0000`, 1),
-		strings.Replace(valid, summary, strings.Repeat("🌱", 501), 1),
+		strings.Replace(valid, summary, strings.Repeat("🌱", 10001), 1),
 	} {
 		if w := pointRequest(nil, s, "POST", "/points/claims", body, "valid"); w.Code != 400 || s.writes != 0 {
 			t.Fatalf("invalid payload accepted: %d", w.Code)
@@ -109,6 +109,10 @@ func TestPointClaimsRequireIdentityAndAcceptOnlyAllowedFields(t *testing.T) {
 	w := pointRequest(nil, s, "POST", "/points/claims", valid, "valid")
 	if w.Code != 201 || s.userID != "verified-owner" || !s.input.Affirmed || w.Header().Get("Cache-Control") != "no-store" {
 		t.Fatalf("claim failed: %d", w.Code)
+	}
+	large := strings.Replace(valid, summary, strings.Repeat("🌱", points.MaxSummaryLength), 1)
+	if w := pointRequest(nil, s, "POST", "/points/claims", large, "valid"); w.Code != 201 {
+		t.Fatalf("maximum length Unicode solution failed: %d", w.Code)
 	}
 	s.createErr = points.ErrDuplicate
 	if w := pointRequest(nil, s, "POST", "/points/claims", valid, "valid"); w.Code != 409 {

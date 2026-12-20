@@ -11,7 +11,7 @@ import SubmissionList from "./SubmissionList";
 import "../../styles/points.scss";
 
 const summaryPrompts = new Map([
-  ["leetcode", "What approach did you use?"],
+  ["leetcode", "Approach or solution"],
   ["paper", "What was one takeaway?"],
   ["project", "What did you change, and why?"],
 ]);
@@ -209,7 +209,9 @@ export default function PointsProfile({
     length: summaryLength,
     valid: validSummary,
   } = validatePointSummary(summary);
-  const showSummaryCount = summaryLength >= MAX_POINT_SUMMARY_LENGTH - 50;
+  const showSummaryCount =
+    (isLeetCode && summaryLength > 0) ||
+    summaryLength >= MAX_POINT_SUMMARY_LENGTH - 500;
   const summaryTooLong = summaryLength > MAX_POINT_SUMMARY_LENGTH;
 
   return (
@@ -364,7 +366,8 @@ export default function PointsProfile({
                   </label>
                   <textarea
                     id="point-summary"
-                    rows={2}
+                    rows={Math.max(2, summary.split("\n", 9).length)}
+                    spellCheck={isLeetCode ? false : undefined}
                     value={summary}
                     onChange={(event) => setSummary(event.target.value)}
                     aria-describedby={

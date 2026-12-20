@@ -84,7 +84,14 @@ test("activity form submits without a summary and keeps the note limit", async (
       assert.equal(submit().props.disabled, false);
       await act(async () => {
         field("point-summary").props.onChange({
-          target: { value: "🌱".repeat(501) },
+          target: { value: "x\n".repeat(8).padEnd(10000, "x") },
+        });
+      });
+      assert.equal(field("point-summary").props.rows, 9);
+      assert.equal(submit().props.disabled, false);
+      await act(async () => {
+        field("point-summary").props.onChange({
+          target: { value: "🌱".repeat(10001) },
         });
       });
       assert.equal(submit().props.disabled, true);
@@ -100,6 +107,11 @@ test("activity form submits without a summary and keeps the note limit", async (
           .props.onSubmit({ preventDefault() {} });
       });
       assert.equal(submitted.at(-1).summary, "");
+      assert.equal(field("point-summary").props.rows, 2);
+      assert.equal(
+        renderer.root.findAllByProps({ id: "point-summary-count" }).length,
+        0,
+      );
       assert.equal(submitted.at(-1).category, category.code);
       assert.equal(field("point-summary").props.value, "");
     }
