@@ -6,6 +6,17 @@ verifies identities. [Profiles](PROFILES.md) (#159) add private My Account editi
 and files. The member home shows [CRM events](EVENTS.md#member-dashboard); other
 account and role features have separate scopes.
 
+## Startup after inactivity
+
+Focusing or hovering over the public sign-in and Foundry dashboard links starts
+an anonymous API health request. Direct visits to login, dashboard and attendance
+also start it before session restoration. The browser coalesces these requests
+for one minute within the page and sends no periodic keep-alive requests.
+
+At startup, Go opens a database connection and fetches Supabase public signing
+keys in parallel. Neither operation blocks the HTTP listener. If either fails,
+normal requests still retry the missing dependency and require verification.
+
 ## Local Supabase configuration
 
 Run `mise run setup` for a fresh checkout, or `mise run db:start` with dependencies

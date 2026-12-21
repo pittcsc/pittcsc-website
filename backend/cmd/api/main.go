@@ -94,6 +94,14 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	// Start both cold connections while the HTTP listener comes up.
+	go verifier.WarmKeys(ctx)
+	go func() {
+		pingCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+		defer cancel()
+		_ = pool.Ping(pingCtx)
+	}()
+
 	if smtpHost := strings.TrimSpace(os.Getenv("SMTP_HOST")); smtpHost != "" {
 		worker := resumereview.ChatEmailWorker{
 			DB: pool,

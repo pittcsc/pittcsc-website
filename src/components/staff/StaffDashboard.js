@@ -31,6 +31,8 @@ export default function StaffDashboard({
 
   useEffect(() => {
     if (!staff) return;
+    // Session revalidation replaces the identity object even when access is
+    // unchanged. Check once per route and user, alongside that revalidation.
     let pending;
     const check = async () => {
       pending?.abort();
@@ -64,7 +66,7 @@ export default function StaffDashboard({
       window.removeEventListener("focus", check);
       document.removeEventListener("visibilitychange", visible);
     };
-  }, [identity, staff, request, revalidate, attempt]);
+  }, [identity.id, staff, pathname, request, revalidate, attempt]);
 
   if (!staff || access === "restricted")
     return (

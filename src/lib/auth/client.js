@@ -41,17 +41,6 @@ export async function fetchIdentity(token, signal) {
   return response.json();
 }
 
-// The API host sleeps when idle. A request sent while the visitor types an
-// email and waits for a code lets the host start before sign-in needs it.
-export function warmApi() {
-  const api = process.env.GATSBY_API_URL;
-  if (!api) return;
-  fetch(`${api.replace(/\/$/, "")}/health`, {
-    cache: "no-store",
-    credentials: "omit",
-  }).catch(() => {});
-}
-
 export async function requestDevTokenHash(email) {
   const api = process.env.GATSBY_API_URL;
   if (!api) throw new Error("Missing public API configuration");

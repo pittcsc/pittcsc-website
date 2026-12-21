@@ -223,3 +223,38 @@ func TestIssuerConfiguration(t *testing.T) {
 		}
 	}
 }
+
+func TestWarmKeys(t *testing.T) {
+	key := newKey(t)
+	for _, failFirst := range []bool{false, true} {
+		var calls atomic.Int32
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if calls.Add(1) == 1 && failFirst {
+				w.WriteHeader(http.StatusServiceUnavailable)
+				return
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"keys": []any{jwk(key, "current")}})
+		}))
+		defer server.Close()
+		v, err := NewVerifier(server.URL+"/auth/v1", sessionFunc(func(context.Context, string, string) (Identity, error) {
+			return Identity{ID: userID, Email: "student@pitt.edu"}, nil
+		}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		v.WarmKeys(t.Context())
+		if calls.Load() != 1 {
+			t.Fatal("missing startup fetch")
+		}
+		if _, err := v.Authenticate(t.Context(), sign(t, key, "current", validClaims(v.issuer))); err != nil {
+			t.Fatal(err)
+		}
+		want := int32(1)
+		if failFirst {
+			want++
+		}
+		if calls.Load() != want {
+			t.Fatalf("got %d key requests, want %d", calls.Load(), want)
+		}
+	}
+}

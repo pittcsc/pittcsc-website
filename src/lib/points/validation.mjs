@@ -1,4 +1,4 @@
-export const MAX_POINT_SUMMARY_LENGTH = 500;
+export const MAX_POINT_SUMMARY_LENGTH = 10000;
 
 export function validatePointSummary(raw) {
   const trimmed = raw.replace(/^\p{White_Space}+|\p{White_Space}+$/gu, "");

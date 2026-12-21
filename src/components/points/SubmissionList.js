@@ -1,4 +1,5 @@
 import React from "react";
+import SubmissionSummary from "./SubmissionSummary";
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 
@@ -20,9 +21,7 @@ export default function SubmissionList({ claims, labels, onWithdraw, busy }) {
                 : claim.status}
             </span>
           </div>
-          {claim.summary && (
-            <p className="csc-points-submission-summary">{claim.summary}</p>
-          )}
+          <SubmissionSummary summary={claim.summary} />
           <a href={claim.url} target="_blank" rel="noopener noreferrer">
             {claim.url}
           </a>

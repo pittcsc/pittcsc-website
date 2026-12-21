@@ -57,7 +57,12 @@ func decodePointBody(w http.ResponseWriter, r *http.Request, value any) bool {
 		writeJSONError(w, 415, "Send point fields as JSON.")
 		return false
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, 16384)
+	limit := int64(16384)
+	if _, creating := value.(**points.Input); creating {
+		// Allow for JSON-escaped Unicode (up to 12 bytes per code point).
+		limit += 12 * points.MaxSummaryLength
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, limit)
 	decoder := json.NewDecoder(r.Body)
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(value); err != nil {

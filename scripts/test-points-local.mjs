@@ -197,7 +197,7 @@ async function main() {
       "Unconfirmed activity earned points",
     );
     const link = `https://example.org/csc-points-test/${suffix}`;
-    for (const invalidSummary of ["text\0", "🌱".repeat(501)]) {
+    for (const invalidSummary of ["text\0", "🌱".repeat(10001)]) {
       check(
         (
           await api(member, "/points/claims", "POST", {
@@ -235,7 +235,7 @@ async function main() {
       ).status === 409,
       "Normalized duplicate earned points",
     );
-    const maxSummary = "🌱".repeat(500);
+    const maxSummary = "🌱".repeat(10000);
     const collaborator = await api(staff, "/points/claims", "POST", {
       category: "paper",
       url: link,
@@ -244,11 +244,11 @@ async function main() {
     });
     check(
       collaborator.status === 201,
-      "Collaborator could not claim the same link with a 500-character summary",
+      "Collaborator could not claim the same link with a 10000-character summary",
     );
     check(
       (await collaborator.json()).summary === maxSummary,
-      "500-character summary did not round trip",
+      "10000-character summary did not round trip",
     );
     stage = "owner and leaderboard reads";
     const own = await (await api(member, "/points/me")).json();

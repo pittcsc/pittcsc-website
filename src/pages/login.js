@@ -3,7 +3,7 @@ import { Link, navigate } from "gatsby";
 import { motion, useReducedMotion } from "framer-motion";
 import SessionStatus from "../components/auth/SessionStatus";
 import { useAuth } from "../components/auth/AuthProvider";
-import { warmApi } from "../lib/auth/client";
+import { warmApi } from "../lib/auth/warm.mjs";
 import {
   LOCAL_DEV_PERSONAS,
   RESEND_SECONDS,

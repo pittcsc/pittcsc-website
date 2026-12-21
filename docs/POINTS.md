@@ -1,12 +1,17 @@
 # CRM points
 
-Active accounts can submit a category, an HTTPS link, an optional short summary,
-and an affirmation on **Points** (`/dashboard/points`). The summary asks for one concrete
-detail: the approach used on LeetCode, one takeaway from a research paper, or
-what changed and why in a public GitHub PR or standalone commit. The note can
-be left blank and can be up to 500 characters after trimming surrounding
-whitespace. Omitted, empty, and whitespace-only notes are stored as absent.
-The form shows a counter for the last 50 characters and beyond.
+On **Points** (`/dashboard/points`), choose a category, paste an HTTPS link,
+and confirm the activity. A summary or solution is optional. Omitted, empty,
+and whitespace-only notes are stored as absent. Provided notes can be up to
+10,000 characters after trimming surrounding whitespace.
+
+Submission history and staff point claims preserve indentation and highlight
+recognizable code snippets. To mark a snippet explicitly, wrap the entire
+summary in triple backticks on separate lines. Use **Copy code** to copy
+the snippet with its original line breaks and indentation, without the fences.
+
+See the [form with an empty description](images/optional-description.png)
+and a [code example in submission history](images/formatted-solution.png).
 
 Each accepted link awards 10 points immediately. A PR and its included commits
 count as one contribution. There is no earning cap.

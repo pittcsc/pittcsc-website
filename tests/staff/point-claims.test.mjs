@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
+import { loadComponent } from "./load-component.mjs";
 import test from "node:test";
 import React from "react";
 import { act, create } from "react-test-renderer";
@@ -16,30 +16,6 @@ import {
   scatterLayout,
   visualizeRequested,
 } from "../../src/lib/staff/point-claims.mjs";
-
-const require = createRequire(import.meta.url);
-const gatsbyRequire = createRequire(require.resolve("gatsby/package.json"));
-const { transformFileSync } = gatsbyRequire("@babel/core");
-
-function loadComponent(file, overrides = {}) {
-  const path = require.resolve(`../../src/components/staff/${file}`);
-  const { code } = transformFileSync(path, {
-    babelrc: false,
-    configFile: false,
-    presets: [gatsbyRequire.resolve("@babel/preset-react")],
-    plugins: [
-      gatsbyRequire.resolve("@babel/plugin-transform-modules-commonjs"),
-    ],
-  });
-  const module = { exports: {} };
-  const load = createRequire(path);
-  new Function("require", "module", "exports", code)(
-    (name) => (Object.hasOwn(overrides, name) ? overrides[name] : load(name)),
-    module,
-    module.exports,
-  );
-  return module.exports.default;
-}
 
 const navigations = [];
 const gatsby = {
@@ -61,6 +37,10 @@ const PointClaimCharts = loadComponent("points/PointClaimCharts.js", {
 });
 const PointClaims = loadComponent("points/PointClaims.js", {
   gatsby,
+  "../../points/SubmissionSummary": loadComponent(
+    "../points/SubmissionSummary.js",
+    { "../../styles/submission-summary.scss": {} },
+  ),
   "./PointClaimCharts": PointClaimCharts,
   "../../member/MemberLink": memberLink,
   "../StaffBreadcrumb": ({ current, children }) =>
@@ -117,6 +97,7 @@ function request(path) {
           memberID: "member-1",
           memberName: "Preston Probst",
           category: "leetcode",
+          summary: "if n <= 2:\n    return n",
           url: "https://leetcode.com/problems/two-sum/submissions/1",
           points: 10,
           status: "awarded",
@@ -253,6 +234,7 @@ test("staff can open the charts, switch them, and return to the list", async (t)
     "csc-staff-points-switch",
   );
   assert.match(JSON.stringify(view.toJSON()), /leetcode.com/);
+  assert.ok(view.root.findByType("code"));
   await act(async () => button(view, "Visualize").props.onClick());
   assert.equal(
     navigations.at(-1),
@@ -304,4 +286,40 @@ test("staff can open the charts, switch them, and return to the list", async (t)
   assert.match(switched, /Preston Probst/);
   await act(async () => button(charts, "Back").props.onClick());
   assert.equal(navigations.at(-1), "/dashboard/staff/point-claims");
+});
+
+test("copy preserves submitted code and explains clipboard failures", async (t) => {
+  const Summary = loadComponent("../points/SubmissionSummary.js", {
+    "../../styles/submission-summary.scss": {},
+  });
+  const source = "if n <= 2:\n    return n";
+  let copied;
+  Object.defineProperty(navigator, "clipboard", {
+    configurable: true,
+    value: {
+      writeText: async (value) => {
+        copied = value;
+      },
+    },
+  });
+  t.after(() => {
+    delete navigator.clipboard;
+  });
+  let view;
+  await act(async () => {
+    view = create(
+      React.createElement(Summary, {
+        summary: "```python\n" + source + "\n```",
+      }),
+    );
+  });
+  t.after(() => act(() => view.unmount()));
+  await act(async () => button(view, "Copy code").props.onClick());
+  assert.equal(copied, source);
+  assert.match(JSON.stringify(view.toJSON()), /Copied!/);
+  navigator.clipboard.writeText = async () => {
+    throw new Error("denied");
+  };
+  await act(async () => button(view, "Copy code").props.onClick());
+  assert.match(JSON.stringify(view.toJSON()), /copy it manually/);
 });

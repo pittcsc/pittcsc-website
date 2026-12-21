@@ -1,4 +1,14 @@
 import "./src/styles/global.scss";
+import { warmApi } from "./src/lib/auth/warm.mjs";
+
+// Begin waking the host before React mounts and Supabase restores its session.
+export function onClientEntry() {
+  if (
+    /^\/(?:login|dashboard|attendance)(?:\/|$)/.test(window.location.pathname)
+  )
+    warmApi();
+}
+
 export { wrapRootElement } from "./src/components/auth/AuthProvider";
 
 // Global error handler to catch and suppress react-lottie destroy errors

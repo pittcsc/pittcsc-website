@@ -1,0 +1,87 @@
+@import "./helpers/account-tokens";
+
+.csc-auth .csc-points-submission-summary {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+
+.csc-auth .csc-solution {
+  width: 100%;
+  min-width: 0;
+  border-radius: 0.6rem;
+  background: $acc-ink;
+  color: white;
+
+  .csc-solution-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.75rem;
+    padding: 0.5rem 0.75rem;
+    border-bottom: 1px solid #ffffff30;
+  }
+  .csc-solution-toolbar span {
+    color: #dce7ff;
+    font-size: 0.825rem;
+  }
+  .csc-solution-toolbar button {
+    flex-shrink: 0;
+    width: auto;
+    min-height: 0;
+    margin: 0;
+    padding: 0.35rem 0.65rem;
+    border: 1px solid #ffffff60;
+    border-radius: 0.4rem;
+    background: transparent;
+    color: white;
+    font-size: 0.825rem;
+    cursor: pointer;
+    &:hover,
+    &:focus-visible {
+      background: #ffffff25;
+    }
+  }
+}
+
+.csc-auth pre.csc-submission-code {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  padding: 1rem;
+  max-height: 28rem;
+  overflow: auto;
+  border-radius: 0.6rem;
+  background: $acc-ink;
+  color: #f4f7ff;
+  font:
+    0.875rem/1.6 ui-monospace,
+    Menlo,
+    Consolas,
+    monospace;
+  white-space: pre;
+  tab-size: 4;
+
+  code,
+  code span {
+    font: inherit;
+    color: inherit;
+    background: none;
+    padding: 0;
+  }
+  code .keyword {
+    color: #d7baff;
+  }
+  code .number {
+    color: #ffda88;
+  }
+  code .string {
+    color: #96efce;
+  }
+  code .call {
+    color: #92d8ff;
+  }
+  code .comment {
+    color: #b7c4dc;
+  }
+}

@@ -29,6 +29,22 @@ type keyCache struct {
 	now         func() time.Time
 }
 
+// WarmKeys primes the public signing keys on startup. A failed warm-up
+// leaves the first authenticated request free to retry immediately.
+func (v *Verifier) WarmKeys(ctx context.Context) {
+	c := v.keys
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if !c.nextRefresh.IsZero() {
+		return
+	}
+	now := c.now()
+	if keys, err := c.fetch(ctx); err == nil && len(keys) > 0 {
+		c.keys, c.expires = keys, now.Add(10*time.Minute)
+		c.nextRefresh = now.Add(5 * time.Second)
+	}
+}
+
 func (c *keyCache) lookup(ctx context.Context, kid, algorithm string) (any, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()

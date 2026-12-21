@@ -23,10 +23,10 @@ test("point summaries are optional and may be short", () => {
 });
 
 test("point summary limit counts Unicode code points after trimming", () => {
-  const note = "🌱".repeat(500);
+  const note = "🌱".repeat(10000);
   assert.deepEqual(validatePointSummary(` ${note}\n`), {
     trimmed: note,
-    length: 500,
+    length: 10000,
     valid: true,
   });
   assert.equal(validatePointSummary(`${note}🌱`).valid, false);
