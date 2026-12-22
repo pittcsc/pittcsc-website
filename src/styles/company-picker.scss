@@ -1,0 +1,186 @@
+@use "./helpers/account-tokens" as account;
+
+.csc-company-picker {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.csc-company-search-row {
+  display: flex;
+  align-items: center;
+
+  > input {
+    flex: 1;
+    min-width: 0;
+    width: 100%;
+  }
+}
+
+.csc-company-search-success:not(:empty) {
+  flex: 0 1 auto;
+  max-width: 45%;
+  margin-inline-start: 0.75rem;
+  color: #166534;
+  font-size: 0.875rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.csc-company-options {
+  display: grid;
+  padding: 0.35rem;
+  gap: 0.15rem;
+  border-radius: 0.65rem;
+  border: 1px solid var(--csc-border, #dbe1e8);
+  max-height: 18rem;
+  overflow: auto;
+
+  > p {
+    margin: 0.35rem 0.5rem;
+  }
+
+  > button {
+    margin: 0.25rem;
+    justify-self: start;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+}
+
+.csc-company-options .csc-company-option,
+.csc-my-interviews-list .csc-company-option {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.4rem;
+  border-radius: 0.45rem;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-within {
+    background: #d6e2f23d;
+  }
+
+  > input[type="checkbox"] {
+    appearance: auto;
+    width: 1rem;
+    height: 1rem;
+    flex: none;
+    margin: 0;
+  }
+}
+
+.csc-company-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.csc-company-logo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  box-sizing: border-box;
+  width: 2.25rem;
+  height: 1.65rem;
+  padding: 0.18rem;
+  overflow: hidden;
+  border: 1px solid #dbe1e8;
+  border-radius: 0.3rem;
+  background: white;
+  color: #1c365f;
+  font-weight: 700;
+  font-size: 0.65rem;
+
+  > img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    object-fit: contain;
+    object-position: center;
+  }
+
+  > svg {
+    font-size: 1rem;
+    max-width: 100%;
+    max-height: 100%;
+  }
+}
+
+.csc-company-selected {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-block: 0.3rem;
+
+  > button {
+    flex: none;
+  }
+}
+
+.csc-auth .csc-company-create {
+  padding: 0.25rem;
+
+  > button {
+    width: auto;
+    max-width: 100%;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+
+  > p {
+    margin: 0.35rem 0 0;
+  }
+}
+
+.csc-auth .csc-company-options > .csc-company-option {
+  width: 100%;
+  min-height: 0;
+  margin: 0;
+  justify-content: flex-start;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+
+  &:hover,
+  &:focus-visible {
+    background: #d6e2f23d;
+    color: inherit;
+  }
+}
+
+.csc-company-option-check {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  border: 1px solid #61718a;
+  border-radius: 0.2rem;
+  background: white;
+  color: #172e5c;
+  font-size: 0.7rem;
+}
+
+.csc-auth .csc-company-selected > .csc-company-clear-compact {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  min-height: 2rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: account.$acc-navy;
+  font-size: 1.125rem;
+  line-height: 1;
+
+  &:hover:not(:disabled) {
+    background: transparent;
+  }
+}

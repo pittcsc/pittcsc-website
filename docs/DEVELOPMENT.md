@@ -11,7 +11,9 @@ Upcoming Events shows up to three CRM events and Foundry event eligibility.
 See [events](EVENTS.md#member-dashboard). Incomplete accounts are sent to
 My Account until they save first and last name, graduation year, and a major.
 The Members directory at `/dashboard/members` searches active, completed
-profiles by name, current company, and alumni status; member names in CRM
+profiles by name, current company, interview company, and alumni status. Its
+**My Interviews** subpage lets members share where they have interviewed.
+Member names in CRM
 screens link to their profiles. My Account includes optional career details,
 help offers, a separate contact email, an explicit sharing choice, and
 self-reported Pitt alumni status. See [profiles](PROFILES.md). Optional details
@@ -248,6 +250,10 @@ loopback address, so they cannot reach a hosted project.
 
 In **Resume Reviews**, the Foundry demo profile has sample feedback, including
 a review built on another member's feedback and a review of an earlier PDF.
+In **Members**, filter **Interviewed at** by SIG to find the Foundry and alumni
+demo profiles. Filter **Current company** by Datadog to find the alumni demo
+profile’s shared, unlinked employer label. **My Interviews** lets you add or
+remove companies for the current demo account.
 With calendar delivery disabled, seeding adds three published events for the
 following week, including a Foundry event. Repeated seeding in the same week
 reuses the same events.

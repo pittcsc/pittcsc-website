@@ -404,6 +404,20 @@
   font-size: 0.8rem;
   font-weight: 600;
 }
+.csc-directory-member-details {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.csc-directory-interview-match {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: min(45%, 18rem);
+  margin-inline-start: auto;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
 .csc-member-avatar {
   width: 64px;
   height: 64px;
@@ -653,5 +667,47 @@
       color: $acc-muted;
       font-size: 0.7em;
     }
+  }
+}
+
+.csc-my-interviews {
+  max-width: 37rem;
+  display: grid;
+  gap: 0.65rem;
+  margin-top: 1.5rem;
+}
+
+.csc-my-interviews-contact {
+  padding: 0.65rem 0.85rem;
+  border-radius: $acc-radius-control;
+  background: $acc-navy-soft;
+}
+
+.csc-my-interviews-list {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.35rem;
+
+  > li {
+    border: 1px solid $acc-line;
+    border-radius: $acc-radius-control;
+  }
+}
+
+.csc-directory-company-filter + .csc-directory-company-filter {
+  margin-top: 0.75rem;
+}
+
+.csc-my-interviews-saved {
+  > summary {
+    cursor: pointer;
+    font-weight: 650;
+  }
+
+  > ul,
+  > p {
+    margin: 0.65rem 0 0;
   }
 }

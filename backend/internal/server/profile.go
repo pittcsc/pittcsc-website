@@ -43,6 +43,10 @@ func writeProfileError(w http.ResponseWriter, err error) {
 		writeJSONError(w, http.StatusConflict, "Your graduation year must be the current year or earlier to mark yourself as alumni.")
 	case errors.Is(err, profile.ErrContactMatchesLogin):
 		writeJSONError(w, http.StatusBadRequest, "Choose a contact email different from your Pitt sign-in address.")
+	case errors.Is(err, profile.ErrInvalidCompany):
+		writeJSONError(w, http.StatusBadRequest, "Choose a company or enter a valid company name up to 160 characters.")
+	case errors.Is(err, profile.ErrCompanyNotFound):
+		writeJSONError(w, http.StatusNotFound, "This company is unavailable.")
 	case errors.Is(err, profile.ErrInvalid):
 		writeJSONError(w, http.StatusBadRequest, "Check your profile fields. Names can have up to 100 characters, career fields up to 160, bio up to 2000, contact email must be valid, and the website must be an HTTPS URL. Graduation year must be 1900–2100, with up to eight distinct majors of 120 characters each.")
 	case errors.Is(err, profile.ErrNoResume):

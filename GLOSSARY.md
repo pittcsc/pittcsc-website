@@ -2,6 +2,20 @@
 
 The CRM manages CSC accounts, events, and member participation.
 
+## Career
+
+**Company**:
+An employer a member can associate with their current job or a past interview.
+Abbreviations and alternate names can refer to the same **Company**.
+
+**Interview experience**:
+A member's report that they completed a live interview with a **Company**.
+Multiple rounds at the same company count as one interview experience for that member.
+
+**Interview match**:
+A member with shared **Interview experience** at the selected **Company** and
+a shared way for other members to contact them.
+
 ## Events
 
 **Event template**:
