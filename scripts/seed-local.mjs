@@ -561,18 +561,40 @@ async function seedUpcomingEvents(apiURL, staffToken) {
     const id = `00000000-0000-4000-8000-c5c1${date.replaceAll("-", "")}`;
     const path = `/staff/events/${id}`;
     const existing = await apiRequest(apiURL, path, staffToken);
-    if (existing.ok) continue;
-    check(existing.status === 404, "Could not check a demo event.");
-    const fields = eventSaveFields({ ...eventForm(), ...sample, date });
-    const saved = await apiRequest(apiURL, path, staffToken, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(fields),
-    });
-    check(
-      saved.ok || saved.status === 409,
-      `Could not save an upcoming demo event (${saved.status}).`,
-    );
+    if (!existing.ok) {
+      check(existing.status === 404, "Could not check a demo event.");
+      const fields = eventSaveFields({ ...eventForm(), ...sample, date });
+      const saved = await apiRequest(apiURL, path, staffToken, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(fields),
+      });
+      check(
+        saved.ok || saved.status === 409,
+        `Could not save an upcoming demo event (${saved.status}).`,
+      );
+    }
+    if (offset === 0) {
+      const guestURL = `${apiURL}/attendance/${id}/guest`;
+      const availability = await fetch(guestURL);
+      check(
+        availability.ok,
+        "Could not read guest check-in for the demo event.",
+      );
+      const event = await availability.json();
+      if (event.status !== "active" || event.foundryEvent) continue;
+      const checkIn = await fetch(guestURL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          firstName: "Demo",
+          lastName: "Guest",
+          graduationYear: 2029,
+          email: "csc-demo-event-guest@pitt.edu",
+        }),
+      });
+      check(checkIn.status === 204, "Could not seed the demo guest check-in.");
+    }
   }
 }
 

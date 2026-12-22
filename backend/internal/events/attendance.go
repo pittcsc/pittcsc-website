@@ -19,10 +19,12 @@ type CheckInStatus struct {
 }
 
 type Attendee struct {
-	ID          string    `json:"id"`
-	Name        string    `json:"name"`
-	Email       string    `json:"email"`
-	CheckedInAt time.Time `json:"checkedInAt"`
+	ID             string    `json:"id"`
+	Name           string    `json:"name"`
+	Email          string    `json:"email"`
+	CheckedInAt    time.Time `json:"checkedInAt"`
+	Guest          bool      `json:"guest"`
+	GraduationYear *int      `json:"graduationYear,omitempty"`
 }
 
 type AttendancePage struct {
@@ -142,35 +144,43 @@ func (s Store) Attendance(ctx context.Context, eventID string, page int) (Attend
 		return AttendancePage{}, ErrInvalid
 	}
 	result := AttendancePage{Attendees: []Attendee{}, Page: page}
-	err := s.DB.QueryRow(ctx, `select (select count(*) from csc.attendance where event_id = $1::uuid)
-		from csc.events where id = $1::uuid and status <> 'draft'`, eventID).Scan(&result.Count)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return AttendancePage{}, ErrNotFound
-	}
-	if err != nil {
-		return AttendancePage{}, err
-	}
-	rows, err := s.DB.Query(ctx, `select a.auth_user_id::text,
-		coalesce(nullif(concat_ws(' ', coalesce(p.preferred_name, p.first_name), p.last_name), ''), ''),
-		coalesce(u.email, ''), a.checked_in_at from csc.attendance a
-		join csc.profiles p on p.auth_user_id = a.auth_user_id
-		join auth.users u on u.id = a.auth_user_id
-		where a.event_id = $1::uuid
-		order by a.checked_in_at desc, a.auth_user_id
-		limit $2 offset $3`, eventID, PageSize+1, (page-1)*PageSize)
+	// Read the total and page from the same snapshot, including when the
+	// requested page has no attendees.
+	rows, err := s.DB.Query(ctx, `with roster as materialized (
+			select id, name, email, checked_in_at, guest, graduation_year
+			from csc.event_attendees where event_id = $1::uuid
+		)
+		select (select count(*) from roster), coalesce(a.id::text, ''),
+			coalesce(a.name, ''), coalesce(a.email, ''), a.checked_in_at,
+			coalesce(a.guest, false), a.graduation_year
+		from csc.events e left join lateral (
+			select * from roster order by checked_in_at desc, id limit $2 offset $3
+		) a on true
+		where e.id = $1::uuid and e.status <> 'draft'
+		order by a.checked_in_at desc, a.id`, eventID, PageSize+1, (page-1)*PageSize)
 	if err != nil {
 		return AttendancePage{}, err
 	}
 	defer rows.Close()
+	found := false
 	for rows.Next() {
+		found = true
 		var attendee Attendee
-		if err := rows.Scan(&attendee.ID, &attendee.Name, &attendee.Email, &attendee.CheckedInAt); err != nil {
+		var checkedInAt *time.Time
+		if err := rows.Scan(&result.Count, &attendee.ID, &attendee.Name, &attendee.Email, &checkedInAt,
+			&attendee.Guest, &attendee.GraduationYear); err != nil {
 			return AttendancePage{}, err
 		}
-		result.Attendees = append(result.Attendees, attendee)
+		if checkedInAt != nil {
+			attendee.CheckedInAt = *checkedInAt
+			result.Attendees = append(result.Attendees, attendee)
+		}
 	}
 	if err := rows.Err(); err != nil {
 		return AttendancePage{}, err
+	}
+	if !found {
+		return AttendancePage{}, ErrNotFound
 	}
 	if len(result.Attendees) > PageSize {
 		result.Attendees = result.Attendees[:PageSize]
@@ -191,13 +201,8 @@ func (s Store) AttendanceExport(ctx context.Context, eventID string) ([]Attendan
 	if !exists {
 		return nil, ErrNotFound
 	}
-	rows, err := s.DB.Query(ctx, `select
-		coalesce(nullif(concat_ws(' ', coalesce(p.preferred_name, p.first_name), p.last_name), ''), ''),
-		coalesce(u.email, '') from csc.attendance a
-		join csc.profiles p on p.auth_user_id = a.auth_user_id
-		join auth.users u on u.id = a.auth_user_id
-		where a.event_id = $1::uuid
-		order by a.checked_in_at desc, a.auth_user_id`, eventID)
+	rows, err := s.DB.Query(ctx, `select name, email from csc.event_attendees
+		where event_id = $1::uuid order by checked_in_at desc, id`, eventID)
 	if err != nil {
 		return nil, err
 	}

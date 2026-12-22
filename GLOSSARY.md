@@ -1,6 +1,6 @@
 # Pitt CSC CRM
 
-The CRM manages CSC accounts, events, and member participation.
+The CRM manages CSC accounts, events, and event participation.
 
 ## Career
 
@@ -40,7 +40,15 @@ begin on Monday and stop at planning semester boundaries.
 The CSC attendance reporting period from August 1 through July 31 in Pittsburgh time. The scheduled start of an event determines its academic year.
 
 **Check-in**:
-A member’s explicit confirmation of attendance at a CSC event. Each member has at most one check-in per event.
+An attendee’s explicit confirmation of attendance at a CSC event. Each member has at most one check-in per event.
+
+**Guest check-in**:
+A **Check-in** made without signing in to a CSC account. A guest check-in is
+available for ordinary events and uses a self-reported, unverified Pitt email
+address. It counts toward event attendance but does not count as member
+attendance or confer account benefits. When a guest check-in and a verified
+member check-in for the same event use the same Pitt email address, they count as
+one attendee and the member check-in takes precedence.
 
 **Reported member**:
 An active, verified CSC member eligible to appear in the attendance report, including members with zero check-ins and members who also hold staff, Foundry, or alumni roles.

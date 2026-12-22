@@ -1,4 +1,4 @@
-import React, { useEffect, Suspense } from "react";
+import React, { useEffect, useState, Suspense } from "react";
 import { graphql } from "gatsby";
 import { Link } from "gatsby";
 // import Lottie from "react-lottie";
@@ -162,7 +162,15 @@ const hitUnderlineAnimate = {
   },
 };
 
-const IndexPage = ({ data }) => {
+const IndexPage = ({ data, location }) => {
+  const guestCheckIn = location?.state?.guestCheckIn === true;
+  const [showCheckIn, setShowCheckIn] = useState(false);
+  useEffect(() => {
+    setShowCheckIn(guestCheckIn);
+    if (!guestCheckIn) return undefined;
+    const timer = setTimeout(() => setShowCheckIn(false), 10000);
+    return () => clearTimeout(timer);
+  }, [guestCheckIn, location?.key]);
   const site = (data || {})?.site;
   const futureEvents = eventList
     .slice()
@@ -208,6 +216,14 @@ const IndexPage = ({ data }) => {
       description={PAGE_SEO.home.description}
       header="home"
     >
+      {showCheckIn && (
+        <p
+          role="status"
+          className="fixed bottom-4 left-4 right-4 z-50 rounded-lg bg-primary px-5 py-3 text-center font-semibold text-white shadow-lg sm:left-auto"
+        >
+          You&apos;re checked in!
+        </p>
+      )}
       <motion.div
         className="overflow-hidden"
         initial={{ opacity: 0 }}

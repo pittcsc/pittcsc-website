@@ -50,11 +50,8 @@ func (s Store) BudgetPackage(ctx context.Context, eventID string) (BudgetPackage
 	if err != nil {
 		return BudgetPackage{}, err
 	}
-	rows, err := tx.Query(ctx, `select coalesce(nullif(concat_ws(' ', p.first_name, p.last_name), ''), p.preferred_name, ''),
-		coalesce(u.email, '') from csc.attendance a
-		join csc.profiles p on p.auth_user_id = a.auth_user_id
-		join auth.users u on u.id = a.auth_user_id
-		where a.event_id = $1::uuid order by a.checked_in_at, a.auth_user_id`, eventID)
+	rows, err := tx.Query(ctx, `select budget_name, email from csc.event_attendees
+		where event_id = $1::uuid order by checked_in_at, id`, eventID)
 	if err != nil {
 		return BudgetPackage{}, err
 	}

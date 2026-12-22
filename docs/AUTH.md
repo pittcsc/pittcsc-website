@@ -121,9 +121,10 @@ The `returnTo` query parameter accepts only relative paths in `/dashboard` or
 `/attendance`, with query/hash preserved. Other inputs fall back to `/dashboard`.
 External/protocol-relative URLs, encoded paths, backslashes, and public redirect
 routes such as `/zoom` and `/blog` are rejected. Event QR URLs use
-`/attendance/<event-id>`; signed-out visitors return there after OTP. Login
-completion never records attendance. The member explicitly clicks **I'm Here!**;
-see [events](EVENTS.md#qr-attendance).
+`/attendance/<event-id>`; visitors who choose **Sign in** return there after OTP.
+Login completion never records attendance. The member explicitly clicks
+**I'm Here!**. For ordinary events, visitors can instead check in as guests
+without a CSC account; see [events](EVENTS.md#qr-attendance).
 
 ## Verification and manual walkthrough
 
