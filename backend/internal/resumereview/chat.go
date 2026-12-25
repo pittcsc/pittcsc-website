@@ -121,11 +121,23 @@ func ValidateChatMessageInput(input CreateChatMessageInput) (CreateChatMessageIn
 }
 
 func (s Store) ListChatMessages(ctx context.Context, candidateID, viewerID string, isStaff bool) (ChatThread, error) {
-	if err := s.canAccessCandidate(ctx, candidateID, viewerID, isStaff); err != nil {
-		return ChatThread{}, err
-	}
-
-	rows, err := s.DB.Query(ctx, `select
+	var messages []ChatMessage
+	var batch pgx.Batch
+	queueRows(&batch, &messages, func(rows pgx.Rows, msg *ChatMessage) error {
+		return rows.Scan(
+			&msg.ID,
+			&msg.CandidateUserID,
+			&msg.AuthorID,
+			&msg.AuthorName,
+			&msg.AuthorHasAvatar,
+			&msg.Body,
+			&msg.ClientMessageID,
+			&msg.CommentID,
+			&msg.CommentReviewID,
+			&msg.CommentExcerpt,
+			&msg.CreatedAt,
+		)
+	}, `select
 			m.id::text,
 			m.candidate_user_id::text,
 			m.author_user_id::text,
@@ -146,35 +158,9 @@ func (s Store) ListChatMessages(ctx context.Context, candidateID, viewerID strin
 		) m
 		left join csc.profiles p on p.auth_user_id = m.author_user_id
 		order by m.created_at asc, m.id asc`, candidateID, MaxChatMessagesPerLoad)
-	if err != nil {
+	if err := s.withCandidateAccess(ctx, candidateID, viewerID, isStaff, &batch); err != nil {
 		return ChatThread{}, err
 	}
-	defer rows.Close()
-
-	messages := []ChatMessage{}
-	for rows.Next() {
-		var msg ChatMessage
-		if err := rows.Scan(
-			&msg.ID,
-			&msg.CandidateUserID,
-			&msg.AuthorID,
-			&msg.AuthorName,
-			&msg.AuthorHasAvatar,
-			&msg.Body,
-			&msg.ClientMessageID,
-			&msg.CommentID,
-			&msg.CommentReviewID,
-			&msg.CommentExcerpt,
-			&msg.CreatedAt,
-		); err != nil {
-			return ChatThread{}, err
-		}
-		messages = append(messages, msg)
-	}
-	if err := rows.Err(); err != nil {
-		return ChatThread{}, err
-	}
-
 	return ChatThread{
 		CandidateUserID:  candidateID,
 		Messages:         messages,
