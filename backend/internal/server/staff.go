@@ -107,11 +107,11 @@ func registerStaffRoutes(mux *http.ServeMux, authentication authenticator, profi
 			writeJSONError(w, http.StatusBadRequest, "Choose a valid academic year, sort order, page, minimum event count, and format. Search can contain up to 100 characters.")
 			return
 		}
-		search.Unpaged = format == "csv"
+		search.Unpaged = format == "csv" || query.Get("all") == "1"
 		if store != nil {
 			report, err := store.AttendanceReport(r.Context(), search)
 			if err == nil {
-				if search.Unpaged {
+				if format == "csv" {
 					writeAttendanceCSV(w, report)
 				} else {
 					writeJSON(w, report)
