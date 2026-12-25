@@ -72,6 +72,52 @@ func fixtureID() string {
 	return raw[:8] + "-" + raw[8:12] + "-" + raw[12:16] + "-" + raw[16:20] + "-" + raw[20:]
 }
 
+type blockedCalendar struct{ entered, release chan struct{} }
+
+func (c blockedCalendar) Upsert(ctx context.Context, _ Event) (string, error) {
+	c.entered <- struct{}{}
+	select {
+	case <-c.release:
+		return "https://calendar.google.com/calendar/event?eid=local-fixture", nil
+	case <-ctx.Done():
+		return "", ctx.Err()
+	}
+}
+func (blockedCalendar) Remove(context.Context, Event) error { return nil }
+
+func testSlowCalendarLeavesConnection(t *testing.T, ctx context.Context, dsn, actor string) {
+	config, err := pgxpool.ParseConfig(dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	config.MaxConns = 5 // Matches cmd/api.
+	pool, err := pgxpool.NewWithConfig(ctx, config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	calendar := blockedCalendar{make(chan struct{}, 8), make(chan struct{})}
+	s := Store{DB: pool, Calendar: calendar, CalendarID: "local-slow-calendar-test"}
+	var wg sync.WaitGroup
+	for range 6 {
+		wg.Go(func() {
+			if e, err := s.Save(ctx, actor, fixtureID(), validInput()); err != nil || e.SyncStatus != "synced" {
+				t.Errorf("save behind a slow calendar failed: %v (status %s)", err, e.SyncStatus)
+			}
+		})
+	}
+	for range cap(calendarSlots) {
+		<-calendar.entered
+	}
+	probe, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	if err := pool.Ping(probe); err != nil {
+		t.Error("slow calendar calls used every database connection", err)
+	}
+	close(calendar.release)
+	wg.Wait()
+}
+
 func TestStoreIntegration(t *testing.T) {
 	dsn := os.Getenv("EVENTS_TEST_DATABASE_URL")
 	if dsn == "" {
@@ -100,6 +146,9 @@ func TestStoreIntegration(t *testing.T) {
 	t.Run("draft lifecycle", func(t *testing.T) {
 		calendar := &memoryCalendar{events: map[string]Event{}, deleted: map[string]bool{}}
 		testDraftLifecycle(t, ctx, Store{DB: pool, Calendar: calendar, CalendarID: "local-draft-test"}, calendar, actor, other, member)
+	})
+	t.Run("slow calendar", func(t *testing.T) {
+		testSlowCalendarLeavesConnection(t, ctx, dsn, actor)
 	})
 	m := &memoryCalendar{events: map[string]Event{}, deleted: map[string]bool{}}
 	s := Store{DB: pool, Calendar: m, CalendarID: "local-event-test"}

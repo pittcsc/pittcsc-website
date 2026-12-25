@@ -161,6 +161,32 @@ func (s Store) History(ctx context.Context, id string, before int64) (History, e
 	return h, rows.Err()
 }
 
+// Each calendar sync keeps its locked connection while Google responds, for up to
+// 10 seconds. One fewer than cmd/api's pool size keeps a connection free, so slow
+// Google responses cannot stop sign-in checks for every other member.
+var calendarSlots = make(chan struct{}, 4)
+
+// lockForSync waits for a slot before taking a connection.
+func (s Store) lockForSync(ctx context.Context, id string) (*pgxpool.Conn, func(), error) {
+	if s.Calendar == nil {
+		return s.lock(ctx, id)
+	}
+	select {
+	case calendarSlots <- struct{}{}:
+	case <-ctx.Done():
+		return nil, nil, ctx.Err()
+	}
+	conn, release, err := s.lock(ctx, id)
+	if err != nil {
+		<-calendarSlots
+		return nil, nil, err
+	}
+	return conn, func() {
+		release()
+		<-calendarSlots
+	}, nil
+}
+
 // A session advisory lock serializes saves, deletion, cancellation, and Google calls for
 // this event across all API instances, while letting the CRM transaction commit
 // before any external work. A connection is never returned to the pool locked.
@@ -229,7 +255,11 @@ func (s Store) Save(ctx context.Context, actor, id string, input Input) (Event, 
 	if err := input.Validate(); err != nil {
 		return Event{}, err
 	}
-	conn, release, err := s.lock(ctx, id)
+	lock := s.lockForSync
+	if input.Draft {
+		lock = s.lock
+	}
+	conn, release, err := lock(ctx, id)
 	if err != nil {
 		return Event{}, err
 	}
@@ -363,7 +393,7 @@ func (s Store) DeleteDraft(ctx context.Context, actor, id string, version int) e
 }
 
 func (s Store) Cancel(ctx context.Context, actor, id string, version int) (Event, error) {
-	conn, release, err := s.lock(ctx, id)
+	conn, release, err := s.lockForSync(ctx, id)
 	if err != nil {
 		return Event{}, err
 	}
@@ -400,7 +430,7 @@ func (s Store) Cancel(ctx context.Context, actor, id string, version int) (Event
 }
 
 func (s Store) Sync(ctx context.Context, actor, id string) (Event, error) {
-	conn, release, err := s.lock(ctx, id)
+	conn, release, err := s.lockForSync(ctx, id)
 	if err != nil {
 		return Event{}, err
 	}
