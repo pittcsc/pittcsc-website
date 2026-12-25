@@ -10,6 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/pittcsc/pittcsc-website/backend/internal/auth"
+	"github.com/pittcsc/pittcsc-website/backend/internal/profile"
 	"github.com/pittcsc/pittcsc-website/backend/internal/resumereview"
 )
 
@@ -74,9 +75,10 @@ func newHandler(db databasePinger, frontendOrigin string, authentication authent
 		ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 		defer cancel()
 		var identity auth.Identity
+		var loadProfile func() (profile.Record, error)
 		err := auth.ErrUnavailable
 		if authentication != nil && len(r.Header.Values("Authorization")) <= 1 {
-			identity, err = authentication.Authenticate(ctx, r.Header.Get("Authorization"))
+			identity, loadProfile, err = authenticateProfile(ctx, authentication, profiles, r.Header.Get("Authorization"))
 		} else if len(r.Header.Values("Authorization")) > 1 {
 			err = auth.ErrUnauthorized
 		}
@@ -93,7 +95,7 @@ func newHandler(db databasePinger, frontendOrigin string, authentication authent
 		roles := []string{}
 		complete := false
 		if profiles != nil {
-			record, err := profiles.GetOrCreate(ctx, identity.ID)
+			record, err := loadProfile()
 			if err != nil {
 				writeProfileError(w, err)
 				return

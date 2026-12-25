@@ -18,6 +18,17 @@ type signingKey struct {
 	algorithm string
 	public    any
 }
+
+const (
+	keyLifetime     = 10 * time.Minute
+	refreshInterval = 5 * time.Second
+	// Keys older than this are renewed in the background while still trusted.
+	// The last attempt leaves enough time before expiry for its throttle to
+	// clear, so a failed renewal cannot block the fetch that expiry requires.
+	refreshAfter = keyLifetime / 2
+	refreshUntil = keyLifetime - 2*refreshInterval
+)
+
 type keyCache struct {
 	mu          sync.Mutex
 	url         string
@@ -26,6 +37,7 @@ type keyCache struct {
 	expires     time.Time
 	nextRefresh time.Time
 	lastError   error
+	refreshing  chan struct{} // Closed when the fetch in progress finishes.
 	now         func() time.Time
 }
 
@@ -40,42 +52,71 @@ func (v *Verifier) WarmKeys(ctx context.Context) {
 	}
 	now := c.now()
 	if keys, err := c.fetch(ctx); err == nil && len(keys) > 0 {
-		c.keys, c.expires = keys, now.Add(10*time.Minute)
-		c.nextRefresh = now.Add(5 * time.Second)
+		c.keys, c.expires = keys, now.Add(keyLifetime)
+		c.nextRefresh = now.Add(refreshInterval)
 	}
 }
 
 func (c *keyCache) lookup(ctx context.Context, kid, algorithm string) (any, error) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	now := c.now()
-	key, found := c.keys[kid]
-	if found && now.Before(c.expires) {
-		if key.algorithm != algorithm {
-			return nil, ErrUnauthorized
+	for {
+		c.mu.Lock()
+		now := c.now()
+		key, found := c.keys[kid]
+		if found && now.Before(c.expires) {
+			fetched := c.expires.Add(-keyLifetime)
+			if c.refreshing == nil && !now.Before(c.nextRefresh) &&
+				!now.Before(fetched.Add(refreshAfter)) && now.Before(fetched.Add(refreshUntil)) {
+				c.refresh(ctx, now)
+			}
+			c.mu.Unlock()
+			if key.algorithm != algorithm {
+				return nil, ErrUnauthorized
+			}
+			return key.public, nil
 		}
-		return key.public, nil
-	}
-	// Refresh on an unknown kid for rotation, bounded to one fetch every five
-	// seconds so arbitrary headers cannot generate unbounded JWKS traffic.
-	if now.Before(c.nextRefresh) {
-		if c.lastError != nil {
+		// Refresh on an unknown kid for rotation, bounded to one fetch every five
+		// seconds so arbitrary headers cannot generate unbounded JWKS traffic.
+		if c.refreshing == nil {
+			if now.Before(c.nextRefresh) {
+				err := c.lastError
+				c.mu.Unlock()
+				if err != nil {
+					return nil, ErrUnavailable
+				}
+				return nil, ErrUnauthorized
+			}
+			c.refresh(ctx, now)
+		}
+		done := c.refreshing
+		c.mu.Unlock()
+		// Wait without the lock: requests whose key is still trusted must not
+		// queue behind a slow fetch that any unverified token can start.
+		select {
+		case <-done:
+		case <-ctx.Done():
 			return nil, ErrUnavailable
 		}
-		return nil, ErrUnauthorized
 	}
-	c.nextRefresh = now.Add(5 * time.Second)
-	keys, err := c.fetch(ctx)
-	c.lastError = err
-	if err != nil {
-		return nil, ErrUnavailable
-	}
-	c.keys, c.expires = keys, now.Add(10*time.Minute)
-	key, found = keys[kid]
-	if !found || key.algorithm != algorithm {
-		return nil, ErrUnauthorized
-	}
-	return key.public, nil
+}
+
+// refresh starts the only fetch in progress. The caller must hold c.mu.
+func (c *keyCache) refresh(ctx context.Context, now time.Time) {
+	c.nextRefresh = now.Add(refreshInterval)
+	done := make(chan struct{})
+	c.refreshing = done
+	// Other requests share this result, so one client disconnecting must not
+	// cancel it. The HTTP client's timeout still bounds it.
+	ctx = context.WithoutCancel(ctx)
+	go func() {
+		keys, err := c.fetch(ctx)
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		if c.lastError = err; err == nil {
+			c.keys, c.expires = keys, now.Add(keyLifetime)
+		}
+		c.refreshing = nil
+		close(done)
+	}()
 }
 
 func (c *keyCache) fetch(ctx context.Context) (map[string]signingKey, error) {

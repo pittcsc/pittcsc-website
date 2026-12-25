@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/pittcsc/pittcsc-website/backend/internal/auth"
 	"github.com/pittcsc/pittcsc-website/backend/internal/profile"
 )
@@ -62,6 +63,38 @@ func writeProfileError(w http.ResponseWriter, err error) {
 	}
 }
 
+type batchAuthenticator interface {
+	AuthenticateWith(context.Context, string, func(*pgx.Batch, string)) (auth.Identity, error)
+}
+
+type batchProfileStore interface {
+	QueueGet(*pgx.Batch, string, func(profile.Record, bool, error))
+}
+
+// authenticateProfile checks the session and reads the profile in one database
+// round trip when both stores can batch. The profile is available only through
+// the returned function, so callers handle a refused session first.
+func authenticateProfile(ctx context.Context, authentication authenticator, profiles profileStore, authorization string) (auth.Identity, func() (profile.Record, error), error) {
+	verifier, canVerify := authentication.(batchAuthenticator)
+	store, canQueue := profiles.(batchProfileStore)
+	if !canVerify || !canQueue {
+		identity, err := authentication.Authenticate(ctx, authorization)
+		return identity, func() (profile.Record, error) { return profiles.GetOrCreate(ctx, identity.ID) }, err
+	}
+	var record profile.Record
+	var found bool
+	var profileErr error
+	identity, err := verifier.AuthenticateWith(ctx, authorization, func(batch *pgx.Batch, userID string) {
+		store.QueueGet(batch, userID, func(r profile.Record, ok bool, err error) { record, found, profileErr = r, ok, err })
+	})
+	return identity, func() (profile.Record, error) {
+		if !found {
+			return profiles.GetOrCreate(ctx, identity.ID)
+		}
+		return record, profileErr
+	}, err
+}
+
 func withProfile(authentication authenticator, profiles profileStore, timeout time.Duration, next func(http.ResponseWriter, *http.Request, auth.Identity, profile.Record)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
@@ -77,12 +110,12 @@ func withProfile(authentication authenticator, profiles profileStore, timeout ti
 			writeProfileError(w, auth.ErrUnavailable)
 			return
 		}
-		identity, err := authentication.Authenticate(ctx, r.Header.Get("Authorization"))
+		identity, loadProfile, err := authenticateProfile(ctx, authentication, profiles, r.Header.Get("Authorization"))
 		if err != nil {
 			writeProfileError(w, err)
 			return
 		}
-		record, err := profiles.GetOrCreate(ctx, identity.ID)
+		record, err := loadProfile()
 		if err != nil {
 			writeProfileError(w, err)
 			return

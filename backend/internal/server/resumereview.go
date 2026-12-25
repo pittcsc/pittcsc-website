@@ -171,11 +171,11 @@ func optionalViewer(ctx context.Context, r *http.Request, authentication authent
 	if authentication == nil || profiles == nil || len(r.Header.Values("Authorization")) != 1 {
 		return "", "Guest reviewer", false
 	}
-	identity, err := authentication.Authenticate(ctx, r.Header.Get("Authorization"))
+	identity, loadProfile, err := authenticateProfile(ctx, authentication, profiles, r.Header.Get("Authorization"))
 	if err != nil {
 		return "", "Guest reviewer", false
 	}
-	record, err := profiles.GetOrCreate(ctx, identity.ID)
+	record, err := loadProfile()
 	if err != nil || !record.Complete {
 		return "", "Guest reviewer", false
 	}
