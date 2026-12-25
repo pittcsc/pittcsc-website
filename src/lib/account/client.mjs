@@ -32,7 +32,8 @@ export function createAccountClient({ getClient, apiURL, fetchImpl = fetch }) {
           Authorization: `Bearer ${session.access_token}`,
           ...(contentType ? { "Content-Type": contentType } : {}),
         },
-        cache: "no-store",
+        // No cache option: the API already sends Cache-Control: no-store, and
+        // repeating it here makes browsers preflight every request again.
         credentials: "omit",
         signal,
       });

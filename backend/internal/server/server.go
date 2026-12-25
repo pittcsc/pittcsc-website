@@ -127,10 +127,15 @@ func newHandler(db databasePinger, frontendOrigin string, authentication authent
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Add("Vary", "Origin")
+		// The dashboard relies on this header: a fetch with cache "no-store" would
+		// also make browsers ignore the cached preflight.
+		w.Header().Set("Cache-Control", "no-store")
 		if origin := r.Header.Get("Origin"); origin != "" && origin == frontendOrigin {
 			w.Header().Set("Access-Control-Allow-Origin", origin)
 			w.Header().Set("Access-Control-Allow-Methods", "GET, PUT, POST, DELETE, OPTIONS")
 			w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type")
+			// Every authenticated call needs a preflight. Chrome caps this at two hours.
+			w.Header().Set("Access-Control-Max-Age", "7200")
 		}
 		mux.ServeHTTP(w, r)
 	})
