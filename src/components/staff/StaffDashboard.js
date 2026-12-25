@@ -19,7 +19,6 @@ export default function StaffDashboard({
 }) {
   const [access, setAccess] = useState("loading");
   const [attempt, setAttempt] = useState(0);
-  const [verified, setVerified] = useState(false);
   const staff = hasStaffRole(identity);
   const request = useMemo(
     () =>
@@ -46,10 +45,7 @@ export default function StaffDashboard({
           signal: controller.signal,
           responseType: "empty",
         });
-        if (!controller.signal.aborted) {
-          setVerified(true);
-          setAccess("allowed");
-        }
+        if (!controller.signal.aborted) setAccess("allowed");
       } catch (error) {
         if (controller.signal.aborted) return;
         setAccess(error.status === 403 ? "restricted" : "error");
@@ -72,8 +68,6 @@ export default function StaffDashboard({
         <Link to="/dashboard/account">Go to My Account</Link>
       </>
     );
-  if (access === "loading" && !verified)
-    return <p role="status">Checking staff access…</p>;
   if (access === "error")
     return (
       <>
@@ -89,8 +83,9 @@ export default function StaffDashboard({
     return (
       <>
         {access === "loading" && <p role="status">Checking staff access…</p>}
-        {/* Keep drafts mounted, but hidden and inert during a successful
-            recheck. Denial/error above still unmounts private tools. */}
+        {/* Mounted during the check, but hidden and inert: its requests need
+            not wait, and drafts survive a recheck. Go authorizes each request,
+            and a denial or error above unmounts the tool. */}
         <div hidden={access !== "allowed"}>
           <Tool
             identity={identity}

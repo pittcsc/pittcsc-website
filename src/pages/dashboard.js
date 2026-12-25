@@ -7,6 +7,7 @@ import SessionStatus, {
 import { useAuth } from "../components/auth/AuthProvider";
 import { loginURL, safeReturnTo } from "../lib/auth/policy.mjs";
 import { onTabReturn } from "../lib/tab-return.mjs";
+import { earlyRequests } from "../lib/early-requests.mjs";
 // Views loaded on demand would change the order of the sitewide stylesheet, and
 // so the cascade. These imports keep it.
 import "../styles/company-picker.scss";
@@ -32,7 +33,8 @@ import MyInterviews from "../components/member/MyInterviews";
 import Foundry from "../components/member/Foundry";
 
 // A tab left open across a deployment can ask for a file that no longer exists.
-function LoadError() {
+function LoadError({ onLeave }) {
+  useEffect(() => onLeave, [onLeave]);
   return (
     <>
       <p role="alert">We couldn't load this page. Please try again.</p>
@@ -44,7 +46,15 @@ function LoadError() {
 const views = [];
 function view(path, load) {
   views.push({ path, load });
-  return lazy(() => load().catch(() => ({ default: LoadError })));
+  // React keeps the outcome of a lazy import. Discard a failed one when the user
+  // leaves, so that the next visit loads the view again.
+  let View;
+  const reset = () => {
+    const Failed = () => <LoadError onLeave={reset} />;
+    View = lazy(() => load().catch(() => ({ default: Failed })));
+  };
+  reset();
+  return (props) => <View {...props} />;
 }
 // Rendering the view reports a failed load.
 const preload = (selected) => {
@@ -79,10 +89,23 @@ const ResumeReviewsBoard = view(
   () => import("../components/resume-review/ResumeReviewsBoard"),
 );
 
+const preloadView = (pathname) => {
+  const route = pathname.replace(/^\/dashboard\//, "");
+  preload(views.filter(({ path }) => path.test(route)));
+};
+// A page load can fetch its view while React is still starting.
+if (typeof window !== "undefined") preloadView(window.location.pathname);
+
 const loadingView = <p role="status">Loading…</p>;
 
 export default function Dashboard({ location }) {
   const auth = useAuth();
+  // Answers that no view took must not outlive the visit or the session.
+  useEffect(() => earlyRequests.drop, []);
+  const ended = auth.status !== "loading" && auth.status !== "authenticated";
+  useEffect(() => {
+    if (ended) earlyRequests.drop();
+  }, [ended]);
   const sharedReviewToken =
     /^\/dashboard\/resume-review\/([A-Za-z0-9_-]+)\/?$/.exec(
       location.pathname,
@@ -108,10 +131,7 @@ export default function Dashboard({ location }) {
 
   const authenticated = auth.status === "authenticated";
   // Fetch this view's code while the session is still being checked.
-  useEffect(() => {
-    const route = location.pathname.replace(/^\/dashboard\//, "");
-    preload(views.filter(({ path }) => path.test(route)));
-  }, [location.pathname]);
+  useEffect(() => preloadView(location.pathname), [location.pathname]);
   // Fetch the other views once this one has settled, so that navigation works
   // without a wait, and after a deployment that removes these files.
   useEffect(() => {

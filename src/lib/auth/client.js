@@ -1,3 +1,5 @@
+import { earlyRequests } from "../early-requests.mjs";
+
 let clientPromise;
 
 // The SDK's own default key, set explicitly so the storage check cannot drift.
@@ -15,6 +17,17 @@ export function hasStoredSession() {
     );
   } catch {
     return true;
+  }
+}
+
+// Only for requests that Go authorizes. The SDK decides who is signed in.
+export function readStoredSession() {
+  try {
+    return JSON.parse(
+      window.localStorage.getItem(storageKey(process.env.GATSBY_SUPABASE_URL)),
+    );
+  } catch {
+    return null;
   }
 }
 
@@ -60,12 +73,14 @@ export function getAuthClient() {
 export async function fetchIdentity(token, signal) {
   const api = process.env.GATSBY_API_URL;
   if (!api) throw new Error("Missing public API configuration");
-  const response = await fetch(`${api.replace(/\/$/, "")}/auth/session`, {
-    headers: { Authorization: `Bearer ${token}` },
-    // See createAccountClient: a cache option would force a new preflight.
-    credentials: "omit",
-    signal,
-  });
+  const response =
+    (await earlyRequests.take("/auth/session", token, signal)) ||
+    (await fetch(`${api.replace(/\/$/, "")}/auth/session`, {
+      headers: { Authorization: `Bearer ${token}` },
+      // See createAccountClient: a cache option would force a new preflight.
+      credentials: "omit",
+      signal,
+    }));
   if (!response.ok) {
     const error = new Error("Session verification failed");
     error.status = response.status;
