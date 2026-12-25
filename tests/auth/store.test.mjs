@@ -364,3 +364,139 @@ test("a timeout from a replaced session check does not publish an error", async 
   assert.equal(store.getSnapshot().status, "authenticated");
   store.stop();
 });
+
+test("an SDK event for the session being checked does not repeat the check", async () => {
+  const f = fixture();
+  const tokens = [];
+  let release;
+  const store = createAuthStore({
+    getClient: async () => ({ auth: f.auth }),
+    fetchIdentity: (token) => {
+      tokens.push(token);
+      return tokens.length === 2
+        ? new Promise((resolve) => {
+            release = resolve;
+          })
+        : Promise.resolve(identity);
+    },
+  });
+  await store.start();
+  const current = { ...session, user: { id: identity.id } };
+
+  const returning = store.revalidate();
+  f.emit("SIGNED_IN", current);
+  await tick();
+  assert.equal(tokens.length, 2);
+  release(identity);
+  await returning;
+  assert.equal(store.getSnapshot().status, "authenticated");
+
+  // Once it settles, or for a new token, an event is checked again.
+  f.emit("SIGNED_IN", current);
+  await tick();
+  f.emit("TOKEN_REFRESHED", { ...current, access_token: "fresh" });
+  await tick();
+  assert.deepEqual(tokens.slice(2), [session.access_token, "fresh"]);
+  store.stop();
+});
+
+test("an explicit revalidation replaces a check already in flight", async () => {
+  const f = fixture();
+  let calls = 0;
+  const store = createAuthStore({
+    getClient: async () => ({ auth: f.auth }),
+    fetchIdentity: async () => ({ ...identity, complete: ++calls > 2 }),
+  });
+  await store.start();
+  await Promise.all([store.revalidate(), store.revalidate()]);
+  assert.equal(calls, 3);
+  assert.equal(store.getSnapshot().identity.complete, true);
+  store.stop();
+});
+
+function deferredFixture() {
+  const f = fixture({
+    async getSession() {
+      return { data: { session: stored ? session : null } };
+    },
+  });
+  let stored = false;
+  let loads = 0;
+  let onSession;
+  let watching = false;
+  const store = createAuthStore({
+    getClient: async () => {
+      loads++;
+      return { auth: f.auth };
+    },
+    fetchIdentity: async () => identity,
+    hasStoredSession: () => stored,
+    watchStoredSession(callback) {
+      onSession = callback;
+      watching = true;
+      return () => {
+        watching = false;
+      };
+    },
+  });
+  return {
+    ...f,
+    store,
+    loads: () => loads,
+    watching: () => watching,
+    signInElsewhere() {
+      stored = true;
+      onSession();
+    },
+  };
+}
+
+test("signed-out visitors do not load the SDK until they sign in", async () => {
+  const f = deferredFixture();
+  await f.store.start();
+  assert.equal(f.store.getSnapshot().status, "signedOut");
+  assert.equal(f.loads(), 0);
+
+  const seen = [];
+  f.store.subscribe(() => seen.push(f.store.getSnapshot().status));
+  await f.store.connect();
+  f.emit("INITIAL_SESSION", null);
+  await tick();
+  assert.ok(!seen.includes("loading"), "the sign-in form stays mounted");
+  assert.equal(f.watching(), false);
+
+  assert.deepEqual(await f.store.verifyCode("student@pitt.edu", "123456"), {});
+  f.emit("SIGNED_IN", session);
+  await tick();
+  assert.deepEqual(f.store.getSnapshot().identity, identity);
+  f.store.stop();
+});
+
+test("sign-in subscribes first when the SDK was never loaded", async () => {
+  const f = deferredFixture();
+  await f.store.start();
+  await f.store.verifyCode("student@pitt.edu", "123456");
+  f.emit("SIGNED_IN", session);
+  await tick();
+  assert.equal(f.store.getSnapshot().status, "authenticated");
+  f.store.stop();
+});
+
+test("a deferred tab follows a sign-in from another tab", async () => {
+  const f = deferredFixture();
+  await f.store.start();
+  f.signInElsewhere();
+  await tick();
+  assert.equal(f.store.getSnapshot().status, "authenticated");
+  f.store.stop();
+});
+
+test("stopping a deferred store removes its watcher and allows a restart", async () => {
+  const f = deferredFixture();
+  await f.store.start();
+  f.store.stop();
+  assert.equal(f.watching(), false);
+  await f.store.start();
+  assert.equal(f.watching(), true);
+  f.store.stop();
+});

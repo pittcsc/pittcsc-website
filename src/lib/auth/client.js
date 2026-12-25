@@ -1,5 +1,37 @@
 let clientPromise;
 
+// The SDK's own default key, set explicitly so the storage check cannot drift.
+const storageKey = (url) =>
+  `sb-${new URL(url).hostname.split(".")[0]}-auth-token`;
+
+// Signed-out visitors can skip downloading the SDK. Any doubt means true, so
+// the SDK stays the only judge of a session.
+export function hasStoredSession() {
+  try {
+    return (
+      window.localStorage.getItem(
+        storageKey(process.env.GATSBY_SUPABASE_URL),
+      ) !== null
+    );
+  } catch {
+    return true;
+  }
+}
+
+// Without the SDK, this tab misses its cross-tab sign-in broadcast and its
+// recheck on return to the tab.
+export function watchStoredSession(onSession) {
+  const check = () => {
+    if (hasStoredSession()) onSession();
+  };
+  window.addEventListener("storage", check);
+  document.addEventListener("visibilitychange", check);
+  return () => {
+    window.removeEventListener("storage", check);
+    document.removeEventListener("visibilitychange", check);
+  };
+}
+
 export function getAuthClient() {
   if (typeof window === "undefined") throw new Error("Auth is browser-only");
   if (!clientPromise) {
@@ -13,6 +45,7 @@ export function getAuthClient() {
             persistSession: true,
             autoRefreshToken: true,
             detectSessionInUrl: false,
+            storageKey: storageKey(url),
           },
         }),
       )
@@ -29,7 +62,7 @@ export async function fetchIdentity(token, signal) {
   if (!api) throw new Error("Missing public API configuration");
   const response = await fetch(`${api.replace(/\/$/, "")}/auth/session`, {
     headers: { Authorization: `Bearer ${token}` },
-    cache: "no-store",
+    // See createAccountClient: a cache option would force a new preflight.
     credentials: "omit",
     signal,
   });

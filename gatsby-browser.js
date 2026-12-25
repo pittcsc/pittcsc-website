@@ -1,12 +1,20 @@
 import "./src/styles/global.scss";
+import { getAuthClient, hasStoredSession } from "./src/lib/auth/client";
 import { warmApi } from "./src/lib/auth/warm.mjs";
 
-// Begin waking the host before React mounts and Supabase restores its session.
+// Begin waking the host, and loading the SDK that a stored session needs,
+// before React mounts and Supabase restores that session.
 export function onClientEntry() {
   if (
     /^\/(?:login|dashboard|attendance)(?:\/|$)/.test(window.location.pathname)
-  )
+  ) {
     warmApi();
+    // The auth store reports a failure when it asks for the client again.
+    if (hasStoredSession())
+      void Promise.resolve()
+        .then(getAuthClient)
+        .catch(() => {});
+  }
 }
 
 export { wrapRootElement } from "./src/components/auth/AuthProvider";

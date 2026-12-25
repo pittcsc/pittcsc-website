@@ -4,6 +4,7 @@ import { getAuthClient } from "../../lib/auth/client";
 import { hasStaffRole } from "../../lib/auth/roles.mjs";
 import { createAccountClient } from "../../lib/account/client.mjs";
 import { staffRoute, STAFF_BASE } from "../../lib/staff/tools.mjs";
+import { onTabReturn } from "../../lib/tab-return.mjs";
 import StaffHome from "./StaffHome";
 import { toolViews } from "./tools";
 import "../../styles/staff/dashboard.scss";
@@ -55,16 +56,11 @@ export default function StaffDashboard({
         if (error.status === 401 || error.status === 403) void revalidate();
       }
     };
-    const visible = () => {
-      if (document.visibilityState === "visible") void check();
-    };
     void check();
-    window.addEventListener("focus", check);
-    document.addEventListener("visibilitychange", visible);
+    const stop = onTabReturn(check);
     return () => {
       pending?.abort();
-      window.removeEventListener("focus", check);
-      document.removeEventListener("visibilitychange", visible);
+      stop();
     };
   }, [identity.id, staff, pathname, request, revalidate, attempt]);
 
