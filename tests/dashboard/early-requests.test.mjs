@@ -16,16 +16,17 @@ const stored = (token, life = 3600) => ({
 
 function fixture(t, respond = () => Response.json({ from: "early" })) {
   const sent = [];
+  const clock = { now: NOW };
   const early = createEarlyRequests({
     apiURL: "http://localhost:8080/",
-    now: () => NOW,
+    now: () => clock.now,
     fetchImpl: async (url, options) => {
       sent.push({ url, ...options });
       return respond(url, options);
     },
   });
   t.after(early.drop);
-  return { early, sent };
+  return { early, sent, clock };
 }
 
 function account(early, session, own = []) {
@@ -101,6 +102,16 @@ test("dropping, a new start, and a change all cancel unread answers", async (t) 
   const request = account(early, session);
   await request("/profile", { userID: "A", method: "PUT", body: "{}" });
   assert.deepEqual(await request("/profile", { userID: "A" }), { from: "own" });
+});
+
+test("an answer expires on time even when a suspended tab delays the timer", async (t) => {
+  const { early, sent, clock } = fixture(t);
+  early.start(stored("a"), ["/auth/session", "/staff/access"]);
+  clock.now += 29_999;
+  assert.ok(await early.take("/auth/session", "a"));
+  clock.now += 1;
+  assert.equal(await early.take("/staff/access", "a"), null);
+  assert.equal(sent[1].signal.aborted, true);
 });
 
 test("nothing is sent early without a usable token", (t) => {

@@ -15,6 +15,7 @@ export function createEarlyRequests({
 }) {
   let token = null;
   let expiry;
+  let expiresAt = 0;
   const entries = new Map();
 
   function drop() {
@@ -44,11 +45,14 @@ export function createEarlyRequests({
       response.catch(() => {});
       entries.set(path, { controller, response });
     }
+    expiresAt = now() + KEEP_MS;
     expiry = setTimeout(drop, KEEP_MS);
   }
 
   // The response for this path, or null when the caller must send the request.
   async function take(path, accessToken, signal) {
+    // A suspended tab runs the timer late.
+    if (now() >= expiresAt) drop();
     const entry = accessToken === token && entries.get(path);
     if (!entry) return null;
     entries.delete(path);
