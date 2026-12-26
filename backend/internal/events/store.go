@@ -161,31 +161,11 @@ func (s Store) History(ctx context.Context, id string, before int64) (History, e
 	return h, rows.Err()
 }
 
-// Each calendar sync keeps its locked connection while Google responds, for up to
-// 10 seconds. One fewer than cmd/api's pool size keeps a connection free, so slow
+// A calendar sync keeps its locked connection while Google responds, for up to
+// 10 seconds, and other work on that event waits for the lock on a connection of
+// its own. One fewer than cmd/api's pool size keeps a connection free, so slow
 // Google responses cannot stop sign-in checks for every other member.
-var calendarSlots = make(chan struct{}, 4)
-
-// lockForSync waits for a slot before taking a connection.
-func (s Store) lockForSync(ctx context.Context, id string) (*pgxpool.Conn, func(), error) {
-	if s.Calendar == nil {
-		return s.lock(ctx, id)
-	}
-	select {
-	case calendarSlots <- struct{}{}:
-	case <-ctx.Done():
-		return nil, nil, ctx.Err()
-	}
-	conn, release, err := s.lock(ctx, id)
-	if err != nil {
-		<-calendarSlots
-		return nil, nil, err
-	}
-	return conn, func() {
-		release()
-		<-calendarSlots
-	}, nil
-}
+var eventSlots = make(chan struct{}, 4)
 
 // A session advisory lock serializes saves, deletion, cancellation, and Google calls for
 // this event across all API instances, while letting the CRM transaction commit
@@ -194,17 +174,25 @@ func (s Store) lock(ctx context.Context, id string) (*pgxpool.Conn, func(), erro
 	if !uuidPattern.MatchString(id) {
 		return nil, nil, ErrNotFound
 	}
+	select {
+	case eventSlots <- struct{}{}:
+	case <-ctx.Done():
+		return nil, nil, ctx.Err()
+	}
 	conn, err := s.DB.Acquire(ctx)
 	if err != nil {
+		<-eventSlots
 		return nil, nil, err
 	}
 	_, err = conn.Exec(ctx, `select pg_advisory_lock(hashtextextended($1, 164))`, id)
 	if err != nil {
 		// The server may have acquired the lock just before a cancelled response.
 		_ = conn.Hijack().Close(context.Background())
+		<-eventSlots
 		return nil, nil, err
 	}
 	release := func() {
+		defer func() { <-eventSlots }()
 		cleanup, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
 		var unlocked bool
@@ -255,11 +243,7 @@ func (s Store) Save(ctx context.Context, actor, id string, input Input) (Event, 
 	if err := input.Validate(); err != nil {
 		return Event{}, err
 	}
-	lock := s.lockForSync
-	if input.Draft {
-		lock = s.lock
-	}
-	conn, release, err := lock(ctx, id)
+	conn, release, err := s.lock(ctx, id)
 	if err != nil {
 		return Event{}, err
 	}
@@ -393,7 +377,7 @@ func (s Store) DeleteDraft(ctx context.Context, actor, id string, version int) e
 }
 
 func (s Store) Cancel(ctx context.Context, actor, id string, version int) (Event, error) {
-	conn, release, err := s.lockForSync(ctx, id)
+	conn, release, err := s.lock(ctx, id)
 	if err != nil {
 		return Event{}, err
 	}
@@ -430,7 +414,7 @@ func (s Store) Cancel(ctx context.Context, actor, id string, version int) (Event
 }
 
 func (s Store) Sync(ctx context.Context, actor, id string) (Event, error) {
-	conn, release, err := s.lockForSync(ctx, id)
+	conn, release, err := s.lock(ctx, id)
 	if err != nil {
 		return Event{}, err
 	}

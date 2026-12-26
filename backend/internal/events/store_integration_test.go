@@ -98,17 +98,32 @@ func testSlowCalendarLeavesConnection(t *testing.T, ctx context.Context, dsn, ac
 	defer pool.Close()
 	calendar := blockedCalendar{make(chan struct{}, 8), make(chan struct{})}
 	s := Store{DB: pool, Calendar: calendar, CalendarID: "local-slow-calendar-test"}
+	ids := make([]string, cap(eventSlots))
 	var wg sync.WaitGroup
-	for range 6 {
+	for i := range ids {
+		ids[i] = fixtureID()
 		wg.Go(func() {
-			if e, err := s.Save(ctx, actor, fixtureID(), validInput()); err != nil || e.SyncStatus != "synced" {
+			if e, err := s.Save(ctx, actor, ids[i], validInput()); err != nil || e.SyncStatus != "synced" {
 				t.Errorf("save behind a slow calendar failed: %v (status %s)", err, e.SyncStatus)
 			}
 		})
 	}
-	for range cap(calendarSlots) {
+	for range ids {
 		<-calendar.entered
 	}
+	// Draft actions wait for the same event locks, so they must not take the
+	// last connection while they wait.
+	wg.Go(func() {
+		if _, err := s.Save(ctx, actor, ids[0], Input{Title: "Stale draft", Draft: true}); !errors.Is(err, ErrPublished) {
+			t.Errorf("draft save behind a slow calendar: %v", err)
+		}
+	})
+	wg.Go(func() {
+		if err := s.DeleteDraft(ctx, actor, ids[1], 1); !errors.Is(err, ErrPublished) {
+			t.Errorf("draft deletion behind a slow calendar: %v", err)
+		}
+	})
+	time.Sleep(200 * time.Millisecond) // Lets both draft actions reach the lock.
 	probe, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
 	if err := pool.Ping(probe); err != nil {
