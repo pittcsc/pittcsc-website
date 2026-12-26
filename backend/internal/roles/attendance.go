@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/pittcsc/pittcsc-website/backend/internal/events"
 )
 
@@ -86,34 +88,38 @@ func (s Store) AttendanceReport(ctx context.Context, search AttendanceSearch) (A
 	}
 	var limit *int
 	offset := 0
+	var firstEvent *time.Time
+	if err := s.DB.QueryRow(ctx, `select min(starts_at) from csc.events where status <> 'draft'`).Scan(&firstEvent); err != nil {
+		return AttendanceReport{}, err
+	}
+	if firstEvent != nil {
+		result.FirstYear = min(result.FirstYear, academicYear(*firstEvent))
+	}
 	if !search.Unpaged {
-		var firstEvent *time.Time
-		if err := s.DB.QueryRow(ctx, `select min(starts_at) from csc.events where status <> 'draft'`).Scan(&firstEvent); err != nil {
-			return AttendanceReport{}, err
-		}
-		if firstEvent != nil {
-			result.FirstYear = min(result.FirstYear, academicYear(*firstEvent))
-		}
 		pageLimit := PageSize + 1
 		limit = &pageLimit
 		offset = (search.Page - 1) * PageSize
 	}
 
-	// The attendance key already enforces one row per member/event. Choose
-	// the latest scheduled event and keep its title and date from the same row.
+	// The attendance key already enforces one row per member/event. Numbering
+	// events by date lets one pass over attendance find each member's count and
+	// latest scheduled event. Planning for the actual arguments avoids the cached
+	// plan, which expects one event and few members and joins them row by row.
 	rows, err := s.DB.Query(ctx, `
-		with event_totals as (
-			select distinct on (a.auth_user_id) a.auth_user_id,
-				count(*) over (partition by a.auth_user_id) as event_count,
-				e.title, e.starts_at
-			from csc.events e join csc.attendance a on a.event_id = e.id
-			where e.starts_at >= $2 and e.starts_at < $3
-			order by a.auth_user_id, e.starts_at desc, e.id
+		with ranked_events as (
+			select id, title, starts_at, row_number() over (order by starts_at, id desc) as place
+			from csc.events
+			where starts_at >= $2 and starts_at < $3
+		), event_totals as (
+			select a.auth_user_id, count(*) as event_count, max(e.place) as latest
+			from ranked_events e join csc.attendance a on a.event_id = e.id
+			group by a.auth_user_id
 		), members as (
 			select p.auth_user_id, p.first_name, p.last_name, p.preferred_name,
-				coalesce(t.event_count, 0) as event_count, t.title, t.starts_at
+				coalesce(t.event_count, 0) as event_count, e.title, e.starts_at
 			from csc.profiles p join auth.users u on u.id = p.auth_user_id
 			left join event_totals t on t.auth_user_id = p.auth_user_id
+			left join ranked_events e on e.place = t.latest
 			where `+eligible+` and ($1::text is null or `+nameMatches+`)
 		)
 		select auth_user_id::text, first_name, last_name, preferred_name, event_count, title, starts_at
@@ -123,7 +129,7 @@ func (s Store) AttendanceReport(ctx context.Context, search AttendanceSearch) (A
 			case when not $4 then event_count end desc, lower(last_name) nulls last,
 			lower(coalesce(preferred_name, first_name)) nulls last, auth_user_id
 		limit $6 offset $7
-	`, searchPattern(search.Query), academicYearStart(search.Year), academicYearStart(search.Year+1),
+	`, pgx.QueryExecModeCacheDescribe, searchPattern(search.Query), academicYearStart(search.Year), academicYearStart(search.Year+1),
 		search.Ascending, search.MinEvents, limit, offset)
 	if err != nil {
 		return AttendanceReport{}, err

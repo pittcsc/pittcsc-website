@@ -13,6 +13,7 @@ import {
   formatEventTimes,
   isInProgress,
 } from "../../lib/member/events.mjs";
+import { onTabReturn } from "../../lib/tab-return.mjs";
 import "../../styles/member.scss";
 
 function EventDate({ date, dateTime }) {
@@ -122,16 +123,11 @@ export default function MemberHome({ identity, revalidate }) {
             void revalidate();
         });
     };
-    const visible = () => {
-      if (document.visibilityState === "visible") load();
-    };
     load();
-    window.addEventListener("focus", load);
-    document.addEventListener("visibilitychange", visible);
+    const stop = onTabReturn(load);
     return () => {
       pending?.abort();
-      window.removeEventListener("focus", load);
-      document.removeEventListener("visibilitychange", visible);
+      stop();
     };
   }, [identity.id, request, revalidate, attempt]);
 

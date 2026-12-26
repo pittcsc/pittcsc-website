@@ -63,7 +63,7 @@ func registerAssetRoutes(mux *http.ServeMux, authentication authenticator, profi
 					}
 					return
 				}
-				media, data, err = profile.PrepareAsset(kind, data)
+				media, data, err = profile.PrepareAsset(r.Context(), kind, data)
 				if err != nil {
 					writeProfileError(w, err)
 					return

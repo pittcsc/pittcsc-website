@@ -48,7 +48,8 @@ test("account requests refresh an expired token once and preserve the request", 
   assert.equal(calls[1].headers.Authorization, "Bearer new");
   assert.equal(calls[1].body, "{}");
   assert.equal(calls[1].credentials, "omit");
-  assert.equal(calls[1].cache, "no-store");
+  // The API sends no-store itself; a cache option here disables preflight caching.
+  assert.equal(calls[1].cache, undefined);
   assert.equal(calls[1].url, "http://localhost:8080/profile");
 });
 

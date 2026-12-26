@@ -3,7 +3,7 @@ import React, { useState, useEffect } from "react";
 import { Link } from "gatsby";
 import { useAuth } from "./auth/AuthProvider";
 
-import logo from "../images/hero_image.png";
+import logo from "../images/hero_logo.png";
 
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 

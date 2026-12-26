@@ -99,7 +99,7 @@ func registerExpenseRoutes(mux *http.ServeMux, guard func(func(http.ResponseWrit
 			}
 			return
 		}
-		media, data, err = profile.ReencodeImage(data, events.ReceiptByteLimit)
+		media, data, err = profile.ReencodeImage(r.Context(), data, events.ReceiptByteLimit)
 		if err != nil {
 			writeExpenseError(w, err)
 			return

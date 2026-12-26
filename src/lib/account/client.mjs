@@ -1,4 +1,11 @@
-export function createAccountClient({ getClient, apiURL, fetchImpl = fetch }) {
+import { earlyRequests } from "../early-requests.mjs";
+
+export function createAccountClient({
+  getClient,
+  apiURL,
+  fetchImpl = fetch,
+  early = earlyRequests,
+}) {
   return async function request(
     path,
     {
@@ -24,18 +31,24 @@ export function createAccountClient({ getClient, apiURL, fetchImpl = fetch }) {
       return data.session;
     };
     let session = await assertSession();
+    // An answer from before a change must not be shown after it.
+    if (method !== "GET") early.drop();
     for (let attempt = 0; attempt < 2; attempt++) {
-      const response = await fetchImpl(`${apiURL.replace(/\/$/, "")}${path}`, {
-        method,
-        body,
-        headers: {
-          Authorization: `Bearer ${session.access_token}`,
-          ...(contentType ? { "Content-Type": contentType } : {}),
-        },
-        cache: "no-store",
-        credentials: "omit",
-        signal,
-      });
+      const response =
+        (method === "GET" &&
+          (await early.take(path, session.access_token, signal))) ||
+        (await fetchImpl(`${apiURL.replace(/\/$/, "")}${path}`, {
+          method,
+          body,
+          headers: {
+            Authorization: `Bearer ${session.access_token}`,
+            ...(contentType ? { "Content-Type": contentType } : {}),
+          },
+          // No cache option: the API already sends Cache-Control: no-store, and
+          // repeating it here makes browsers preflight every request again.
+          credentials: "omit",
+          signal,
+        }));
       if (response.status === 401 && attempt === 0) {
         await assertSession();
         const refreshed = await sdk.auth.refreshSession();

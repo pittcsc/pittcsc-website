@@ -4,6 +4,7 @@ import { getAuthClient } from "../../lib/auth/client";
 import { hasStaffRole } from "../../lib/auth/roles.mjs";
 import { createAccountClient } from "../../lib/account/client.mjs";
 import { staffRoute, STAFF_BASE } from "../../lib/staff/tools.mjs";
+import { onTabReturn } from "../../lib/tab-return.mjs";
 import StaffHome from "./StaffHome";
 import { toolViews } from "./tools";
 import "../../styles/staff/dashboard.scss";
@@ -18,7 +19,6 @@ export default function StaffDashboard({
 }) {
   const [access, setAccess] = useState("loading");
   const [attempt, setAttempt] = useState(0);
-  const [verified, setVerified] = useState(false);
   const staff = hasStaffRole(identity);
   const request = useMemo(
     () =>
@@ -45,26 +45,18 @@ export default function StaffDashboard({
           signal: controller.signal,
           responseType: "empty",
         });
-        if (!controller.signal.aborted) {
-          setVerified(true);
-          setAccess("allowed");
-        }
+        if (!controller.signal.aborted) setAccess("allowed");
       } catch (error) {
         if (controller.signal.aborted) return;
         setAccess(error.status === 403 ? "restricted" : "error");
         if (error.status === 401 || error.status === 403) void revalidate();
       }
     };
-    const visible = () => {
-      if (document.visibilityState === "visible") void check();
-    };
     void check();
-    window.addEventListener("focus", check);
-    document.addEventListener("visibilitychange", visible);
+    const stop = onTabReturn(check);
     return () => {
       pending?.abort();
-      window.removeEventListener("focus", check);
-      document.removeEventListener("visibilitychange", visible);
+      stop();
     };
   }, [identity.id, staff, pathname, request, revalidate, attempt]);
 
@@ -76,8 +68,6 @@ export default function StaffDashboard({
         <Link to="/dashboard/account">Go to My Account</Link>
       </>
     );
-  if (access === "loading" && !verified)
-    return <p role="status">Checking staff access…</p>;
   if (access === "error")
     return (
       <>
@@ -93,8 +83,9 @@ export default function StaffDashboard({
     return (
       <>
         {access === "loading" && <p role="status">Checking staff access…</p>}
-        {/* Keep drafts mounted, but hidden and inert during a successful
-            recheck. Denial/error above still unmounts private tools. */}
+        {/* Mounted during the check, but hidden and inert: its requests need
+            not wait, and drafts survive a recheck. Go authorizes each request,
+            and a denial or error above unmounts the tool. */}
         <div hidden={access !== "allowed"}>
           <Tool
             identity={identity}

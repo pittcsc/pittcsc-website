@@ -9,7 +9,9 @@ import { createAuthStore } from "../../lib/auth/store.mjs";
 import {
   getAuthClient,
   fetchIdentity,
+  hasStoredSession,
   requestDevTokenHash,
+  watchStoredSession,
 } from "../../lib/auth/client";
 import DevPersonaSwitcher from "./DevPersonaSwitcher";
 
@@ -21,12 +23,11 @@ export function AuthProvider({ children }) {
       getClient: getAuthClient,
       fetchIdentity,
       requestDevToken: requestDevTokenHash,
+      hasStoredSession,
+      watchStoredSession,
     }),
   );
-  useEffect(() => {
-    void store.start();
-    return () => store.stop();
-  }, [store]);
+  useEffect(() => () => store.stop(), [store]);
   return (
     <AuthContext.Provider value={store}>
       {children}
@@ -37,6 +38,11 @@ export function AuthProvider({ children }) {
 
 export function useAuth() {
   const store = useContext(AuthContext);
+  // Gatsby also wraps each page's Head in its own AuthProvider. Starting the
+  // store only where auth is used keeps that copy from repeating every check.
+  useEffect(() => {
+    void store.start();
+  }, [store]);
   const state = useSyncExternalStore(
     store.subscribe,
     store.getSnapshot,
@@ -44,6 +50,7 @@ export function useAuth() {
   );
   return {
     ...state,
+    connect: store.connect,
     retry: store.retry,
     revalidate: store.revalidate,
     signOut: store.signOut,

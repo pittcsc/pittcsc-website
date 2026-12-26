@@ -142,6 +142,12 @@ func TestHealthRoutingAndCORS(t *testing.T) {
 			if response.Code != tc.code || response.Header().Get("Access-Control-Allow-Origin") != tc.allowOrigin {
 				t.Fatalf("got status %d, allowed origin %q", response.Code, response.Header().Get("Access-Control-Allow-Origin"))
 			}
+			if allowed := response.Header().Get("Access-Control-Max-Age") != ""; allowed != (tc.allowOrigin != "") {
+				t.Fatalf("preflight caching for origin %q: %t", tc.origin, allowed)
+			}
+			if response.Header().Get("Cache-Control") != "no-store" {
+				t.Fatal("API responses must never be stored")
+			}
 		})
 	}
 }

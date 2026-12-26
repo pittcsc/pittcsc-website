@@ -10,6 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/pittcsc/pittcsc-website/backend/internal/auth"
+	"github.com/pittcsc/pittcsc-website/backend/internal/profile"
 	"github.com/pittcsc/pittcsc-website/backend/internal/resumereview"
 )
 
@@ -74,9 +75,10 @@ func newHandler(db databasePinger, frontendOrigin string, authentication authent
 		ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 		defer cancel()
 		var identity auth.Identity
+		var loadProfile func() (profile.Record, error)
 		err := auth.ErrUnavailable
 		if authentication != nil && len(r.Header.Values("Authorization")) <= 1 {
-			identity, err = authentication.Authenticate(ctx, r.Header.Get("Authorization"))
+			identity, loadProfile, err = authenticateProfile(ctx, authentication, profiles, r.Header.Get("Authorization"))
 		} else if len(r.Header.Values("Authorization")) > 1 {
 			err = auth.ErrUnauthorized
 		}
@@ -93,7 +95,7 @@ func newHandler(db databasePinger, frontendOrigin string, authentication authent
 		roles := []string{}
 		complete := false
 		if profiles != nil {
-			record, err := profiles.GetOrCreate(ctx, identity.ID)
+			record, err := loadProfile()
 			if err != nil {
 				writeProfileError(w, err)
 				return
@@ -125,10 +127,15 @@ func newHandler(db databasePinger, frontendOrigin string, authentication authent
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Add("Vary", "Origin")
+		// The dashboard relies on this header: a fetch with cache "no-store" would
+		// also make browsers ignore the cached preflight.
+		w.Header().Set("Cache-Control", "no-store")
 		if origin := r.Header.Get("Origin"); origin != "" && origin == frontendOrigin {
 			w.Header().Set("Access-Control-Allow-Origin", origin)
 			w.Header().Set("Access-Control-Allow-Methods", "GET, PUT, POST, DELETE, OPTIONS")
 			w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type")
+			// Every authenticated call needs a preflight. Chrome caps this at two hours.
+			w.Header().Set("Access-Control-Max-Age", "7200")
 		}
 		mux.ServeHTTP(w, r)
 	})
