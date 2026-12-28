@@ -432,6 +432,9 @@ export default function MemberDirectory({
               </select>
             </div>
           )}
+          <button type="submit" className="csc-directory-search-submit">
+            Search
+          </button>
         </div>
       </form>
       {error && (

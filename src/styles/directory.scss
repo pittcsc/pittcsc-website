@@ -16,7 +16,7 @@
 }
 .csc-directory-search-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
   align-items: end;
   gap: 0.75rem;
 }
@@ -167,7 +167,11 @@
   .csc-directory-name-field {
     grid-column: 1 / -1;
   }
-  .csc-auth .csc-directory-search .csc-directory-filter-toggle {
+  .csc-directory-search-submit {
+    grid-column: 1 / -1;
+  }
+  .csc-auth .csc-directory-search .csc-directory-filter-toggle,
+  .csc-auth .csc-directory-search .csc-directory-search-submit {
     width: 100%;
   }
   .csc-directory-filter-panel {
