@@ -16,12 +16,23 @@
 }
 .csc-directory-search-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
   align-items: end;
   gap: 0.75rem;
 }
 .csc-directory-name-field {
   min-width: 0;
+}
+.csc-auth .csc-directory-select select {
+  min-width: 0;
+  padding-right: 2.5rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%231b2a4a' stroke-width='2'%3E%3Cpath d='m1 1.5 5 5 5-5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 1rem center;
+  background-size: 0.7rem;
+}
+.csc-directory-filter-panel .csc-directory-select {
+  margin-bottom: 1rem;
 }
 .csc-directory-filter-menu {
   position: relative;
@@ -154,6 +165,9 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .csc-directory-name-field {
+    grid-column: 1 / -1;
+  }
+  .csc-directory-search-submit {
     grid-column: 1 / -1;
   }
   .csc-auth .csc-directory-search .csc-directory-filter-toggle,
@@ -460,6 +474,22 @@
       transparent 1px 4rem
     );
     box-sizing: border-box;
+  }
+  .csc-profile-back {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2rem;
+    color: #fff;
+    font-weight: 600;
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+      text-underline-offset: 0.2em;
+    }
+    &:focus-visible {
+      outline-color: $acc-gold;
+    }
   }
   .csc-profile-heading {
     display: flex;

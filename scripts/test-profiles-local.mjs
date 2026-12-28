@@ -594,6 +594,32 @@ async function main() {
     ),
     "Combined alumni and partial company filter missed the member",
   );
+  const listed = async (filters) =>
+    (await (await api(other, searchFixture(filters))).json()).members.some(
+      (member) => member.id === owner.id,
+    );
+  check(
+    !(await listed("students=1")) &&
+      (await listed(`graduationYear=${career.graduationYear}`)) &&
+      !(await listed(`graduationYear=${career.graduationYear + 1}`)),
+    "Student or class year filter disagreed with the alumni label",
+  );
+  for (const [sort, direction] of [
+    ["class_asc", 1],
+    ["class_desc", -1],
+  ]) {
+    const { members } = await (
+      await api(other, `/members?sort=${sort}`)
+    ).json();
+    check(
+      members.every(
+        ({ graduationYear }, index) =>
+          index === 0 ||
+          (graduationYear - members[index - 1].graduationYear) * direction >= 0,
+      ),
+      `${sort} returned classes out of order`,
+    );
+  }
   sql(
     `insert into csc.user_roles (auth_user_id, role) values ('${owner.id}', 'foundry')`,
   );
@@ -651,7 +677,8 @@ async function main() {
         (member) => member.id === owner.id,
       ) &&
       (await (await api(other, `/members/${owner.id}`)).json())
-        .currentCompany === "PNC",
+        .currentCompany === "PNC" &&
+      (await listed("students=1")),
     "Future year kept alumni presentation or incorrectly hid shared member details",
   );
   check(

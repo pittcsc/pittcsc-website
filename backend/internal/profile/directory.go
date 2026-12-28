@@ -83,6 +83,8 @@ type DirectorySearch struct {
 	CompanyID          string
 	InterviewCompanyID string
 	Alumni             bool
+	Students           bool
+	GraduationYear     int
 	HasResume          bool
 	ReviewedByMe       bool
 	Sort               string
@@ -124,6 +126,27 @@ func ParseDirectorySearchFilters(query, company, alumni, hasResume, rawPage stri
 	return search, nil
 }
 
+// ParseClassFilters validates the class filters and explicit orderings. An
+// unrecognized sort keeps the default order, as it always has.
+func (search *DirectorySearch) ParseClassFilters(students, graduationYear, sort string) error {
+	if students != "" && students != "1" {
+		return ErrInvalidSearch
+	}
+	search.Students = students == "1"
+	if graduationYear != "" {
+		year, err := strconv.Atoi(graduationYear)
+		if err != nil || year < 1900 || year > 2100 {
+			return ErrInvalidSearch
+		}
+		search.GraduationYear = year
+	}
+	switch sort {
+	case "recent", "name", "class_asc", "class_desc":
+		search.Sort = sort
+	}
+	return nil
+}
+
 // companyTextMatchSQL is used only within the profile-sharing check.
 func companyTextMatchSQL(parameter string) string {
 	return `strpos(csc.company_name_key(p.current_company), csc.company_name_key(` + parameter + `)) > 0
@@ -158,16 +181,27 @@ func (s Store) Directory(ctx context.Context, search DirectorySearch) (Directory
 		and (not $3 or exists(select 1 from csc.user_roles r
 			where r.auth_user_id = p.auth_user_id and r.role = 'alumni')
 			and p.graduation_year <= extract(year from statement_timestamp() at time zone 'America/New_York')::integer)
+		and (not $9 or p.graduation_year > extract(year from statement_timestamp() at time zone 'America/New_York')::integer
+			or (p.graduation_year = extract(year from statement_timestamp() at time zone 'America/New_York')::integer
+				and not exists(select 1 from csc.user_roles r
+					where r.auth_user_id = p.auth_user_id and r.role = 'alumni')))
+		and ($10 = 0 or p.graduation_year = $10)
 		and (not $4 or (` + ResumeOpenSQL + ` and p.resume_asset_id is not null))
 		and (not $5 or ($6 <> '' and exists(select 1 from csc.visible_resume_reviews rr2
 			where rr2.candidate_user_id = p.auth_user_id and rr2.created_by = nullif($6, '')::uuid)))`
 	if err := s.DB.QueryRow(ctx, `select count(*) from csc.profiles p join auth.users u
 		on u.id = p.auth_user_id where `+where,
-		search.Name, search.Company, search.Alumni, search.HasResume, search.ReviewedByMe, search.ViewerID, search.CompanyID, search.InterviewCompanyID).Scan(&result.Total); err != nil {
+		search.Name, search.Company, search.Alumni, search.HasResume, search.ReviewedByMe, search.ViewerID, search.CompanyID, search.InterviewCompanyID, search.Students, search.GraduationYear).Scan(&result.Total); err != nil {
 		return DirectoryPage{}, err
 	}
 	orderBy := `lower(` + DisplayNameSQL + `), p.auth_user_id`
-	if search.HasResume {
+	switch {
+	case search.Sort == "name":
+	case search.Sort == "class_asc":
+		orderBy = `p.graduation_year, ` + orderBy
+	case search.Sort == "class_desc":
+		orderBy = `p.graduation_year desc, ` + orderBy
+	case search.HasResume:
 		if search.Sort == "recent" {
 			orderBy = `stats.last_activity_at desc nulls last, lower(` + DisplayNameSQL + `), p.auth_user_id`
 		} else {
@@ -215,7 +249,7 @@ func (s Store) Directory(ctx context.Context, search DirectorySearch) (Directory
 			)::integer as archive_count where $4
 		) arch on $4
 		where `+where+` order by `+orderBy+`
-		limit $9 offset $10`, search.Name, search.Company, search.Alumni, search.HasResume, search.ReviewedByMe, search.ViewerID, search.CompanyID, search.InterviewCompanyID, DirectoryPageSize, (search.Page-1)*DirectoryPageSize)
+		limit $11 offset $12`, search.Name, search.Company, search.Alumni, search.HasResume, search.ReviewedByMe, search.ViewerID, search.CompanyID, search.InterviewCompanyID, search.Students, search.GraduationYear, DirectoryPageSize, (search.Page-1)*DirectoryPageSize)
 	if err != nil {
 		return DirectoryPage{}, err
 	}
