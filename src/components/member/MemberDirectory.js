@@ -321,7 +321,6 @@ export default function MemberDirectory({ identity, resumeMode = false }) {
                   {companyInput && (
                     <SelectedCompany
                       company={companyInput}
-                      compactClear
                       onClear={() => setCompanyInput(null)}
                     />
                   )}
@@ -342,7 +341,6 @@ export default function MemberDirectory({ identity, resumeMode = false }) {
                     {interviewCompanyInput && (
                       <SelectedCompany
                         company={interviewCompanyInput}
-                        compactClear
                         onClear={() => setInterviewCompanyInput(null)}
                       />
                     )}
