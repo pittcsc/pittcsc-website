@@ -372,7 +372,6 @@ export default function MemberDirectory({
                   {filters.company?.id && (
                     <SelectedCompany
                       company={filters.company}
-                      compactClear
                       onClear={() => change({ company: null })}
                     />
                   )}
@@ -395,7 +394,6 @@ export default function MemberDirectory({
                     {filters.interviewCompany && (
                       <SelectedCompany
                         company={filters.interviewCompany}
-                        compactClear
                         onClear={() => change({ interviewCompany: null })}
                       />
                     )}

@@ -28,7 +28,7 @@ protected request. Removing a required field revokes access until it is restored
 | Graduation year                                     | One integer from 1900 through 2100, or blank while incomplete                                                                                                                                                                                             |
 | Majors                                              | Up to eight entries of 120 characters each. The account form offers Computer Science, Information Science, Data Science, Computer Engineering, and Other with a text field. Existing custom majors remain editable; duplicates ignoring case are rejected |
 | GitHub, LeetCode, LinkedIn                          | Optional bare usernames, never URLs; a pasted profile URL is reduced to its handle in the browser                                                                                                                                                         |
-| Profile picture                                     | Optional JPEG, PNG, or WebP; at most 5 MiB, 4096 pixels per side and 16 megapixels                                                                                                                                                                        |
+| Profile picture                                     | Optional JPEG, PNG, or WebP; cropped and resized in the browser. The API accepts at most 5 MiB, 4096 pixels per side and 16 megapixels                                                                                                                    |
 | Resume                                              | Optional PDF, at most 10 MiB                                                                                                                                                                                                                              |
 | Current company, job title, location                | Optional free text, up to 160 characters each                                                                                                                                                                                                             |
 | Bio                                                 | Optional, up to 2000 characters                                                                                                                                                                                                                           |
@@ -67,7 +67,10 @@ role, even if the saved graduation year later changes. Both actions are
 idempotent and audited. The alumni badge and filter require both the role
 and eligible year on each read. Sharing is a separate choice for all members.
 
-Files have separate save, replace, and remove actions. Avatars are decoded and
+Files have separate save, replace, and remove actions. Choosing a picture opens
+a preview where the member can drag, zoom, and rotate it. Saving uploads only the
+framed square as a JPEG of at most 1024 pixels per side, so large camera photos
+fit the API limits; transparent areas become white. Avatars are then decoded and
 re-encoded to strip metadata and trailing bytes; WebP is stored as PNG. The default
 avatar uses preferred/first name and last-name initials, or a generic placeholder
 for an empty profile. PDFs are checked for their header, end marker, and size,

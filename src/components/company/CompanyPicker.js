@@ -6,7 +6,7 @@ import {
   faMeta,
   faMicrosoft,
 } from "@fortawesome/free-brands-svg-icons";
-import { faCheck, faXmark } from "@fortawesome/free-solid-svg-icons";
+import { faCheck } from "@fortawesome/free-solid-svg-icons";
 import google from "../../images/sponsors/google.png";
 import pnc from "../../images/sponsors/PNC_logo.png";
 import bny from "../../images/sponsors/BNY_logo_2024.svg";
@@ -57,21 +57,17 @@ export function CompanyName({ company }) {
   );
 }
 
-export function SelectedCompany({ company, onClear, compactClear = false }) {
+export function SelectedCompany({ company, onClear }) {
   return (
     <div className="csc-company-selected">
       <CompanyName company={company} />
       <button
         type="button"
         aria-label={`Clear ${company.name}`}
-        className={compactClear ? "csc-company-clear-compact" : undefined}
+        className="csc-company-clear"
         onClick={onClear}
       >
-        {compactClear ? (
-          <span aria-hidden="true">×</span>
-        ) : (
-          <FontAwesomeIcon icon={faXmark} aria-hidden="true" />
-        )}
+        <span aria-hidden="true">×</span>
       </button>
     </div>
   );

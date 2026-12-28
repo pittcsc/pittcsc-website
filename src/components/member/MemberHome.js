@@ -2,12 +2,14 @@ import React, { useEffect, useMemo, useState } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faCalendarDays,
+  faCalendarPlus,
   faClock,
   faLocationDot,
 } from "@fortawesome/free-solid-svg-icons";
 import { getAuthClient } from "../../lib/auth/client";
 import { createAccountClient } from "../../lib/account/client.mjs";
 import {
+  ADD_CSC_CALENDAR_URL,
   eventDateBadge,
   eventExcerpt,
   formatEventTimes,
@@ -135,6 +137,19 @@ export default function MemberHome({ identity, revalidate }) {
     <section className="csc-member-home" aria-labelledby="member-events-title">
       <header className="csc-crm-heading">
         <h1 id="member-events-title">Upcoming Events</h1>
+        <div className="csc-member-calendar">
+          <p id="member-calendar-hint">Haven’t added the CSC calendar yet?</p>
+          <a
+            href={ADD_CSC_CALENDAR_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-describedby="member-calendar-hint"
+          >
+            <FontAwesomeIcon icon={faCalendarPlus} aria-hidden="true" />
+            Add to Google Calendar
+            <span className="sr-only"> (opens in a new tab)</span>
+          </a>
+        </div>
       </header>
       {error ? (
         <div className="csc-member-state" role="alert">

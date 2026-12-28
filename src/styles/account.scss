@@ -495,6 +495,92 @@
       opacity: 0.6;
     }
   }
+  .csc-avatar-cropper {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.5rem;
+  }
+  .csc-avatar-crop-frame,
+  .csc-avatar-crop-preview {
+    position: relative;
+    overflow: hidden;
+    background: #fff;
+
+    img {
+      position: absolute;
+      max-width: none;
+      pointer-events: none;
+      user-select: none;
+    }
+  }
+  .csc-avatar-crop-frame {
+    flex: 0 1 18rem;
+    width: 18rem;
+    aspect-ratio: 1;
+    align-self: flex-start;
+    border-radius: $acc-radius-control;
+    cursor: grab;
+    touch-action: none;
+
+    &:active {
+      cursor: grabbing;
+    }
+  }
+  // Dims everything outside the circle members will see.
+  .csc-avatar-crop-mask {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    outline: 2px solid #fff;
+    outline-offset: -2px;
+    box-shadow: 0 0 0 18rem rgba(10, 25, 50, 0.55);
+    pointer-events: none;
+  }
+  .csc-avatar-crop-side {
+    display: flex;
+    flex: 1 1 14rem;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-width: 0;
+
+    input[type="range"] {
+      width: 100%;
+      height: 1.5rem;
+      margin: 0;
+      padding: 0;
+      accent-color: $acc-navy;
+    }
+  }
+  .csc-avatar-crop-previews {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+
+    p {
+      margin: 0;
+      font-weight: 600;
+    }
+  }
+  .csc-avatar-crop-preview {
+    flex: none;
+    width: 6rem;
+    height: 6rem;
+    border-radius: 50%;
+
+    &--small {
+      width: 2.5rem;
+      height: 2.5rem;
+    }
+  }
+  .csc-avatar-crop-tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+
+    button {
+      width: auto;
+    }
+  }
   .csc-account-upload-icon {
     display: grid;
     place-items: center;
