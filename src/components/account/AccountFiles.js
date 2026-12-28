@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { initials } from "../../lib/account/form.mjs";
 import { resumeSharingState } from "../../lib/account/resume-sharing.mjs";
+import AvatarCropper from "./AvatarCropper";
 import ResumeAutofill from "./ResumeAutofill";
 import ResumeSharingControl from "./ResumeSharingControl";
 
@@ -178,6 +179,7 @@ function FileEditor({
   const [notice, setNotice] = useState("");
   const [resumeVersion, setResumeVersion] = useState(0);
   const input = useRef(null);
+  const cropRef = useRef(null);
   const controller = useRef(null);
   useEffect(() => {
     controller.current = new AbortController();
@@ -185,6 +187,11 @@ function FileEditor({
   }, []);
   const isResume = kind === "resume";
   const locked = busy || !!autofill?.busy || !!autofill?.disabled;
+
+  function clearSelection() {
+    setSelected(null);
+    if (input.current) input.current.value = "";
+  }
 
   async function act(action) {
     if (locked) return;
@@ -195,14 +202,18 @@ function FileEditor({
     try {
       if (action === "upload") {
         if (!selected) throw new Error("Choose a file first.");
-        if (selected.size > (isResume ? 10 : 5) * 1024 * 1024)
-          throw new Error(`Choose a file up to ${isResume ? 10 : 5} MB.`);
+        if (isResume && selected.size > 10 * 1024 * 1024)
+          throw new Error("Choose a file up to 10 MB.");
+        // Pictures upload as the framed square, so any photo the browser can
+        // open fits the API's limits.
+        const body = isResume ? selected : await cropRef.current.toBlob();
+        if (signal.aborted) return;
         await request(`/profile/${kind}`, {
           userID,
           signal,
           method: "PUT",
-          body: selected,
-          contentType: selected.type || "application/octet-stream",
+          body,
+          contentType: body.type || "application/octet-stream",
           responseType: "empty",
         });
       } else if (action === "remove") {
@@ -238,8 +249,7 @@ function FileEditor({
       // saved metadata fails after the upload succeeds.
       await onChanged(signal);
       if (signal.aborted) return;
-      setSelected(null);
-      input.current.value = "";
+      clearSelection();
       setNotice(action === "remove" ? `${label} removed.` : `${label} saved.`);
     } catch (failure) {
       if (!signal.aborted) setError(failure.message);
@@ -250,38 +260,52 @@ function FileEditor({
 
   return (
     <div className="csc-account-file">
-      <div
-        className={`csc-account-upload${locked ? " csc-account-upload--disabled" : ""}`}
-      >
-        <span className="csc-account-upload-icon" aria-hidden="true">
-          ↑
-        </span>
-        <label htmlFor={`${kind}-file`}>
-          Drop {exists ? "a new" : "a"} {isResume ? "PDF" : "photo"} here, or{" "}
-          <span>browse</span>
-        </label>
-        <p id={`${kind}-help`} className="csc-account-file-help">
-          {isResume ? "PDF · up to 10 MB" : "JPEG, PNG, or WebP · up to 5 MB"}
-        </p>
-        <input
-          ref={input}
-          id={`${kind}-file`}
-          type="file"
-          accept={
-            isResume
-              ? ".pdf,application/pdf"
-              : ".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
-          }
-          aria-describedby={`${kind}-help`}
+      {selected && !isResume ? (
+        <AvatarCropper
+          file={selected}
           disabled={locked}
-          onChange={(event) => {
-            setSelected(event.target.files[0] || null);
-            setError("");
-            setNotice("");
+          cropRef={cropRef}
+          onInvalid={() => {
+            clearSelection();
+            setError(
+              "We couldn't open that photo. Choose a JPEG, PNG, or WebP image.",
+            );
           }}
         />
-      </div>
-      {selected && (
+      ) : (
+        <div
+          className={`csc-account-upload${locked ? " csc-account-upload--disabled" : ""}`}
+        >
+          <span className="csc-account-upload-icon" aria-hidden="true">
+            ↑
+          </span>
+          <label htmlFor={`${kind}-file`}>
+            Drop {exists ? "a new" : "a"} {isResume ? "PDF" : "photo"} here, or{" "}
+            <span>browse</span>
+          </label>
+          <p id={`${kind}-help`} className="csc-account-file-help">
+            {isResume ? "PDF · up to 10 MB" : "JPEG, PNG, or WebP · any size"}
+          </p>
+          <input
+            ref={input}
+            id={`${kind}-file`}
+            type="file"
+            accept={
+              isResume
+                ? ".pdf,application/pdf"
+                : ".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+            }
+            aria-describedby={`${kind}-help`}
+            disabled={locked}
+            onChange={(event) => {
+              setSelected(event.target.files[0] || null);
+              setError("");
+              setNotice("");
+            }}
+          />
+        </div>
+      )}
+      {selected && isResume && (
         <p className="csc-account-selected-file">
           Selected: {selected.name}. Save to upload.
         </p>
@@ -311,6 +335,21 @@ function FileEditor({
                 : `Save ${isResume ? "resume" : "picture"}`}
             </button>
           )}
+          {selected && !isResume && (
+            <button
+              type="button"
+              disabled={locked}
+              className="csc-auth-secondary"
+              onClick={() => {
+                clearSelection();
+                setError("");
+                // Back to the file input once it has replaced the crop area.
+                setTimeout(() => input.current?.focus());
+              }}
+            >
+              Cancel
+            </button>
+          )}
           {exists && isResume && (
             <button
               type="button"
@@ -321,7 +360,7 @@ function FileEditor({
               Download resume
             </button>
           )}
-          {exists && (
+          {exists && (isResume || !selected) && (
             <button
               type="button"
               disabled={locked}
