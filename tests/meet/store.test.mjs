@@ -5,6 +5,7 @@
  */
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createServer } from "node:http";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -86,6 +87,75 @@ test("concurrent writers from separate processes never lose an answer", async ()
       final.participants.map((p) => p.name).sort(),
       names.slice().sort(),
       "every concurrent write landed exactly once",
+    );
+  } finally {
+    cleanup();
+  }
+});
+
+/** Just enough of Upstash's REST API for meetings, with a realistic round trip. */
+async function fakeUpstash() {
+  const db = new Map();
+  const server = createServer(async (req, res) => {
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    const [command, ...args] = JSON.parse(body);
+
+    let result = null;
+    if (command === "GET") {
+      result = db.get(args[0]) ?? null;
+    } else if (command === "SET") {
+      db.set(args[0], args[1]);
+      result = "OK";
+    } else if (command === "EVAL") {
+      const [, , key, value, expected] = args;
+      result = (db.get(key) ?? "") === expected ? 1 : 0;
+      if (result) db.set(key, value);
+    }
+    setTimeout(() => res.end(JSON.stringify({ result })), 10);
+  });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+
+  process.env.UPSTASH_REDIS_REST_URL = `http://127.0.0.1:${server.address().port}`;
+  process.env.UPSTASH_REDIS_REST_TOKEN = "fake";
+  return () => {
+    delete process.env.UPSTASH_REDIS_REST_URL;
+    delete process.env.UPSTASH_REDIS_REST_TOKEN;
+    server.closeAllConnections();
+    server.close();
+  };
+}
+
+test("a burst from one container per writer is not refused", async () => {
+  const cleanup = await fakeUpstash();
+  try {
+    // One module instance each: a function invocation may share no queue with any other.
+    const names = Array.from({ length: 24 }, (_, i) => `P${i}`);
+    const tag = Math.random().toString(36).slice(2);
+    const writers = await Promise.all(
+      names.map((n) => import(`${SRC}?${n}${tag}`)),
+    );
+    await writers[0].putMeeting("abc1234", { participants: [] });
+
+    const settled = await Promise.allSettled(
+      writers.map((mod, i) =>
+        mod.mutateMeeting("abc1234", (m) => {
+          m.participants.push({ name: names[i] });
+          return m;
+        }),
+      ),
+    );
+    assert.deepEqual(
+      settled.filter((r) => r.status === "rejected").map((r) => r.reason),
+      [],
+      "no writer gave up",
+    );
+
+    const final = await writers[0].getMeeting("abc1234");
+    assert.deepEqual(
+      final.participants.map((p) => p.name).sort(),
+      names.slice().sort(),
+      "every answer landed exactly once",
     );
   } finally {
     cleanup();

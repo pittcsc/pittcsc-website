@@ -285,7 +285,12 @@ function pickAdapter() {
  * `fn` may return `null` to abort without writing.
  */
 const chains = new Map();
-const MAX_ATTEMPTS = 6;
+const MIN_ATTEMPTS = 6;
+// Every conflict means some other writer landed, so a burst always drains; a fixed
+// attempt count refuses answers just because the burst was larger than the count. Time
+// is the limit instead, kept well inside a serverless function's own timeout.
+const RETRY_BUDGET_MS = 6000;
+const MAX_BACKOFF_MS = 400;
 
 export async function getMeeting(code) {
   return pickAdapter().get(code);
@@ -300,8 +305,13 @@ export async function mutateMeeting(code, fn) {
 
   const next = previous.then(async () => {
     const store = pickAdapter();
+    const deadline = Date.now() + RETRY_BUDGET_MS;
 
-    for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
+    for (
+      let attempt = 0;
+      attempt < MIN_ATTEMPTS || Date.now() < deadline;
+      attempt += 1
+    ) {
       const { value: meeting, token } = await store.read(code);
       if (!meeting) return null;
 
@@ -310,9 +320,9 @@ export async function mutateMeeting(code, fn) {
 
       if (await store.writeIfUnchanged(code, updated, token)) return updated;
 
-      // Someone else wrote first. Re-read and re-apply rather than clobbering them;
-      // back off a little so a burst of writers doesn't livelock.
-      await new Promise((r) => setTimeout(r, 15 * (attempt + 1)));
+      // Someone else wrote first. Re-read and re-apply rather than clobbering them.
+      // The wait is random because writers that all wait equally long collide again.
+      await sleep(Math.random() * Math.min(MAX_BACKOFF_MS, 30 * 2 ** attempt));
     }
 
     const err = new Error(
