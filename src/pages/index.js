@@ -320,13 +320,11 @@ const IndexPage = ({ data, location }) => {
                 }}
                 className="svg-lottie relative z-20"
               >
-                {typeof window !== "undefined" && (
-                  <SafeLottie
-                    options={logoAnimationOptions}
-                    className=""
-                    eventListeners={[]}
-                  />
-                )}
+                <SafeLottie
+                  options={logoAnimationOptions}
+                  className=""
+                  eventListeners={[]}
+                />
               </motion.div>
 
               <motion.div

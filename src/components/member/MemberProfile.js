@@ -23,7 +23,7 @@ import {
 } from "../../lib/member/directory.mjs";
 import SharedSubmissions from "../points/SharedSubmissions";
 import MemberAvatar from "./MemberAvatar";
-import ResumeReviewModal from "../resume-review/ResumeReviewModal";
+import ResumeReviewModal from "../resume-review/ResumeReviewModalLazy";
 import "../../styles/directory.scss";
 
 export default function MemberProfile({ identity, memberID, location }) {

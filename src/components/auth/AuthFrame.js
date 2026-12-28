@@ -5,7 +5,7 @@ import { faBars, faXmark } from "@fortawesome/free-solid-svg-icons";
 import { useAuth } from "./AuthProvider";
 import CommandPalette from "./CommandPalette";
 import { dashboardLinks } from "../../lib/auth/navigation.mjs";
-import logo from "../../images/hero_image.png";
+import logo from "../../images/hero_logo.png";
 import DarkLogo from "../DarkLogo";
 import "../../styles/auth.scss";
 

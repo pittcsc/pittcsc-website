@@ -32,6 +32,20 @@ func TestStaffAttendanceReport(t *testing.T) {
 	}
 }
 
+func TestStaffAttendanceReportForAllMembers(t *testing.T) {
+	store := &roleStoreStub{}
+	response := staffRequest(t, &profilesStub{roles: []string{"member", "staff"}}, store, "GET", "/staff/attendance?year=2025&all=1", "valid")
+	var report roles.AttendanceReport
+	if response.Code != 200 || response.Header().Get("Content-Type") != "application/json" ||
+		json.Unmarshal(response.Body.Bytes(), &report) != nil || report.HasMore || !store.attendance.Unpaged {
+		t.Fatalf("unexpected report: %d %s %+v", response.Code, response.Body.String(), store.attendance)
+	}
+	denied := &roleStoreStub{}
+	if response := staffRequest(t, &profilesStub{roles: []string{"member"}}, denied, "GET", "/staff/attendance?all=1", "valid"); response.Code != 403 || denied.calls != 0 {
+		t.Fatalf("a member reached the attendance report: %d", response.Code)
+	}
+}
+
 func TestStaffAttendanceCSV(t *testing.T) {
 	profiles := &profilesStub{roles: []string{"member", "staff"}}
 	store := &roleStoreStub{}

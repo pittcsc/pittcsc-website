@@ -1,29 +1,18 @@
 package resumereview
 
 import (
-	"context"
 	"encoding/json"
 	"slices"
 
 	"github.com/jackc/pgx/v5"
 )
 
-func loadQuotesTx(ctx context.Context, tx pgx.Tx, review *Review, forShared bool) error {
-	if err := tx.QueryRow(ctx, `select omitted_quote_ids from csc.resume_reviews
-		where id = $1::uuid`, review.ID).Scan(&review.OmittedQuoteIDs); err != nil {
-		return err
-	}
-	rows, err := tx.Query(ctx, `select q.source_review_id::text, r.created_by::text,
-		r.created_by_name, q.annotations_json, q.excluded_ids
-		from csc.resume_review_quotes q join csc.resume_reviews r on r.id = q.source_review_id
-		where q.review_id = $1::uuid order by r.created_at, r.id`, review.ID)
-	if err != nil {
-		return err
-	}
-	defer rows.Close()
-	review.Quotes = []ReviewQuote{}
-	for rows.Next() {
-		var quote ReviewQuote
+func queueQuotes(batch *pgx.Batch, review *Review, forShared bool) {
+	batch.Queue(`select omitted_quote_ids from csc.resume_reviews
+		where id = $1::uuid`, review.ID).QueryRow(func(row pgx.Row) error {
+		return row.Scan(&review.OmittedQuoteIDs)
+	})
+	queueRows(batch, &review.Quotes, func(rows pgx.Rows, quote *ReviewQuote) error {
 		var excluded []string
 		if err := rows.Scan(&quote.SourceReviewID, &quote.AuthorID, &quote.AuthorName, &quote.Annotations, &excluded); err != nil {
 			return err
@@ -31,25 +20,25 @@ func loadQuotesTx(ctx context.Context, tx pgx.Tx, review *Review, forShared bool
 		if forShared {
 			excluded = append(excluded, review.OmittedQuoteIDs...)
 		}
-		if len(excluded) > 0 {
-			state, err := quoteItems(quote.Annotations)
-			if err != nil {
-				return err
-			}
-			for key, items := range state {
-				state[key] = slices.DeleteFunc(items, func(item map[string]any) bool {
-					id, _ := item["id"].(string)
-					return slices.Contains(excluded, id)
-				})
-			}
-			quote.Annotations, err = json.Marshal(state)
-			if err != nil {
-				return err
-			}
+		if len(excluded) == 0 {
+			return nil
 		}
-		review.Quotes = append(review.Quotes, quote)
-	}
-	return rows.Err()
+		state, err := quoteItems(quote.Annotations)
+		if err != nil {
+			return err
+		}
+		for key, items := range state {
+			state[key] = slices.DeleteFunc(items, func(item map[string]any) bool {
+				id, _ := item["id"].(string)
+				return slices.Contains(excluded, id)
+			})
+		}
+		quote.Annotations, err = json.Marshal(state)
+		return err
+	}, `select q.source_review_id::text, r.created_by::text,
+		r.created_by_name, q.annotations_json, q.excluded_ids
+		from csc.resume_review_quotes q join csc.resume_reviews r on r.id = q.source_review_id
+		where q.review_id = $1::uuid order by r.created_at, r.id`, review.ID)
 }
 
 var quoteFields = []string{"comments", "strokes", "scanPins", "scanFlags"}

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/jackc/pgx/v5"
 )
 
 var (
@@ -30,6 +31,12 @@ type Sessions interface {
 	// Lookup must read current state, without caching. A signed JWT alone is not
 	// sufficient: local sign-out removes its session before the JWT expires.
 	Lookup(context.Context, string, string) (Identity, error)
+}
+
+// batchSessions can run a caller's read-only queries for the same user in the
+// round trip that checks the session.
+type batchSessions interface {
+	LookupWith(context.Context, string, string, func(*pgx.Batch, string)) (Identity, error)
 }
 
 type claims struct {
@@ -63,6 +70,24 @@ func NewVerifier(issuer string, sessions Sessions) (*Verifier, error) {
 }
 
 func (v *Verifier) Authenticate(ctx context.Context, authorization string) (Identity, error) {
+	return v.authenticate(ctx, authorization, v.sessions.Lookup)
+}
+
+// AuthenticateWith also runs the queries that queue adds for the token's user.
+// They run before the session is known to be valid, so they must be read-only,
+// and the caller must ignore their results unless the returned error is nil.
+// queue is not called when the session store cannot batch.
+func (v *Verifier) AuthenticateWith(ctx context.Context, authorization string, queue func(batch *pgx.Batch, userID string)) (Identity, error) {
+	sessions, ok := v.sessions.(batchSessions)
+	if !ok {
+		return v.Authenticate(ctx, authorization)
+	}
+	return v.authenticate(ctx, authorization, func(ctx context.Context, userID, sessionID string) (Identity, error) {
+		return sessions.LookupWith(ctx, userID, sessionID, queue)
+	})
+}
+
+func (v *Verifier) authenticate(ctx context.Context, authorization string, lookup func(context.Context, string, string) (Identity, error)) (Identity, error) {
 	parts := strings.Fields(authorization)
 	if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") || len(parts[1]) > 16384 {
 		return Identity{}, ErrUnauthorized
@@ -86,7 +111,7 @@ func (v *Verifier) Authenticate(ctx context.Context, authorization string) (Iden
 		c.Role != "authenticated" || c.Anonymous || !pittEmail.MatchString(c.Email) {
 		return Identity{}, ErrUnauthorized
 	}
-	identity, err := v.sessions.Lookup(ctx, c.Subject, c.SessionID)
+	identity, err := lookup(ctx, c.Subject, c.SessionID)
 	if err != nil {
 		return Identity{}, err
 	}

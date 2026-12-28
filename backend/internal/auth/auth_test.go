@@ -215,6 +215,142 @@ func TestJWKSCacheRotationAndOutage(t *testing.T) {
 	}
 }
 
+// blockedJWKS serves one key at once, then holds every later fetch until release.
+func blockedJWKS(t *testing.T, key *ecdsa.PrivateKey) (*keyCache, *atomic.Int64, *atomic.Int32, chan int) {
+	t.Helper()
+	var calls atomic.Int32
+	var clock atomic.Int64
+	release := make(chan int)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if calls.Add(1) > 1 {
+			select {
+			case status := <-release:
+				w.WriteHeader(status)
+			case <-r.Context().Done():
+				return
+			}
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"keys": []any{jwk(key, "current")}})
+	}))
+	t.Cleanup(server.Close)
+	start := time.Now()
+	cache := &keyCache{url: server.URL, client: server.Client(), now: func() time.Time { return start.Add(time.Duration(clock.Load())) }}
+	if _, err := cache.lookup(t.Context(), "current", "ES256"); err != nil {
+		t.Fatal(err)
+	}
+	return cache, &clock, &calls, release
+}
+
+func (c *keyCache) waitIdle(t *testing.T) {
+	t.Helper()
+	c.mu.Lock()
+	done := c.refreshing
+	c.mu.Unlock()
+	if done == nil {
+		return
+	}
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("refresh did not finish")
+	}
+}
+
+func TestTrustedKeysDoNotWaitForRefresh(t *testing.T) {
+	cache, clock, calls, release := blockedJWKS(t, newKey(t))
+	clock.Store(int64(time.Minute))
+	unknown := make(chan error, 1)
+	go func() {
+		_, err := cache.lookup(context.Background(), "unknown", "ES256")
+		unknown <- err
+	}()
+	for calls.Load() < 2 {
+		time.Sleep(time.Millisecond)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
+	defer cancel()
+	// The unknown kid's fetch is still held open here.
+	if _, err := cache.lookup(ctx, "current", "ES256"); err != nil || ctx.Err() != nil {
+		t.Fatal("trusted key waited for another token's refresh", err)
+	}
+	release <- http.StatusOK
+	if err := <-unknown; !errors.Is(err, ErrUnauthorized) {
+		t.Fatal(err)
+	}
+}
+
+func TestRefreshAheadKeepsTheExpiryLimit(t *testing.T) {
+	cache, clock, calls, release := blockedJWKS(t, newKey(t))
+	expires := cache.expires
+	clock.Store(int64(6 * time.Minute))
+	for range 20 {
+		if _, err := cache.lookup(t.Context(), "current", "ES256"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	release <- http.StatusServiceUnavailable
+	cache.waitIdle(t)
+	if calls.Load() != 2 {
+		t.Fatalf("got %d fetches, want one shared refresh", calls.Load())
+	}
+	if !cache.expires.Equal(expires) {
+		t.Fatal("failed refresh extended trust in old keys")
+	}
+	if _, err := cache.lookup(t.Context(), "current", "ES256"); err != nil {
+		t.Fatal("failed refresh discarded keys that are still trusted", err)
+	}
+	// Expiry still fails closed, and is not throttled by the earlier failure.
+	clock.Store(int64(10 * time.Minute))
+	result := make(chan error, 1)
+	go func() {
+		_, err := cache.lookup(context.Background(), "current", "ES256")
+		result <- err
+	}()
+	release <- http.StatusServiceUnavailable
+	if err := <-result; !errors.Is(err, ErrUnavailable) {
+		t.Fatal("expired key accepted", err)
+	}
+	if _, err := cache.lookup(t.Context(), "current", "ES256"); !errors.Is(err, ErrUnavailable) || calls.Load() != 3 {
+		t.Fatal("retry was not throttled", err, calls.Load())
+	}
+	clock.Store(int64(10*time.Minute + 6*time.Second))
+	go func() {
+		_, err := cache.lookup(context.Background(), "current", "ES256")
+		result <- err
+	}()
+	release <- http.StatusOK
+	if err := <-result; err != nil {
+		t.Fatal("recovery failed", err)
+	}
+}
+
+func TestDisconnectDoesNotCancelSharedRefresh(t *testing.T) {
+	cache, clock, calls, release := blockedJWKS(t, newKey(t))
+	clock.Store(int64(11 * time.Minute))
+	ctx, cancel := context.WithCancel(t.Context())
+	first := make(chan error, 1)
+	go func() {
+		_, err := cache.lookup(ctx, "current", "ES256")
+		first <- err
+	}()
+	for calls.Load() < 2 {
+		time.Sleep(time.Millisecond)
+	}
+	cancel()
+	if err := <-first; !errors.Is(err, ErrUnavailable) {
+		t.Fatal(err)
+	}
+	second := make(chan error, 1)
+	go func() {
+		_, err := cache.lookup(context.Background(), "current", "ES256")
+		second <- err
+	}()
+	release <- http.StatusOK
+	if err := <-second; err != nil {
+		t.Fatal("one disconnect failed another request", err)
+	}
+}
+
 func TestIssuerConfiguration(t *testing.T) {
 	sessions := sessionFunc(func(context.Context, string, string) (Identity, error) { return Identity{}, nil })
 	for _, issuer := range []string{"", "http://example.com/auth/v1", "https://x/auth/v1?token=secret", "https://user:pass@x/auth/v1", "https://x/"} {

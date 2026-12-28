@@ -11,6 +11,8 @@ export function createAuthStore({
   fetchIdentity,
   verifyTimeoutMs = VERIFY_TIMEOUT_MS,
   requestDevToken,
+  hasStoredSession = () => true,
+  watchStoredSession = () => () => {},
 }) {
   const initial = Object.freeze({
     status: "loading",
@@ -19,11 +21,13 @@ export function createAuthStore({
   });
   let state = initial;
   let client, subscription, session, pending, pendingTimer, startPromise;
+  let unwatch;
   let generation = 0;
   let stopped = false;
   let loggingOut = false;
   let logoutRequested = false;
   let refreshing = false;
+  let checking = null;
   let lifecycle = 0;
   const listeners = new Set();
 
@@ -33,6 +37,7 @@ export function createAuthStore({
   };
   const invalidate = () => {
     generation++;
+    checking = null;
     clearTimeout(pendingTimer);
     pending?.abort();
   };
@@ -61,6 +66,7 @@ export function createAuthStore({
       controller.abort();
     }, verifyTimeoutMs);
     pendingTimer = timer;
+    checking = session.access_token;
     try {
       const identity = await fetchIdentity(
         session.access_token,
@@ -127,14 +133,27 @@ export function createAuthStore({
         );
       }
     } finally {
+      if (attempt === generation) checking = null;
       clearTimeout(timer);
     }
   }
 
   async function start() {
-    if (startPromise) return startPromise;
+    if (startPromise || unwatch) return startPromise;
     stopped = false;
-    const life = ++lifecycle;
+    lifecycle++;
+    if (hasStoredSession()) return connect();
+    unwatch = watchStoredSession(() => void connect());
+    publish("signedOut");
+  }
+
+  // Load the SDK and follow its session. Signed-out visitors reach this only
+  // when they start to sign in or another tab signs in.
+  async function connect() {
+    if (startPromise) return startPromise;
+    const life = lifecycle;
+    unwatch?.();
+    unwatch = undefined;
     startPromise = (async () => {
       try {
         client = await getClient();
@@ -144,6 +163,14 @@ export function createAuthStore({
             stopped ||
             life !== lifecycle ||
             (event === "TOKEN_REFRESHED" && refreshing)
+          )
+            return;
+          // The subscription announces "no session" once. Announcing it again
+          // would replace the sign-in form with a loading message.
+          if (
+            event === "INITIAL_SESSION" &&
+            !next &&
+            state.status === "signedOut"
           )
             return;
           // Clear private state synchronously. Defer SDK work until its callback
@@ -160,6 +187,8 @@ export function createAuthStore({
               (event === "TOKEN_REFRESHED" || event === "SIGNED_IN") &&
               state.status === "authenticated" &&
               next?.user?.id === state.identity?.id;
+            // The SDK announces the same session again when a tab returns.
+            if (preserveIdentity && next.access_token === checking) return;
             invalidate();
             if (!preserveIdentity) publish("loading");
             const scheduled = generation;
@@ -233,10 +262,15 @@ export function createAuthStore({
     }
   }
 
+  // Sign-in is announced through the subscription, so it must exist first.
+  const connectBeforeSignIn = () =>
+    state.status === "signedOut" && !client ? connect() : undefined;
+
   async function requestCode(value) {
     const email = normalizePittEmail(value);
     if (!email) return { error: "Use your @pitt.edu email address." };
     try {
+      await connectBeforeSignIn();
       const sdk = await getClient();
       const { error } = await sdk.auth.signInWithOtp({
         email,
@@ -258,6 +292,7 @@ export function createAuthStore({
     if (!email || !/^\d{6}$/.test(code))
       return { error: "Enter the six-digit code from your email." };
     try {
+      await connectBeforeSignIn();
       const sdk = await getClient();
       const { error } = await sdk.auth.verifyOtp({
         email,
@@ -284,6 +319,7 @@ export function createAuthStore({
     try {
       const { tokenHash, verificationType } = await requestDevToken(email);
       if (!tokenHash) return { error: "Local dev sign-in returned no token." };
+      await connectBeforeSignIn();
       const sdk = await getClient();
       const { error } = await sdk.auth.verifyOtp({
         token_hash: tokenHash,
@@ -305,6 +341,7 @@ export function createAuthStore({
       return () => listeners.delete(listener);
     },
     start,
+    connect,
     retry,
     // Recheck current roles/status without destroying unsaved account drafts.
     // Failures still clear all private state; generation guards reject stale work.
@@ -318,6 +355,8 @@ export function createAuthStore({
       lifecycle++;
       invalidate();
       subscription?.unsubscribe();
+      unwatch?.();
+      unwatch = undefined;
       startPromise = null;
     },
   };

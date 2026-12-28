@@ -105,11 +105,11 @@ func TestNormalizationDoesNotDependOnChosenCategory(t *testing.T) {
 
 func TestStaffSummaryQueryOmitsZeroPoints(t *testing.T) {
 	for _, piece := range []string{
-		"c.status = 'awarded'",
-		"having sum(c.points_awarded) > 0",
+		"status = 'awarded'",
+		"having sum(points) > 0",
 		"coalesce(p.preferred_name, p.first_name)",
 	} {
-		if !strings.Contains(staffSummaryMembersSQL, piece) {
+		if !strings.Contains(staffSummarySQL, piece) {
 			t.Fatalf("summary query dropped %q", piece)
 		}
 	}

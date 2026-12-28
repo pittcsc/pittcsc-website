@@ -58,6 +58,14 @@ module.exports = {
       },
     },
     {
+      resolve: "gatsby-source-filesystem",
+      options: {
+        name: "portraits",
+        path: "./static/images/",
+      },
+      __key: "portraits",
+    },
+    {
       resolve: "gatsby-plugin-manifest",
       options: {
         name: "Computer Science Club at Pitt",

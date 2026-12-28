@@ -161,6 +161,12 @@ func (s Store) History(ctx context.Context, id string, before int64) (History, e
 	return h, rows.Err()
 }
 
+// A calendar sync keeps its locked connection while Google responds, for up to
+// 10 seconds, and other work on that event waits for the lock on a connection of
+// its own. One fewer than cmd/api's pool size keeps a connection free, so slow
+// Google responses cannot stop sign-in checks for every other member.
+var eventSlots = make(chan struct{}, 4)
+
 // A session advisory lock serializes saves, deletion, cancellation, and Google calls for
 // this event across all API instances, while letting the CRM transaction commit
 // before any external work. A connection is never returned to the pool locked.
@@ -168,17 +174,25 @@ func (s Store) lock(ctx context.Context, id string) (*pgxpool.Conn, func(), erro
 	if !uuidPattern.MatchString(id) {
 		return nil, nil, ErrNotFound
 	}
+	select {
+	case eventSlots <- struct{}{}:
+	case <-ctx.Done():
+		return nil, nil, ctx.Err()
+	}
 	conn, err := s.DB.Acquire(ctx)
 	if err != nil {
+		<-eventSlots
 		return nil, nil, err
 	}
 	_, err = conn.Exec(ctx, `select pg_advisory_lock(hashtextextended($1, 164))`, id)
 	if err != nil {
 		// The server may have acquired the lock just before a cancelled response.
 		_ = conn.Hijack().Close(context.Background())
+		<-eventSlots
 		return nil, nil, err
 	}
 	release := func() {
+		defer func() { <-eventSlots }()
 		cleanup, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
 		var unlocked bool

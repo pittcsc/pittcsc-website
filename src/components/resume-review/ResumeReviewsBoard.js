@@ -21,7 +21,7 @@ import {
 import Pagination from "../auth/Pagination";
 import MemberLink from "../member/MemberLink";
 import MemberAvatar from "../member/MemberAvatar";
-import ResumeReviewModal from "./ResumeReviewModal";
+import ResumeReviewModal from "./ResumeReviewModalLazy";
 import "../../styles/resume-reviews-board.scss";
 
 const normalize = (value) => value.trim().replace(/\s+/g, " ");

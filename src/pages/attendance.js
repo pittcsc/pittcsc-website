@@ -24,6 +24,10 @@ export default function Attendance({ location }) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
+  // One prerendered page serves every link, so it cannot know the event. Judge
+  // the link only after hydration, or a valid one first appears as invalid.
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => setHydrated(true), []);
   const request = useMemo(
     () =>
       createAccountClient({
@@ -121,7 +125,9 @@ export default function Attendance({ location }) {
 
   return (
     <AuthFrame dashboard websiteLink={false}>
-      {!eventID ? (
+      {!hydrated ? (
+        <SessionStatus auth={{ status: "loading" }} />
+      ) : !eventID ? (
         <>
           <h1>Attendance link not found</h1>
           <p>This attendance link is invalid.</p>

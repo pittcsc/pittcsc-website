@@ -15,13 +15,21 @@ export function academicYearLabel(year) {
   return `${short(year)}–${short(year + 1)}`;
 }
 
-export function attendanceReportPath({ year, query, sort, page, minEvents }) {
+export function attendanceReportPath({
+  year,
+  query,
+  sort,
+  page,
+  minEvents,
+  all,
+}) {
   const params = new URLSearchParams();
   if (year) params.set("year", String(year));
   if (query) params.set("q", query);
   if (sort === "asc") params.set("sort", sort);
   if (minEvents) params.set("minEvents", String(minEvents));
-  if (page > 1) params.set("page", String(page));
+  if (all) params.set("all", "1");
+  else if (page > 1) params.set("page", String(page));
   return params.size ? `/staff/attendance?${params}` : "/staff/attendance";
 }
 
@@ -32,10 +40,12 @@ export async function loadAttendanceReport(
   { all = false } = {},
 ) {
   const { page = 1, minEvents = 0 } = filters;
-  const getPage = (page, year = filters.year) =>
-    request(attendanceReportPath({ ...filters, page, year }), options);
+  const getPage = (page, year = filters.year, all = false) =>
+    request(attendanceReportPath({ ...filters, page, year, all }), options);
   const firstPage = all ? 1 : page;
-  const report = await getPage(firstPage);
+  // An older API ignores "all" and sends the first page. The loop below then
+  // asks for the others.
+  const report = await getPage(firstPage, filters.year, all);
   if (!all && (!minEvents || report.minEvents === minEvents)) return report;
 
   // Older APIs ignore minEvents. Filter across their pages before slicing.

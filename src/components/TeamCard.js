@@ -14,14 +14,35 @@ function getInitials(name = "") {
     .join("");
 }
 
-function TeamAvatar({ image, name, className }) {
+function TeamAvatar({ image, portrait, name, className }) {
   if (image) {
+    // Without a resized portrait, the original still works.
+    const { sources = [], fallback } = portrait?.images || {
+      fallback: { src: image },
+    };
+    // "contents" keeps the img itself as the layout child of the card.
     return (
-      <img
-        className={`${className} object-cover object-center`}
-        src={image}
-        alt={`Portrait of ${name}`}
-      />
+      <picture className="contents">
+        {sources.map(({ type, srcSet }) => (
+          <source
+            key={type}
+            type={type}
+            srcSet={srcSet}
+            sizes={fallback.sizes}
+          />
+        ))}
+        <img
+          className={`${className} object-cover object-center`}
+          loading="lazy"
+          decoding="async"
+          width={192}
+          height={192}
+          src={fallback.src}
+          srcSet={fallback.srcSet}
+          sizes={fallback.sizes}
+          alt={`Portrait of ${name}`}
+        />
+      </picture>
     );
   }
   return (
@@ -37,6 +58,7 @@ function TeamAvatar({ image, name, className }) {
 function TeamCard({
   bio,
   image,
+  portrait,
   name,
   title,
   linkedIn,
@@ -53,6 +75,7 @@ function TeamCard({
             <div className="flex flex-col items-center justify-center px-4 py-8 max-w-5xl bg-gray-100 rounded-2xl space-x-8 md:flex-row md:p-8">
               <TeamAvatar
                 image={image}
+                portrait={portrait}
                 name={name}
                 className="mx-auto w-48 h-48 rounded-full shadow-md"
               />
@@ -116,6 +139,7 @@ function TeamCard({
       >
         <TeamAvatar
           image={image}
+          portrait={portrait}
           name={name}
           className={`mx-auto rounded-full shadow-md overflow-hidden ${
             compact ? "-mt-14 w-36 h-36" : "-mt-16 w-48 h-48"

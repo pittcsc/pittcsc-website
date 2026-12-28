@@ -117,6 +117,22 @@ test("a current API can return a filtered table page in one request", async () =
   assert.equal(calls, 1);
 });
 
+test("an export asks a current API for all members in one request", async () => {
+  const paths = [];
+  const members = [{ eventsAttended: 4 }, { eventsAttended: 5 }];
+  const report = await loadAttendanceReport(
+    async (path) => {
+      paths.push(path);
+      return { year: 2025, minEvents: 4, members, hasMore: false };
+    },
+    { year: 2025, sort: "desc", minEvents: 4, page: 3 },
+    undefined,
+    { all: true },
+  );
+  assert.deepEqual(paths, ["/staff/attendance?year=2025&minEvents=4&all=1"]);
+  assert.deepEqual(report.members, members);
+});
+
 test("CSV has one row per member, the displayed columns, and no IDs", () => {
   const csv = attendanceCSV([
     {

@@ -85,33 +85,34 @@ func (s Store) Create(ctx context.Context, userID string, input Input) (Claim, e
 
 func (s Store) Mine(ctx context.Context, userID string, page int) (Mine, error) {
 	result := Mine{Claims: []Claim{}}
-	err := s.DB.QueryRow(ctx, `
+	var batch pgx.Batch
+	batch.Queue(`
 		select coalesce(sum(points_awarded), 0)::integer,
 		  coalesce(sum(points_awarded) filter (where awarded_at >= now() - interval '720 hours'), 0)::integer
 		from csc.point_claims where auth_user_id = $1::uuid and status = 'awarded'
-	`, userID).Scan(&result.AllTime, &result.Last30Days)
-	if err != nil {
-		return Mine{}, err
-	}
-	rows, err := s.DB.Query(ctx, `select `+claimColumns+` from csc.point_claims
+	`, userID).QueryRow(func(row pgx.Row) error {
+		return row.Scan(&result.AllTime, &result.Last30Days)
+	})
+	batch.Queue(`select `+claimColumns+` from csc.point_claims
 		where auth_user_id = $1::uuid order by awarded_at desc, id desc limit $2 offset $3`,
-		userID, PageSize+1, (page-1)*PageSize)
-	if err != nil {
+		userID, PageSize+1, (page-1)*PageSize).Query(func(rows pgx.Rows) error {
+		for rows.Next() {
+			claim, err := scanClaim(rows)
+			if err != nil {
+				return err
+			}
+			if len(result.Claims) == PageSize {
+				result.HasMore = true
+				break
+			}
+			result.Claims = append(result.Claims, claim)
+		}
+		return rows.Err()
+	})
+	if err := s.DB.SendBatch(ctx, &batch).Close(); err != nil {
 		return Mine{}, err
 	}
-	defer rows.Close()
-	for rows.Next() {
-		claim, err := scanClaim(rows)
-		if err != nil {
-			return Mine{}, err
-		}
-		if len(result.Claims) == PageSize {
-			result.HasMore = true
-			break
-		}
-		result.Claims = append(result.Claims, claim)
-	}
-	return result, rows.Err()
+	return result, nil
 }
 
 // Foundry totals the owner's awarded points over the rolling 30-day window.
@@ -156,16 +157,19 @@ func (s Store) Leaderboard(ctx context.Context, userID, period string) (Leaderbo
 	}
 	result := Leaderboard{Period: period, Entries: []Standing{}}
 	rows, err := s.DB.Query(ctx, `
-		with totals as (
+		with sums as (
+		  select auth_user_id, sum(points_awarded) as points
+		  from csc.point_claims
+		  where status = 'awarded'
+		    and ($2 = 'all' or awarded_at >= now() - interval '168 hours')
+		  group by auth_user_id
+		), totals as (
 		  select p.auth_user_id,
 		    coalesce(nullif(btrim(concat_ws(' ', coalesce(p.preferred_name, p.first_name), p.last_name)), ''), 'CSC member') as name,
-		    sum(c.points_awarded)::integer as points
-		  from csc.point_claims c join csc.profiles p on p.auth_user_id = c.auth_user_id
-		  join auth.users u on u.id = c.auth_user_id
+		    s.points::integer as points
+		  from sums s join csc.profiles p on p.auth_user_id = s.auth_user_id
+		  join auth.users u on u.id = s.auth_user_id
 		  where `+sharedPointsMemberSQL+`
-		    and c.status = 'awarded'
-		    and ($2 = 'all' or c.awarded_at >= now() - interval '168 hours')
-		  group by p.auth_user_id, p.preferred_name, p.first_name, p.last_name
 		), ranked as (
 		  select auth_user_id, name, points, rank() over (order by points desc)::integer as rank,
 		    row_number() over (order by points desc, name, auth_user_id)::integer as place
@@ -253,64 +257,43 @@ func (s Store) StaffList(ctx context.Context, page int) (StaffPage, error) {
 	return result, rows.Err()
 }
 
-const staffSummaryMembersSQL = `
-	select p.auth_user_id::text,
-		coalesce(nullif(btrim(concat_ws(' ', coalesce(p.preferred_name, p.first_name), p.last_name)), ''), 'CSC member'),
-		sum(c.points_awarded)::integer,
-		count(*)::integer
-	from csc.point_claims c
-	join csc.profiles p on p.auth_user_id = c.auth_user_id
-	where c.status = 'awarded'
-	group by p.auth_user_id, p.preferred_name, p.first_name, p.last_name
-	having sum(c.points_awarded) > 0
-	order by sum(c.points_awarded) desc,
-		lower(coalesce(nullif(btrim(concat_ws(' ', coalesce(p.preferred_name, p.first_name), p.last_name)), ''), 'CSC member')),
-		p.auth_user_id`
+// staffSummarySQL reads every claim once: both lists add up the same totals per
+// member, category, and status.
+const staffSummarySQL = `
+	with totals as materialized (
+		select auth_user_id, category_code, status, sum(points_awarded) as points, count(*) as claims
+		from csc.point_claims
+		group by auth_user_id, category_code, status
+	), activities as (
+		select v.code, v.label,
+			coalesce(sum(t.points) filter (where t.status = 'awarded'), 0) as points,
+			coalesce(sum(t.claims) filter (where t.status = 'awarded'), 0) as awarded,
+			coalesce(sum(t.claims) filter (where t.status = 'revoked'), 0) as revoked,
+			coalesce(sum(t.claims) filter (where t.status = 'withdrawn'), 0) as withdrawn
+		from csc.point_categories v left join totals t on t.category_code = v.code
+		group by v.code
+		having v.active or count(t.claims) > 0
+	), members as (
+		select p.auth_user_id as id,
+			coalesce(nullif(btrim(concat_ws(' ', coalesce(p.preferred_name, p.first_name), p.last_name)), ''), 'CSC member') as name,
+			t.points, t.claims
+		from (
+			select auth_user_id, sum(points) as points, sum(claims) as claims
+			from totals
+			where status = 'awarded'
+			group by auth_user_id
+			having sum(points) > 0
+		) t join csc.profiles p on p.auth_user_id = t.auth_user_id
+	)
+	select (select coalesce(json_agg(a order by a.label, a.code), '[]') from activities a),
+		(select coalesce(json_agg(m order by m.points desc, lower(m.name), m.id), '[]') from members m)`
 
 // StaffSummary totals awarded points for the staff charts. Withdrawn and
 // revoked claims contribute no points. Members with no awarded points are
 // omitted.
 func (s Store) StaffSummary(ctx context.Context) (Summary, error) {
-	summary := Summary{Activities: []ActivityTotal{}, Members: []MemberTotal{}}
-	activities, err := s.DB.Query(ctx, `
-		select v.code, v.label,
-			coalesce(sum(c.points_awarded) filter (where c.status = 'awarded'), 0)::integer,
-			(count(c.id) filter (where c.status = 'awarded'))::integer,
-			(count(c.id) filter (where c.status = 'revoked'))::integer,
-			(count(c.id) filter (where c.status = 'withdrawn'))::integer
-		from csc.point_categories v
-		left join csc.point_claims c on c.category_code = v.code
-		group by v.code, v.label, v.active
-		having count(c.id) > 0 or v.active
-		order by v.label, v.code`)
-	if err != nil {
-		return Summary{}, err
-	}
-	defer activities.Close()
-	for activities.Next() {
-		var item ActivityTotal
-		if err := activities.Scan(&item.Code, &item.Label, &item.Points, &item.Awarded, &item.Revoked, &item.Withdrawn); err != nil {
-			return Summary{}, err
-		}
-		summary.Activities = append(summary.Activities, item)
-	}
-	if err := activities.Err(); err != nil {
-		return Summary{}, err
-	}
-
-	members, err := s.DB.Query(ctx, staffSummaryMembersSQL)
-	if err != nil {
-		return Summary{}, err
-	}
-	defer members.Close()
-	for members.Next() {
-		var item MemberTotal
-		if err := members.Scan(&item.ID, &item.Name, &item.Points, &item.Claims); err != nil {
-			return Summary{}, err
-		}
-		summary.Members = append(summary.Members, item)
-	}
-	if err := members.Err(); err != nil {
+	var summary Summary
+	if err := s.DB.QueryRow(ctx, staffSummarySQL).Scan(&summary.Activities, &summary.Members); err != nil {
 		return Summary{}, err
 	}
 	return summary, nil

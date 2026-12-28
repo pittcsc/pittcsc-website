@@ -3,6 +3,8 @@ package resumereview
 import (
 	"context"
 	"encoding/json"
+	"maps"
+	"slices"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/pittcsc/pittcsc-website/backend/internal/profile"
@@ -53,60 +55,75 @@ func stampCommentAuthors(raw, previous json.RawMessage, actorID, actorName strin
 	return json.Marshal(state)
 }
 
-func loadReviewAuthorsTx(ctx context.Context, tx pgx.Tx, review *Review) error {
-	authors := make(map[string]ReviewAuthor)
-	addAuthor := func(id *string, name string) {
-		if id != nil && *id != "" {
-			authors[*id] = ReviewAuthor{ID: *id, Name: name}
-		}
+type reviewAuthors map[string]ReviewAuthor
+
+func (authors reviewAuthors) add(id *string, name string, annotations json.RawMessage) error {
+	if id != nil && *id != "" {
+		authors[*id] = ReviewAuthor{ID: *id, Name: name}
 	}
-	addCommentAuthors := func(raw json.RawMessage) error {
-		items, err := quoteItems(raw)
-		if err != nil {
-			return err
-		}
-		for _, comment := range items["comments"] {
-			id, _ := comment["authorId"].(string)
-			name, _ := comment["authorName"].(string)
-			if id != "reviewer" && id != "shared" && authors[id].Name == "" {
-				addAuthor(&id, name)
-			}
-		}
-		return nil
-	}
-	addAuthor(review.CreatedBy, review.CreatedByName)
-	if err := addCommentAuthors(review.Annotations); err != nil {
+	items, err := quoteItems(annotations)
+	if err != nil {
 		return err
 	}
-	for _, quote := range review.Quotes {
-		addAuthor(quote.AuthorID, quote.AuthorName)
-		if err := addCommentAuthors(quote.Annotations); err != nil {
-			return err
+	for _, comment := range items["comments"] {
+		id, _ := comment["authorId"].(string)
+		name, _ := comment["authorName"].(string)
+		if id != "" && id != "reviewer" && id != "shared" && authors[id].Name == "" {
+			authors[id] = ReviewAuthor{ID: id, Name: name}
 		}
 	}
-	ids := make([]string, 0, len(authors))
-	for id := range authors {
-		ids = append(ids, id)
-	}
-	if len(ids) == 0 {
-		return nil
-	}
-	rows, err := tx.Query(ctx, `select p.auth_user_id::text, `+profile.DisplayNameSQL+`, p.avatar_asset_id is not null
+	return nil
+}
+
+func queueAuthors(batch *pgx.Batch, found *[]ReviewAuthor, ids []string) {
+	queueRows(batch, found, func(rows pgx.Rows, author *ReviewAuthor) error {
+		return rows.Scan(&author.ID, &author.Name, &author.HasAvatar)
+	}, `select p.auth_user_id::text, `+profile.DisplayNameSQL+`, p.avatar_asset_id is not null
 		from csc.profiles p join auth.users u on u.id = p.auth_user_id
 		where p.auth_user_id::text = any($1::text[]) and p.details_shared
 		  and p.account_status = 'active' and u.deleted_at is null and not u.is_anonymous
 		  and (u.banned_until is null or u.banned_until <= now())`, ids)
-	if err != nil {
+}
+
+// loadWithAuthors sends the batch with a lookup of the authors named by the
+// review itself. Only quotes that name other people need a second lookup.
+func loadWithAuthors(ctx context.Context, db database, batch *pgx.Batch, review *Review) error {
+	authors := reviewAuthors{}
+	if err := authors.add(review.CreatedBy, review.CreatedByName, review.Annotations); err != nil {
 		return err
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var author ReviewAuthor
-		if err := rows.Scan(&author.ID, &author.Name, &author.HasAvatar); err != nil {
+	var current, quoted []ReviewAuthor
+	known := slices.Collect(maps.Keys(authors))
+	if len(known) > 0 {
+		queueAuthors(batch, &current, known)
+	}
+	if err := db.SendBatch(ctx, batch).Close(); err != nil {
+		return err
+	}
+	for _, quote := range review.Quotes {
+		if err := authors.add(quote.AuthorID, quote.AuthorName, quote.Annotations); err != nil {
 			return err
 		}
+	}
+	if len(authors) == 0 {
+		return nil
+	}
+	if len(authors) > len(known) {
+		var missing []string
+		for id := range authors {
+			if !slices.Contains(known, id) {
+				missing = append(missing, id)
+			}
+		}
+		var extra pgx.Batch
+		queueAuthors(&extra, &quoted, missing)
+		if err := db.SendBatch(ctx, &extra).Close(); err != nil {
+			return err
+		}
+	}
+	for _, author := range slices.Concat(current, quoted) {
 		authors[author.ID] = author
 	}
 	review.Authors = authors
-	return rows.Err()
+	return nil
 }

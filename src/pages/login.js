@@ -160,7 +160,9 @@ export default function Login({ location }) {
       void navigate(destination, { replace: true });
   }, [auth.status, destination]);
   useEffect(() => {
-    if (auth.status === "signedOut") warmApi();
+    if (auth.status !== "signedOut") return;
+    warmApi();
+    void auth.connect();
   }, [auth.status]);
   useEffect(() => {
     if (

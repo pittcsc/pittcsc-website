@@ -11,8 +11,27 @@ const database_id = process.env.GATSBY_NOTION_DATABASE_ID;
 
 // Emit PDF.js's worker as a same-origin asset, rather than executing its source
 // in the page bundle. The reader itself is loaded only on an autofill request.
-exports.onCreateWebpackConfig = ({ actions }) => {
+exports.onCreateWebpackConfig = ({ stage, actions, getConfig }) => {
+  // Gatsby merges every stylesheet into one and inlines it into every page.
+  // Limit that group to styles that several pages import, so each page carries
+  // only its own. Shared styles must not be duplicated: after client navigation,
+  // a second copy would override rules that come later in the cascade.
+  if (stage === "build-javascript") {
+    const config = getConfig();
+    Object.assign(config.optimization.splitChunks.cacheGroups.styles, {
+      name: "shared-styles",
+      minChunks: 2,
+    });
+    actions.replaceWebpackConfig(config);
+  }
   actions.setWebpackConfig({
+    // The logo animation uses only SVG shapes, which the light player supports.
+    // The full player adds canvas, HTML and expressions.
+    ...(stage === "build-javascript" && {
+      resolve: {
+        alias: { "lottie-web$": "lottie-web/build/player/lottie_light.js" },
+      },
+    }),
     module: {
       rules: [{ test: /pdf\.worker\.min\.mjs$/, type: "asset/resource" }],
     },
@@ -21,7 +40,21 @@ exports.onCreateWebpackConfig = ({ actions }) => {
 
 // Only this separate dashboard subtree is client-routed. Its generated HTML
 // contains a loading shell; private identity data is fetched in the browser.
-exports.onCreatePage = ({ page, actions }) => {
+exports.onCreatePage = async ({ page, actions }) => {
+  if (page.path === "/about/" && !page.context.portraits) {
+    const { loadLeadershipData } =
+      await import("./src/lib/site/leadership.mjs");
+    const { officers, initiativeLeads } = loadLeadershipData(__dirname);
+    actions.createPage({
+      ...page,
+      context: {
+        ...page.context,
+        portraits: [...officers, ...initiativeLeads]
+          .filter(({ image }) => image)
+          .map(({ image }) => image.replace("../images/", "")),
+      },
+    });
+  }
   if (page.path === "/dashboard/" && page.matchPath !== "/dashboard/*") {
     actions.createPage({ ...page, matchPath: "/dashboard/*" });
   }

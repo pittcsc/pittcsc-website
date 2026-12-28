@@ -29,7 +29,7 @@ import Pagination from "../auth/Pagination";
 import CompanyPicker, { SelectedCompany } from "../company/CompanyPicker";
 import MemberLink from "./MemberLink";
 import MemberAvatar from "./MemberAvatar";
-import ResumeReviewModal from "../resume-review/ResumeReviewModal";
+import ResumeReviewModal from "../resume-review/ResumeReviewModalLazy";
 import "../../styles/directory.scss";
 
 // Employer text typed without picking a catalog company.

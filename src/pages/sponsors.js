@@ -1,13 +1,13 @@
 import React, { useEffect } from "react";
 
 import SCM from "../images/sponsors/SCM_Logo.svg";
-import FAST from "../images/sponsors/FAST_logo.png";
-import NNL from "../images/sponsors/naval_nuclear_lab.jpeg";
+import FAST from "../images/sponsors/FAST_logo_small.png";
+import NNL from "../images/sponsors/naval_nuclear_lab_small.jpeg";
 import BNY from "../images/sponsors/BNY_logo_2024.svg";
 import ROBLOX from "../images/sponsors/roblox_logo.png";
 import CGI from "../images/sponsors/CGI_logo.svg";
 import AEROTECH from "../images/sponsors/aerotech_logo.png";
-import WESCO from "../images/sponsors/wesco_logo.png";
+import WESCO from "../images/sponsors/wesco_logo_small.png";
 
 import SpringReportImage from "../images/hero_image.png";
 
@@ -294,6 +294,9 @@ const SponsorPage = ({ data }) => {
                   <img
                     className="mx-auto w-full rounded-3xl shadow-lg lg:w-9/12"
                     src={SpringReportImage}
+                    width={2172}
+                    height={1668}
+                    loading="lazy"
                     alt="CSC at Pitt panther illustration"
                   />
                   {/* Button flows below the image on mobile; overlaps it on desktop. */}

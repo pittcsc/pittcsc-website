@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -123,6 +124,13 @@ func TestStoreIntegration(t *testing.T) {
 	}
 	if !found {
 		t.Fatal("active member omitted from leaderboard")
+	}
+	summary, err := s.StaffSummary(ctx)
+	if err != nil || !slices.ContainsFunc(summary.Members, func(m MemberTotal) bool { return m.ID == userID && m.Points == mine.AllTime }) {
+		t.Fatalf("staff summary omits the member's total: %v", err)
+	}
+	if !slices.ContainsFunc(summary.Activities, func(a ActivityTotal) bool { return a.Code == "paper" && a.Awarded > 0 }) {
+		t.Fatal("staff summary omits the claimed activity")
 	}
 	history, err := s.SharedHistory(ctx, userID, 1)
 	if err != nil || len(history.Claims) == 0 || history.Claims[0].ID != created.ID ||

@@ -7,11 +7,18 @@ import { motion } from "framer-motion";
 
 import Layout from "../layouts/layout";
 import TeamCard from "../components/TeamCard";
-import { StaticImage } from "gatsby-plugin-image";
+import { graphql } from "gatsby";
+import { StaticImage, getImage } from "gatsby-plugin-image";
 import { CLUB_POSITIONING, CLUB_STATS } from "../lib/site/stats.mjs";
 import { PAGE_SEO } from "../lib/site/seo.mjs";
 
-const AboutPage = () => {
+const AboutPage = ({ data }) => {
+  const portraits = new Map(
+    data.allFile.nodes.map((node) => [
+      `../images/${node.relativePath}`,
+      getImage(node.childImageSharp),
+    ]),
+  );
   useEffect(() => {
     hotjar.initialize(2276434, 6);
     ReactGA.initialize("UA-58446605-1");
@@ -168,6 +175,7 @@ const AboutPage = () => {
                 ({ name, title, linkedIn, email, image, bio }) => (
                   <TeamCard
                     image={image}
+                    portrait={portraits.get(image)}
                     name={name}
                     title={title}
                     linkedIn={linkedIn}
@@ -188,6 +196,7 @@ const AboutPage = () => {
                 ({ name, title, linkedIn, email, image, bio }) => (
                   <TeamCard
                     image={image}
+                    portrait={portraits.get(image)}
                     name={name}
                     title={title}
                     linkedIn={linkedIn}
@@ -216,3 +225,32 @@ const AboutPage = () => {
 };
 
 export default AboutPage;
+
+// gatsby-node.js supplies $portraits: only the pictures of current leaders are
+// resized, and the originals stay available at their public URLs.
+export const query = graphql`
+  query AboutPortraits($portraits: [String]) {
+    allFile(
+      filter: {
+        sourceInstanceName: { eq: "portraits" }
+        relativePath: { in: $portraits }
+      }
+    ) {
+      nodes {
+        relativePath
+        childImageSharp {
+          gatsbyImageData(
+            layout: FIXED
+            width: 192
+            height: 192
+            outputPixelDensities: [1, 2, 3]
+            transformOptions: { fit: COVER, cropFocus: CENTER }
+            placeholder: NONE
+            formats: [AUTO, WEBP]
+            quality: 88
+          )
+        }
+      }
+    }
+  }
+`;

@@ -279,11 +279,7 @@ func (s Store) GetOrCreate(ctx context.Context, authUserID string) (Record, erro
 	return s.Get(ctx, authUserID)
 }
 
-func (s Store) Get(ctx context.Context, authUserID string) (Record, error) {
-	var record Record
-	var status string
-	var alumniYearEligible, promptPending bool
-	err := s.DB.QueryRow(ctx, `
+const recordSQL = `
 		select first_name, last_name, preferred_name, graduation_year, majors,
 		  github_username, leetcode_username, linkedin_username,
 		  coalesce(c.name, current_company), current_company_id::text, c.logo_key,
@@ -296,7 +292,31 @@ func (s Store) Get(ctx context.Context, authUserID string) (Record, error) {
 		  resume_share_prompt = 'pending', resume_shared
 		from csc.profiles p left join csc.companies c on c.id = p.current_company_id
 		where p.auth_user_id = $1::uuid
-	`, authUserID).Scan(&record.FirstName, &record.LastName, &record.PreferredName,
+	`
+
+func (s Store) Get(ctx context.Context, authUserID string) (Record, error) {
+	return scanRecord(s.DB.QueryRow(ctx, recordSQL, authUserID))
+}
+
+// QueueGet reads the record as part of a batch. It reports found=false for a
+// user with no record yet, who still needs GetOrCreate.
+func (s Store) QueueGet(batch *pgx.Batch, authUserID string, read func(record Record, found bool, err error)) {
+	batch.Queue(recordSQL, authUserID).QueryRow(func(row pgx.Row) error {
+		record, err := scanRecord(row)
+		if errors.Is(err, pgx.ErrNoRows) {
+			read(Record{}, false, nil)
+			return nil
+		}
+		read(record, true, err)
+		return nil
+	})
+}
+
+func scanRecord(row pgx.Row) (Record, error) {
+	var record Record
+	var status string
+	var alumniYearEligible, promptPending bool
+	err := row.Scan(&record.FirstName, &record.LastName, &record.PreferredName,
 		&record.GraduationYear, &record.Majors,
 		&record.GitHubUsername, &record.LeetCodeUsername, &record.LinkedInUsername,
 		&record.CurrentCompany, &record.CurrentCompanyID, &record.CurrentCompanyLogo, &record.JobTitle, &record.Location, &record.Bio, &record.PersonalWebsite,
