@@ -11,7 +11,7 @@ Upcoming Events shows up to three CRM events and Foundry event eligibility.
 See [events](EVENTS.md#member-dashboard). Incomplete accounts are sent to
 My Account until they save first and last name, graduation year, and a major.
 The Members directory at `/dashboard/members` searches active, completed
-profiles by name, current company, interview company, and alumni status. Its
+profiles by name, company, interview company, class, and alumni status. Its
 **My Interviews** subpage lets members share where they have interviewed.
 Member names in CRM
 screens link to their profiles. My Account includes optional career details,
