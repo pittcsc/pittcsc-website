@@ -1,5 +1,10 @@
 export const EVENT_TIMEZONE = "America/New_York";
 
+// Opens Google Calendar's own prompt to add the public CSC calendar to the
+// member's list. It subscribes them as a viewer and grants no edit access.
+export const ADD_CSC_CALENDAR_URL =
+  "https://calendar.google.com/calendar/u/0/render?cid=f64u131to44gn3tn8g62ov2u1s%40group.calendar.google.com";
+
 const timeOnly = new Intl.DateTimeFormat("en-US", {
   timeZone: EVENT_TIMEZONE,
   hour: "numeric",

@@ -107,6 +107,13 @@ API failures have separate states, with a retry action for failures. Incomplete
 accounts are sent to My Account before this page can load. Both lists refresh
 when the page regains focus.
 
+**Add to Google Calendar** beside the page title opens Google Calendar's own
+prompt to add the public CSC calendar to the member's calendar list. New and
+changed events then appear there without further action. Members get view-only
+access, controlled by the calendar's sharing settings in Google; the CRM does
+not request access to a member's Google account and cannot tell whether they
+have already added the calendar, so the link is always shown.
+
 ## QR attendance
 
 Every published CRM event, including one created before attendance was added, has a

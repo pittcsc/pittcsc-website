@@ -8,6 +8,45 @@
   display: grid;
   gap: $crm-section-gap;
 
+  .csc-crm-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem 1.5rem;
+  }
+
+  .csc-member-calendar {
+    display: grid;
+    gap: 0.375rem;
+
+    p {
+      margin: 0;
+      color: $acc-body;
+      font-size: 0.875rem;
+    }
+
+    a {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      min-height: $crm-control-height;
+      padding: 0.5rem 1rem;
+      border: 1px solid $crm-line;
+      border-radius: $crm-control-radius;
+      background: $crm-surface;
+      color: $acc-navy;
+      font-size: 0.9375rem;
+      font-weight: 600;
+      text-decoration: none;
+
+      &:hover {
+        background: $crm-subtle;
+      }
+    }
+  }
+
   .csc-member-events {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));

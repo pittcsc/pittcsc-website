@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
+  ADD_CSC_CALENDAR_URL,
   eventDateBadge,
   eventExcerpt,
   formatEventTimes,
@@ -65,4 +67,15 @@ test("descriptions are compact and whitespace is normalized", () => {
     eventExcerpt("A long description with more details", 20),
     "A long description…",
   );
+});
+
+test("the calendar link offers the same calendar that published events go to", () => {
+  const source = readFileSync(
+    new URL("../../backend/internal/events/event.go", import.meta.url),
+    "utf8",
+  );
+  const [, clubCalendarID] = source.match(/ClubCalendarID = "([^"]+)"/);
+  const link = new URL(ADD_CSC_CALENDAR_URL);
+  assert.equal(link.origin, "https://calendar.google.com");
+  assert.deepEqual([...link.searchParams], [["cid", clubCalendarID]]);
 });
