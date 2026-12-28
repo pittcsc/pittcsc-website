@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import test from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
 import React from "react";
 import { act, create } from "react-test-renderer";
+import { compile } from "sass";
 
 const require = createRequire(import.meta.url);
 const gatsbyRequire = createRequire(require.resolve("gatsby/package.json"));
@@ -22,6 +24,7 @@ new Function("require", "module", "exports", code)(
   module.exports,
 );
 const CompanyPicker = module.exports.default;
+const { SelectedCompany } = module.exports;
 
 test("the company row is the checkbox and a failed choice preserves the query", async (t) => {
   const document = globalThis.document;
@@ -75,5 +78,33 @@ test("the company row is the checkbox and a failed choice preserves the query", 
     [company, true],
   ]);
   assert.equal(view.root.findAllByProps({ role: "checkbox" }).length, 0);
+  await act(async () => view.unmount());
+});
+
+test("the selected company's clear button overrides the full-width form button", async () => {
+  let cleared = 0;
+  let view;
+  await act(async () => {
+    view = create(
+      React.createElement(SelectedCompany, {
+        company: { name: "PNC", logo: "pnc" },
+        onClear: () => (cleared += 1),
+      }),
+    );
+  });
+  const button = view.root.findByType("button");
+  assert.equal(button.props["aria-label"], "Clear PNC");
+  button.props.onClick();
+  assert.equal(cleared, 1);
+
+  // Dashboard buttons are width: 100% by default, which covers the company.
+  const { css } = compile(
+    fileURLToPath(
+      new URL("../../src/styles/company-picker.scss", import.meta.url),
+    ),
+  );
+  const selector = `.csc-auth .csc-company-selected > .${button.props.className} {`;
+  const rule = css.split(selector)[1]?.split("}")[0];
+  assert.match(rule ?? "", /\bwidth: 2rem;/);
   await act(async () => view.unmount());
 });
