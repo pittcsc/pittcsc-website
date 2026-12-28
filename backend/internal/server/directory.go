@@ -27,7 +27,7 @@ var memberIDPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-f
 func writeDirectoryError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, profile.ErrInvalidSearch):
-		writeJSONError(w, http.StatusBadRequest, "Search names with up to 100 characters, companies with up to 160 characters, and a valid page.")
+		writeJSONError(w, http.StatusBadRequest, "Search names with up to 100 characters, companies with up to 160 characters, a valid class year, and a valid page.")
 	case errors.Is(err, profile.ErrMemberNotFound):
 		writeJSONError(w, http.StatusNotFound, "This member profile is unavailable.")
 	default:
@@ -67,8 +67,9 @@ func registerDirectoryRoutes(mux *http.ServeMux, authentication authenticator, p
 		}
 		search.ViewerID = identity.ID
 		search.ReviewedByMe = params.Get("reviewedByMe") == "1"
-		if params.Get("sort") == "recent" {
-			search.Sort = "recent"
+		if err := search.ParseClassFilters(params.Get("students"), params.Get("graduationYear"), params.Get("sort")); err != nil {
+			writeDirectoryError(w, err)
+			return
 		}
 		result, err := store.Directory(r.Context(), search)
 		if err != nil {

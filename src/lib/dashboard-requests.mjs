@@ -10,7 +10,7 @@ const semester = () => {
 
 const views = {
   "": () => ["/events/upcoming"],
-  "/members": () => ["/members?page=1"],
+  "/members": () => ["/members?page=1&sort=name"],
   "/members/my-interviews": () => ["/profile/interviews"],
   "/foundry": () => ["/points/foundry"],
   "/points": () => [

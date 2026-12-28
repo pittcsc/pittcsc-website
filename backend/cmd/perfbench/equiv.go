@@ -218,7 +218,16 @@ func (r *recorder) reads(ids map[string][]string) {
 			}
 		}
 	}
-	r.get("member", "/members?page=0", "/members?page=x", "/members?alumni=2", "/members?hasResume=0", "/members?companyId=x", "/members?companyId="+fixtureID("company", 99), "/members?q=%00", "/members?q=%ff", "/members?q="+strings.Repeat("a", 101))
+	for _, viewer := range []string{"staff", "member", "u5"} {
+		for _, filter := range []string{"", "&students=1", "&alumni=1", "&students=1&alumni=1", "&graduationYear=2025", "&graduationYear=2027&students=1", "&hasResume=1", "&hasResume=1&students=1", "&hasResume=1&reviewedByMe=1", "&q=li"} {
+			for _, sort := range []string{"", "&sort=name", "&sort=class_asc", "&sort=class_desc", "&sort=recent", "&sort=unknown"} {
+				for _, page := range []string{"1", "2", "4", "9999"} {
+					r.get(viewer, "/members?page="+page+filter+sort)
+				}
+			}
+		}
+	}
+	r.get("member", "/members?students=0", "/members?graduationYear=27", "/members?graduationYear=x", "/members?page=0", "/members?page=x", "/members?alumni=2", "/members?hasResume=0", "/members?companyId=x", "/members?companyId="+fixtureID("company", 99), "/members?q=%00", "/members?q=%ff", "/members?q="+strings.Repeat("a", 101))
 
 	// Each member, seen by staff, a member, an author of reviews, and themselves.
 	for i, id := range users {

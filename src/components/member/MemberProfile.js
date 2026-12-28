@@ -17,12 +17,16 @@ import {
   faPenToSquare,
   faStar,
 } from "@fortawesome/free-regular-svg-icons";
+import {
+  DIRECTORY_STATE_KEY,
+  readDirectoryState,
+} from "../../lib/member/directory.mjs";
 import SharedSubmissions from "../points/SharedSubmissions";
 import MemberAvatar from "./MemberAvatar";
 import ResumeReviewModal from "../resume-review/ResumeReviewModalLazy";
 import "../../styles/directory.scss";
 
-export default function MemberProfile({ identity, memberID }) {
+export default function MemberProfile({ identity, memberID, location }) {
   const request = useMemo(
     () =>
       createAccountClient({
@@ -96,7 +100,17 @@ export default function MemberProfile({ identity, memberID }) {
 
   return (
     <article className="csc-member-profile">
-      <div className="csc-profile-banner" />
+      <div className="csc-profile-banner">
+        <Link
+          className="csc-profile-back"
+          to="/dashboard/members"
+          state={{
+            [DIRECTORY_STATE_KEY]: readDirectoryState(location?.state),
+          }}
+        >
+          ← Members
+        </Link>
+      </div>
       {loading ? (
         <p role="status">Loading profile…</p>
       ) : error ? (

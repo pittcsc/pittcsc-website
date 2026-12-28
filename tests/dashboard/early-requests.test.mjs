@@ -4,6 +4,10 @@ import { test } from "node:test";
 import { createAccountClient } from "../../src/lib/account/client.mjs";
 import { openingRequests } from "../../src/lib/dashboard-requests.mjs";
 import { createEarlyRequests } from "../../src/lib/early-requests.mjs";
+import {
+  DEFAULT_DIRECTORY,
+  directoryPath,
+} from "../../src/lib/member/directory.mjs";
 import { attendanceReportPath } from "../../src/lib/staff/attendance.mjs";
 import { currentSemester } from "../../src/lib/staff/semesters.mjs";
 import { searchPath } from "../../src/lib/staff/user-management.mjs";
@@ -191,6 +195,7 @@ test("the opening requests match what the components ask for", () => {
       ),
       paths,
     );
+  opens("/members", directoryPath(DEFAULT_DIRECTORY));
   opens("/staff/user-management", "/staff/roles", searchPath());
   opens("/staff/attendance", attendanceReportPath({ sort: "desc", page: 1 }));
   opens(

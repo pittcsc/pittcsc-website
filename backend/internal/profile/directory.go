@@ -83,6 +83,8 @@ type DirectorySearch struct {
 	CompanyID          string
 	InterviewCompanyID string
 	Alumni             bool
+	Students           bool
+	GraduationYear     int
 	HasResume          bool
 	ReviewedByMe       bool
 	Sort               string
@@ -124,6 +126,27 @@ func ParseDirectorySearchFilters(query, company, alumni, hasResume, rawPage stri
 	return search, nil
 }
 
+// ParseClassFilters validates the class filters and explicit orderings. An
+// unrecognized sort keeps the default order, as it always has.
+func (search *DirectorySearch) ParseClassFilters(students, graduationYear, sort string) error {
+	if students != "" && students != "1" {
+		return ErrInvalidSearch
+	}
+	search.Students = students == "1"
+	if graduationYear != "" {
+		year, err := strconv.Atoi(graduationYear)
+		if err != nil || year < 1900 || year > 2100 {
+			return ErrInvalidSearch
+		}
+		search.GraduationYear = year
+	}
+	switch sort {
+	case "recent", "name", "class_asc", "class_desc":
+		search.Sort = sort
+	}
+	return nil
+}
+
 // companyTextMatchSQL is used only within the profile-sharing check.
 func companyTextMatchSQL(parameter string) string {
 	return `strpos(csc.company_name_key(p.current_company), csc.company_name_key(` + parameter + `)) > 0
@@ -158,25 +181,40 @@ func (s Store) Directory(ctx context.Context, search DirectorySearch) (Directory
 		and (not $3 or exists(select 1 from csc.user_roles r
 			where r.auth_user_id = p.auth_user_id and r.role = 'alumni')
 			and p.graduation_year <= extract(year from statement_timestamp() at time zone 'America/New_York')::integer)
+		and (not $9 or p.graduation_year > extract(year from statement_timestamp() at time zone 'America/New_York')::integer
+			or (p.graduation_year = extract(year from statement_timestamp() at time zone 'America/New_York')::integer
+				and not exists(select 1 from csc.user_roles r
+					where r.auth_user_id = p.auth_user_id and r.role = 'alumni')))
+		and ($10 = 0 or p.graduation_year = $10)
 		and (not $4 or (` + ResumeOpenSQL + ` and p.resume_asset_id is not null))
 		and (not $5 or ($6 <> '' and exists(select 1 from csc.visible_resume_reviews rr2
 			where rr2.candidate_user_id = p.auth_user_id and rr2.created_by = nullif($6, '')::uuid)))`
-	args := []any{search.Name, search.Company, search.Alumni, search.HasResume, search.ReviewedByMe, search.ViewerID, search.CompanyID, search.InterviewCompanyID}
-	reviewState := `0`
-	if search.HasResume && search.Sort != "recent" {
-		reviewState = `case
+	args := []any{search.Name, search.Company, search.Alumni, search.HasResume, search.ReviewedByMe, search.ViewerID, search.CompanyID, search.InterviewCompanyID, search.Students, search.GraduationYear}
+	// Members sort by these two keys, then by name.
+	sortKey, sortActivity := `0`, `null::timestamptz`
+	switch {
+	case search.Sort == "name":
+	case search.Sort == "class_asc":
+		sortKey = `p.graduation_year`
+	case search.Sort == "class_desc":
+		sortKey = `-p.graduation_year`
+	case search.HasResume:
+		sortActivity = `stats.last_activity_at`
+		if search.Sort != "recent" {
+			sortKey = `case
 				when stats.review_count > 0 then 2
 				when exists(select 1 from csc.resume_review_archives a where a.candidate_user_id = p.auth_user_id)
 					or exists(select 1 from csc.visible_resume_reviews r
 						where r.candidate_user_id = p.auth_user_id and r.resume_asset_id <> p.resume_asset_id) then 1
 				else 0
 			end`
+		}
 	}
 	// Every match is read to count and sort it, so that step computes only the
 	// sort keys. Comment totals must expand each annotation document, so they
 	// are left to the outer query, which sees a single page of members.
 	rows, err := s.DB.Query(ctx, `with matches as materialized (
-			select p.auth_user_id, count(*) over () as total, `+reviewState+` as review_state,
+			select p.auth_user_id, count(*) over () as total, `+sortKey+` as sort_key, `+sortActivity+` as sort_activity,
 				stats.review_count, stats.last_activity_at, lower(`+DisplayNameSQL+`) as name_key
 			from csc.profiles p join auth.users u on u.id = p.auth_user_id
 			left join lateral (
@@ -186,8 +224,8 @@ func (s Store) Directory(ctx context.Context, search DirectorySearch) (Directory
 				where rr.candidate_user_id = p.auth_user_id and rr.resume_asset_id = p.resume_asset_id
 			) stats on $4
 			where `+where+`
-			order by review_state, last_activity_at desc nulls last, name_key, p.auth_user_id
-			limit $9 offset $10
+			order by sort_key, sort_activity desc nulls last, name_key, p.auth_user_id
+			limit $11 offset $12
 		)
 		select m.total, p.auth_user_id::text, `+DisplayNameSQL+`,
 		p.graduation_year, p.majors, p.details_shared and p.avatar_asset_id is not null,
@@ -221,7 +259,7 @@ func (s Store) Directory(ctx context.Context, search DirectorySearch) (Directory
 					where r.candidate_user_id = p.auth_user_id and r.resume_asset_id <> p.resume_asset_id)
 			)::integer as archive_count
 		) arch on $4
-		order by m.review_state, m.last_activity_at desc nulls last, m.name_key, m.auth_user_id`,
+		order by m.sort_key, m.sort_activity desc nulls last, m.name_key, m.auth_user_id`,
 		append(args, DirectoryPageSize, (search.Page-1)*DirectoryPageSize)...)
 	if err != nil {
 		return DirectoryPage{}, err
